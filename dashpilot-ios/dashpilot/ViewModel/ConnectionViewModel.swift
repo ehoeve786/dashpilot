@@ -193,7 +193,7 @@ final class ConnectionViewModel {
         }
 
         let ds = DisplaySettings.carModel == .teslaJuniper
-            ? DashKitDataSource(manager: manager, vehicleType: "tesla_juniper", dbcResource: "new_gen_juniper")
+            ? DashKitDataSource(manager: manager, vehicleType: "tesla_juniper", dbcResources: ["new_gen_juniper", "new_gen_juniper"])
             : DashKitDataSource(manager: manager)
         dataSource = ds
         ds.connect(address: "")

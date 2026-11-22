@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    @font-face { font-family: 'Inter'; font-style: normal; font-weight: 300; font-display: swap; src: url('fonts/inter-300.ttf') format('truetype'); }
+    @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/inter-400.ttf') format('truetype'); }
+    @font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/inter-500.ttf') format('truetype'); }
+    @font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/inter-600.ttf') format('truetype'); }
+  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+
+  <title>Dashpilot</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #ffffff;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #111;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      border: none !important;
+      outline: none !important;
+      z-index: 1;
+    }
+
+    #bevy-canvas {
+      position: absolute !important;
+      top: 50% !important;
+      left: 50% !important;
+      transform: translate(-50%, -50%) !important;
+      width: max(100vw, 177.78vh) !important;
+      height: max(100vh, 56.25vw) !important;
+      display: block !important;
+      outline: none !important;
+      border: none !important;
+    }
+
+    #speedSignRow {
+      position: fixed;
+      top: 70px;
+      right: 40px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      z-index: 2000;
+    }
+
+    #accSetSpeed {
+      font-family: "Inter", sans-serif;
+      font-size: 36px;
+      font-weight: 400;
+      color: #d3d3d3;
+      user-select: none;
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    #accMax {
+      font-size: 14px;
+      color: inherit;
+    }
+
+    #speedLimitSign {
+      width: 80px;
+      height: 80px;
+      border: 8px solid red;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      font-family: "Inter", sans-serif;
+      color: black;
+      font-size: 32px;
+      font-weight: 600;
+      user-select: none;
+      box-sizing: border-box;
+    }
+
+    #leftBlindSpot {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 150px;
+      height: 100vh;
+      pointer-events: none;
+      background: linear-gradient(to right, rgba(255,0,0,0.5), rgba(255,0,0,0));
+      z-index: 1000;
+      display: none;
+    }
+
+    #rightBlindSpot {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 150px;
+      height: 100vh;
+      pointer-events: none;
+      background: linear-gradient(to left, rgba(255,0,0,0.5), rgba(255,0,0,0));
+      z-index: 1000;
+      display: none;
+    }
+
+    #leftArea {
+      position: fixed;
+      top: 30px;
+      left: 50px;
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      z-index: 2000;
+    }
+
+    #powerBar {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      width: 8px;
+      height: 220px;
+      margin-top: 50px;
+    }
+
+    #powerBarTrack {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #eee;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    #powerBarCenter {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: #999;
+    }
+
+    #powerBarFill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      background: #5cbd68;
+      transition: top 0.1s ease, height 0.1s ease;
+    }
+
+    #leftColumn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    #speedRow {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    #speedText {
+      font-size: 84px;
+      font-weight: 300;
+      line-height: 1;
+    }
+
+    #speedUnit {
+      font-size: 18px;
+      color: #777;
+    }
+
+    #gearText {
+      font-size: 18px;
+      font-weight: 500;
+      padding: 4px 24px;
+      border-radius: 6px;
+      background: rgb(173,179,179);
+      color: #fff;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 50px;
+      height: 32px;
+      box-sizing: border-box;
+    }
+
+    #steeringContainer {
+      position: relative;
+      width: 55px;
+      height: 55px;
+      margin-top: 12px;
+      color: rgb(94,95,97);
+    }
+
+    #steeringWheel {
+      width: 100%;
+      height: 100%;
+      transition: transform 0.1s linear;
+    }
+
+    #blinkerRow {
+      position: fixed;
+      top: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      z-index: 2000;
+    }
+
+    #leftBlinkerIcon,
+    #rightBlinkerIcon {
+      width: 34px;
+    }
+
+    #steeringAngleRow {
+      display: none;
+      margin-top: 8px;
+      font-size: 16px;
+      color: #666;
+    }
+
+    #steeringAngle {
+      font-weight: 500;
+      color: #111;
+    }
+
+    #warningIcons {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #seatbeltIcon {
+      width: 32px;
+      height: 32px;
+      filter: brightness(0) saturate(100%) invert(19%) sepia(97%) saturate(7482%) hue-rotate(358deg) brightness(102%) contrast(113%);
+      display: none;
+    }
+
+    #doorIcon {
+      width: 32px;
+      height: 32px;
+      filter: brightness(0) saturate(100%) invert(19%) sepia(97%) saturate(7482%) hue-rotate(358deg) brightness(102%) contrast(113%);
+      display: none;
+    }
+
+    #driverAlert {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.72);
+      color: #ffffff;
+      padding: 8px 22px;
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: bold;
+      z-index: 3000;
+      display: none;
+    }
+
+    #bottomLeft {
+      position: fixed;
+      bottom: 30px;
+      left: 50px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: "Inter", sans-serif;
+      font-size: 16px;
+      font-weight: 400;
+      color: #777;
+      z-index: 2000;
+      user-select: none;
+    }
+
+    #statusBar {
+      position: fixed;
+      top: 30px;
+      right: 40px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      z-index: 2000;
+      user-select: none;
+      font-family: "Inter", sans-serif;
+      font-size: 13px;
+    }
+
+    .battery-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .battery-label {
+      font-weight: 500;
+      color: #999;
+      font-size: 12px;
+    }
+
+    .battery-shell {
+      position: relative;
+      width: 28px;
+      height: 14px;
+      border: 2px solid #bbb;
+      border-radius: 3px;
+      background: transparent;
+    }
+
+    .battery-shell::after {
+      content: '';
+      position: absolute;
+      right: -4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 2px;
+      height: 7px;
+      background: #bbb;
+      border-radius: 0 1px 1px 0;
+    }
+
+    .battery-fill {
+      position: absolute;
+      left: 2px;
+      top: 2px;
+      bottom: 2px;
+      width: 0%;
+      max-width: calc(100% - 4px);
+      border-radius: 1px;
+      transition: width 0.3s ease;
+    }
+
+    .battery-percent {
+      font-weight: 500;
+      color: #555;
+      font-size: 13px;
+    }
+
+    .status-separator {
+      width: 1px;
+      height: 16px;
+      background: #ddd;
+    }
+
+    #batteryTempText {
+      font-weight: 400;
+      color: #777;
+      font-size: 13px;
+    }
+
+    /* Dark mode overrides: brighten text so it stands out on the dark scene */
+    body.dark-mode {
+      color: #f2f2f2;
+    }
+
+    body.dark-mode #speedText {
+      color: #ffffff;
+    }
+
+    body.dark-mode #speedUnit {
+      color: #cfcfcf;
+    }
+
+    body.dark-mode #bottomLeft {
+      color: #cfcfcf;
+    }
+
+    body.dark-mode .battery-label {
+      color: #cfcfcf;
+    }
+
+    body.dark-mode .battery-percent {
+      color: #ffffff;
+    }
+
+    body.dark-mode #batteryTempText {
+      color: #cfcfcf;
+    }
+
+    body.dark-mode #speedLimitSign {
+      color: #ffffff;
+    }
+
+    #experimentalIcon {
+      position: fixed;
+      bottom: 30px;
+      right: 40px;
+      width: 48px;
+      height: 48px;
+      z-index: 2000;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container">
+    <canvas id="bevy-canvas"></canvas>
+  </div>
+
+  <div id="driverAlert"></div>
+
+  <div id="leftBlindSpot"></div>
+  <div id="rightBlindSpot"></div>
+  
+  <div id="speedSignRow">
+    <span id="accSetSpeed">
+      <span id="accValue"></span>
+      <span id="accMax"></span>
+    </span>
+    <div id="speedLimitSign">
+      <span id="speedLimitText">50</span>
+    </div>
+  </div>
+  
+  <div id="blinkerRow">
+    <img id="leftBlinkerIcon" src="left.png" style="opacity: 0.0;" />
+    <img id="rightBlinkerIcon" src="right.png" style="opacity: 0.0;" />
+  </div>
+
+  <div id="statusBar">
+    <div class="battery-group" id="phoneBatteryGroup">
+      <span class="battery-label">Phone</span>
+      <div class="battery-shell">
+        <div class="battery-fill" id="phoneBatteryFill" style="width: 0%; background: #4a90d9;"></div>
+      </div>
+      <span class="battery-percent" id="phoneBatteryPercent"></span>
+    </div>
+    <div class="status-separator" id="statusSeparator"></div>
+    <div class="battery-group" id="carBatteryGroup" style="display: none;">
+      <span class="battery-label" id="carBatteryLabel">Car</span>
+      <div class="battery-shell" id="carBatteryShell">
+        <div class="battery-fill" id="carBatteryFill"></div>
+      </div>
+      <span class="battery-percent" id="carBatteryPercent"></span>
+      <span id="batteryTempText"></span>
+    </div>
+  </div>
+  
+  <div id="leftArea">
+    <div id="powerBar">
+      <div id="powerBarTrack">
+        <div id="powerBarCenter"></div>
+        <div id="powerBarFill"></div>
+      </div>
+    </div>
+    <div id="leftColumn">
+      <div id="warningIcons">
+        <img id="seatbeltIcon" src="seat-belt.png" alt="Seatbelt unbuckled" />
+        <img id="doorIcon" src="car-door.svg" alt="Door open" />
+      </div>
+
+      <div id="speedRow">
+        <div id="speedText">0</div>
+        <div id="speedUnit">km/h</div>
+      </div>
+
+      <div id="gearText">-</div>
+
+      <div id="steeringContainer">
+        <img id="steeringWheel" src="steering-wheel.svg" />
+      </div>
+    </div>
+  </div>
+
+    <div id="bottomLeft">
+      <div id="odometer"></div>
+    </div>
+
+    <img id="experimentalIcon" src="experimental.png" alt="Experimental mode" />
+
+  <script>
+    const leftBlinkerIcon = document.getElementById("leftBlinkerIcon");
+    const rightBlinkerIcon = document.getElementById("rightBlinkerIcon");
+
+    function showBorder(show) {
+      const wrapper = document.getElementById("borderWrapper");
+      wrapper.style.background = show ? "#5cbd68" : "#C1E7C8";
+    }
+
+    function showBlinker(blinkerState, blinkerIcon) {
+      if (blinkerState == 2) {
+          blinkerIcon.style.opacity = "1";
+        } else if (blinkerState == 1) {
+          blinkerIcon.style.opacity = "0.3";
+        } else {
+          blinkerIcon.style.opacity = "0.0";
+        }
+    }
+
+    function applyBlindSpotBorderEffect(blindSpotState, blindSpotView) {
+      blindSpotView.style.display = blindSpotState > 0 ? "block" : "none";
+    }
+
+    const TL_COLOR_MAP = { 1: "Red", 2: "Green", 3: "Yellow" };
+    const TL_FIXED_DY = -3.0;
+
+    function buildTrafficLightState(car, world) {
+        const dist = car.stopLineDist;
+        const colorName = TL_COLOR_MAP[car.trafficLightColor];
+
+        if (colorName && dist != null && dist > 0) {
+          world.traffic_lights = [{
+            id: 1,
+            Dx: dist,
+            Dy: TL_FIXED_DY,
+            state: colorName,
+          }];
+        } else {
+          world.traffic_lights = [];
+        }
+
+        if (dist != null && dist > 0 && dist < 127) {
+          world.stop_line_dist = dist;
+        } else {
+          world.stop_line_dist = null;
+        }
+      }
+
+    const BS_DX = -3.0;
+    const BS_DY_LEFT = 4.0;
+    const BS_DY_RIGHT = -4.0;
+    const BS_LEFT_ID = 9990;
+    const BS_RIGHT_ID = 9991;
+
+    function buildBlindSpotState(car, world) {
+      const objects = (world.objects || []).filter(o => o.id !== BS_LEFT_ID && o.id !== BS_RIGHT_ID);
+
+      const alwaysOn = car.alwaysOnBlindSpotMonitor !== false;
+      const leftBlinkerOn = parseInt(car.leftBlinker) > 0;
+      const rightBlinkerOn = parseInt(car.rightBlinker) > 0;
+
+      if (car.leftBlindSpot > 0 && (alwaysOn || leftBlinkerOn)) {
+        objects.push({
+          id: BS_LEFT_ID,
+          Dx: BS_DX,
+          Dy: BS_DY_LEFT,
+          VxRel: 0,
+          vehicle_class: "Car",
+          heading: 0,
+        });
+      }
+
+      if (car.rightBlindSpot > 0 && (alwaysOn || rightBlinkerOn)) {
+        objects.push({
+          id: BS_RIGHT_ID,
+          Dx: BS_DX,
+          Dy: BS_DY_RIGHT,
+          VxRel: 0,
+          vehicle_class: "Car",
+          heading: 0,
+        });
+      }
+
+      world.objects = objects;
+    }
+
+    var receiveMessage = function(car) {
+      if (!window._assetsReady) return;
+      try {
+        document.body.classList.toggle("dark-mode", !!car.darkMode);
+
+        const angle = car.egoSteeringAngle;
+        const speed = parseInt(car.egoSpeed);
+        const gear = parseInt(car.gear);
+        const leftBlinker = parseInt(car.leftBlinker);
+        const rightBlinker = parseInt(car.rightBlinker);
+        const speedLimit = parseInt(car.fusedSpeedLimit);
+        const roundedSpeed = Math.floor(speed / 10) * 10;
+
+        // Build world object for ADAS viz
+        const world = {
+          ego_steering_angle: angle,
+          ego_speed: car.egoSpeed,
+          gear: car.gear,
+          adas_on: car.adasOn,
+          objects: [],
+          traffic_lights:[],
+          speed_limits:[],
+          stop_signs:[],
+          road_signs:[],
+          pedestrians:[],
+          events: [],
+          lane: {laneWidth:4,viewRange:50,lanePolyC0:0,lanePolyC1:0,lanePolyC2:0,lanePolyC3:0},
+          viz_config: {
+            dark_mode: car.darkMode,
+            lane_boundary_color: [1.0, 1.0, 1.0, 1.0],
+            lane_fill_color: [0.1, 0.7, 0.9, 0.55],
+            use_dark_ego_model: car.darkMode,
+            dark_mode_background_color: [car.darkModeBackgroundGray / 255.0, car.darkModeBackgroundGray / 255.0, car.darkModeBackgroundGray / 255.0],
+            render_quality: car.renderQuality
+          },
+        };
+
+        buildTrafficLightState(car, world);
+        buildBlindSpotState(car, world);
+
+        const IN_MIN = -360;
+        const IN_MAX =  360;
+        const OUT_MIN = -30;
+        const OUT_MAX =  30;
+
+        const remappedDeg = (angle - IN_MIN) * (OUT_MAX - OUT_MIN) / (IN_MAX - IN_MIN) + OUT_MIN;
+        const remappedRad = -remappedDeg * Math.PI / 180;
+        const speedKmh    = car.isImperial ? roundedSpeed * 1.60934 : roundedSpeed;
+        const cappedKmh   = Math.min(speedKmh, 70);
+        const speedMs     = cappedKmh / 3.6;
+
+        world.ego_steering_angle = remappedRad;
+        world.ego_speed = speedMs;
+
+        // Serialize for ADAS viz
+        world.lane = { laneWidth:4,viewRange:50,lanePolyC0:0,lanePolyC1:0,lanePolyC2:0,lanePolyC3:0 }
+
+        // Show gears
+        const gearMap = { 1: "P", 2: "R", 3: "N", 4: "D" };
+        gearText.textContent = gearMap[gear] || "-";
+
+        if (gearMap[gear] == "D") {
+          world.camera_view = { view: "back", zoom: 1.0 };
+        } else if (gearMap[gear] == "P") {
+          world.camera_view = { view: "left_side", zoom: 0.9 };
+        } else if (gearMap[gear] == "R") {
+          world.camera_view = { view: "top", zoom: 0.9 };
+        } else {
+          world.camera_view = { view: "back", zoom: 0.9 };
+        }
+
+        window._setWorldModel?.(world);
+
+
+        showBlinker(leftBlinker,  leftBlinkerIcon);
+        showBlinker(rightBlinker, rightBlinkerIcon);
+
+        speedText.textContent = speed;
+        speedUnit.textContent = car.isImperial ? "mph" : "km/h";
+
+        const isParked = gearMap[gear] == "P";
+
+        if (isParked || speedLimit == 0) {
+          speedLimitText.textContent = "";
+        } else {
+          speedLimitText.textContent = speedLimit;
+        }
+        document.getElementById("speedSignRow").style.display = isParked ? "none" : "flex";
+
+        const accSet = parseInt(car.accSetSpeed);
+
+        if (!isParked && accSet > 0) {
+          accValue.textContent = accSet;
+          accMax.textContent = "max";
+        } else {
+          accValue.textContent = "";
+          accMax.textContent = "";
+        }
+
+        const activeColor = car.darkMode ? "#1ab3e6" : "#5cbd68";
+        accSetSpeed.style.color = car.adasOn ? activeColor : "#d3d3d3";
+
+        applyBlindSpotBorderEffect(car.leftBlindSpot, leftBlindSpot);
+        applyBlindSpotBorderEffect(car.rightBlindSpot, rightBlindSpot);
+
+        const buckle = car.buckleStatus;
+        seatbeltIcon.style.display = (buckle != null && buckle == 0) ? "block" : "none";
+
+        // Door open warning
+        const door = car.anyDoorOpen;
+        doorIcon.style.display = (door != null && door > 0) ? "block" : "none";
+
+        // Phone battery
+        const phoneBatGroup = document.getElementById("phoneBatteryGroup");
+        if (car.showPhoneBattery) {
+          const phoneBat = car.phoneBattery;
+          if (phoneBat != null && phoneBat >= 0) {
+            phoneBatGroup.style.display = "flex";
+            document.getElementById("phoneBatteryFill").style.width = phoneBat + "%";
+            document.getElementById("phoneBatteryPercent").textContent = phoneBat + "%";
+            if (phoneBat <= 20) {
+              document.getElementById("phoneBatteryFill").style.background = "#ff4444";
+            } else {
+              document.getElementById("phoneBatteryFill").style.background = "#4a90d9";
+            }
+          }
+        } else {
+          phoneBatGroup.style.display = "none";
+        }
+
+        // Show separator only when both phone and car groups are visible
+        document.getElementById("statusSeparator").style.display =
+          (car.showPhoneBattery && car.showCarBattery) ? "block" : "none";
+
+        // Battery SOC + temperature widget
+        if (car.showCarBattery) {
+          const fullPack = car.fullPackEnergy;
+          const remaining = car.nominalEnergyRemaining;
+          const buffer = car.energyBuffer;
+          const tMin = car.packTMin;
+          const tMax = car.packTMax;
+          const hasBattery = fullPack > 0 && remaining > 0 && (fullPack - buffer) > 0;
+          const hasTemp = tMin != null && tMax != null && (tMin > 0 || tMax > 0);
+
+          if (hasBattery || hasTemp) {
+            document.getElementById("carBatteryGroup").style.display = "flex";
+          }
+          if (hasBattery) {
+            const soc = Math.round(((remaining - buffer) / (fullPack - buffer)) * 100);
+            const clampedSoc = Math.max(0, Math.min(100, soc));
+            document.getElementById("carBatteryFill").style.width = clampedSoc + "%";
+            document.getElementById("carBatteryPercent").textContent = soc + "%";
+            if (clampedSoc <= 20) {
+              document.getElementById("carBatteryFill").style.background = "#ff4444";
+            } else {
+              document.getElementById("carBatteryFill").style.background = "#5cbd68";
+            }
+          }
+          if (hasTemp) {
+            const avgTemp = (tMin + tMax) / 2;
+            document.getElementById("batteryTempText").textContent = avgTemp.toFixed(0) + (car.isImperial ? "°F" : "°C");
+          }
+        } else {
+          document.getElementById("carBatteryGroup").style.display = "none";
+        }
+
+        // Power bar
+        const powerLevel = car.powerLevel;
+        if (powerLevel != null && car.maxDischargePower > 0 && car.maxRegenPower > 0) {
+          document.getElementById("powerBar").style.display = "flex";
+          const fill = document.getElementById("powerBarFill");
+          const pct = Math.abs(powerLevel) / 2;
+          if (powerLevel >= 0) {
+            // Discharging — bar goes up from center
+            fill.style.top = (50 - pct) + "%";
+            fill.style.height = pct + "%";
+            fill.style.background = "#555";
+          } else {
+            // Regenerating — bar goes down from center
+            fill.style.top = "50%";
+            fill.style.height = pct + "%";
+            fill.style.background = "#5cbd68";
+          }
+        }
+
+        // Odometer
+        if (car.showOdometer) {
+          const odo = car.odometer;
+          if (odo != null && odo > 0) {
+            document.getElementById("odometer").textContent = Math.round(odo).toLocaleString() + (car.isImperial ? " mi" : " km");
+            document.getElementById("bottomLeft").style.display = "flex";
+          }
+        } else {
+          document.getElementById("bottomLeft").style.display = "none";
+        }
+
+        // Experimental mode icon
+        document.getElementById("experimentalIcon").style.display = car.experimentalMode ? "block" : "none";
+
+        // Steering wheel: colorize when ADAS or MADS is active (blue in dark mode, green in light)
+        if (car.adasOn || car.madsActive) {
+          steeringWheel.style.filter = car.darkMode
+            ? "brightness(0) saturate(100%) invert(60%) sepia(90%) saturate(500%) hue-rotate(160deg) brightness(95%) contrast(90%)"
+            : "brightness(0) saturate(100%) invert(68%) sepia(52%) saturate(405%) hue-rotate(88deg) brightness(92%) contrast(87%)";
+        } else {
+          steeringWheel.style.filter = "";
+        }
+
+        // Rotate the steering wheel
+        steeringWheel.style.transform = `rotate(${angle}deg)`;
+
+        // Driver alerts
+        const camDist = NativeCarState?.getSpeedCameraDistance?.() ?? -1;
+        const isChangingLane = NativeCarState?.isChangingLane?.() ?? false;
+        const alertEl = document.getElementById('driverAlert');
+        if (isChangingLane) {
+          alertEl.textContent = 'Changing lane';
+          alertEl.style.display = 'block';
+        } else if (camDist > 0) {
+          alertEl.textContent = 'Speed camera ' + camDist + 'm ahead';
+          alertEl.style.display = 'block';
+        } else {
+          alertEl.style.display = 'none';
+        }
+      } catch (err) {
+        console.error("Failed to parse message", err);
+      }
+    };
+
+    window.onCarStateUpdate = function() {
+      var car = {
+        egoSteeringAngle: NativeCarState.getEgoSteeringAngle(),
+        egoSpeed: NativeCarState.getEgoSpeed(),
+        leftBlinker: NativeCarState.getLeftBlinker(),
+        rightBlinker: NativeCarState.getRightBlinker(),
+        gear: NativeCarState.getGear(),
+        adasOn: NativeCarState.isAdasOn(),
+        leftBlindSpot: NativeCarState.getLeftBlindSpot(),
+        rightBlindSpot: NativeCarState.getRightBlindSpot(),
+        fusedSpeedLimit: NativeCarState.getFusedSpeedLimit(),
+        stopLineDist: NativeCarState.getStopLineDist(),
+        trafficLightColor: NativeCarState.getTrafficLightColor(),
+        buckleStatus: NativeCarState.getBuckleStatus?.() ?? undefined,
+        anyDoorOpen: NativeCarState.getAnyDoorOpen?.() ?? undefined,
+        accSetSpeed: NativeCarState.getAccSetSpeed?.() ?? undefined,
+        odometer: NativeCarState.getOdometer?.() ?? undefined,
+        phoneBattery: NativeCarState.getPhoneBattery?.() ?? undefined,
+        fullPackEnergy: NativeCarState.getFullPackEnergy?.() ?? undefined,
+        nominalEnergyRemaining: NativeCarState.getNominalEnergyRemaining?.() ?? undefined,
+        energyBuffer: NativeCarState.getEnergyBuffer?.() ?? undefined,
+        packTMin: NativeCarState.getPackTMin?.() ?? undefined,
+        packTMax: NativeCarState.getPackTMax?.() ?? undefined,
+        maxRegenPower: NativeCarState.getMaxRegenPower?.() ?? undefined,
+        maxDischargePower: NativeCarState.getMaxDischargePower?.() ?? undefined,
+        packVoltage: NativeCarState.getPackVoltage?.() ?? undefined,
+        packCurrent: NativeCarState.getPackCurrent?.() ?? undefined,
+        powerLevel: NativeCarState.getPowerLevel?.() ?? undefined,
+        showPhoneBattery: NativeCarState.getShowPhoneBattery?.() ?? true,
+        showCarBattery: NativeCarState.getShowCarBattery?.() ?? true,
+        showOdometer: NativeCarState.getShowOdometer?.() ?? true,
+        isImperial: NativeCarState.isImperial?.() ?? false,
+        darkMode: NativeCarState.isDarkMode?.() ?? false,
+        alwaysOnBlindSpotMonitor: NativeCarState.isAlwaysOnBlindSpotMonitor?.() ?? true,
+        experimentalMode: NativeCarState.isExperimentalMode?.() ?? false,
+        madsActive: NativeCarState.isMadsActive?.() ?? false,
+        renderQuality: NativeCarState.getRenderQuality?.() ?? 3,
+        darkModeBackgroundGray: NativeCarState.getDarkModeBackgroundGray?.() ?? 0,
+      };
+      receiveMessage(car);
+    }
+
+    window.receiveMessage = receiveMessage;
+
+  </script>
+
+  <script type="module">
+    import init, { setWorldModel } from './car-visualization.js';
+
+    window._setWorldModel = setWorldModel;
+
+    window._onWasmReady = function() {
+      console.log('[WASM] Bevy initialized, waiting for assets...');
+    };
+
+    window._onAssetsReady = function() {
+      console.log('[WASM] Core assets loaded');
+      if (typeof NativeCarState !== 'undefined') {
+        console.log('[WASM] Running in native WebView, skipping WebSocket');
+        return;
+      }
+      console.log('[WASM] Starting WebSocket');
+      const ws = new WebSocket(`ws://${window.location.hostname}:8080`);
+      ws.onopen    = () => console.log("WebSocket connected");
+      ws.onmessage = (event) => receiveMessage(JSON.parse(event.data));
+      ws.onerror   = (err) => console.error("WebSocket error", err);
+      ws.onclose   = () => console.log("WebSocket closed");
+    };
+
+    init().catch(e => {
+      if (!e.message?.includes("control flow")) {
+        console.error("[WASM] init failed:", e);
+      }
+    });
+  </script>
+</body>
+</html>

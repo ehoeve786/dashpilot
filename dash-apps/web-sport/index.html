@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Sport</title>
+<style>
+@font-face { font-family: 'Inter'; font-weight: 400; font-display: block; src: url('fonts/inter-400.ttf') format('truetype'); }
+@font-face { font-family: 'Inter'; font-weight: 600; font-display: block; src: url('fonts/inter-600.ttf') format('truetype'); }
+
+/* The layout is 1080 units tall at any screen size; 1 unit = --u. */
+:root { --u: calc(100vh / 1080); }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #0A0B0E; color: #F2F4F7;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: none; user-select: none;
+}
+#root {
+  position: relative;
+  box-sizing: border-box; height: 100%;
+  display: flex; flex-direction: column;
+  padding: calc(36 * var(--u)) calc(56 * var(--u)) calc(32 * var(--u));
+}
+#top {
+  height: calc(136 * var(--u)); flex: none;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.blinker { width: calc(120 * var(--u)); height: calc(96 * var(--u)); }
+#chips { display: flex; gap: calc(16 * var(--u)); align-self: flex-end; }  /* low in the bar: clear of the phone's camera cutout */
+.chip {
+  display: none; height: calc(76 * var(--u)); border-radius: calc(38 * var(--u)); padding: 0 calc(40 * var(--u));
+  align-items: center; justify-content: center;
+  font-size: calc(34 * var(--u)); font-weight: 600; letter-spacing: calc(2 * var(--u));
+}
+.chip.on { display: flex; }
+#main { flex: 1 1 0; min-height: 0; display: flex; gap: calc(28 * var(--u)); }
+#leftWrap { flex: 0.95 1 0; min-width: 0; height: 100%; position: relative; }
+#left { width: 100%; height: 100%; }
+#speedo { flex: 1.9 1 0; min-width: 0; height: 100%; }
+#right { flex: 1.15 1 0; min-width: 0; display: flex; flex-direction: column; gap: calc(16 * var(--u)); position: relative; }
+/* Large size (for a mounted phone): each side shows a few big values; tapping a side opens its detailed
+   panels, which keep their layout underneath so the 3D car stays in place. */
+.big { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+#root.large #leftWrap:not(.detail) > #left,
+#root.large #right:not(.detail) > #tyresWrap,
+#root.large #right:not(.detail) > #climate { visibility: hidden; }
+#root.large #leftWrap:not(.detail) > #leftBig,
+#root.large #right:not(.detail) > #rightBig { display: block; }
+#sizeBtn {
+  position: absolute; left: calc(196 * var(--u)); top: calc(56 * var(--u));
+  width: calc(96 * var(--u)); height: calc(56 * var(--u)); border-radius: calc(28 * var(--u));
+  display: flex; align-items: center; justify-content: center;
+  background: #17191D; color: #59606B; font-size: calc(26 * var(--u)); font-weight: 600;
+}
+#root.large #sizeBtn { background: #262A31; color: #F2F4F7; }
+#tyresWrap { flex: 1 1 0; min-height: 0; position: relative; }
+#tyresWrap > svg { width: 100%; height: 100%; }
+#climate { flex: none; width: 100%; height: calc(200 * var(--u)); }
+#car3dCanvas { position: absolute; pointer-events: none; }
+#perf { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+#right.perf #tyres, #right.perf #car3dCanvas { visibility: hidden; }
+#right.perf #perf { display: block; }
+.edge { position: fixed; top: 0; bottom: 0; opacity: 0; pointer-events: none; }
+svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; white-space: pre; }
+</style>
+</head>
+<body>
+<div class="edge" id="bsLeft" style="left:0; width:calc(40 * var(--u)); background:linear-gradient(to right,#FFB020,rgba(255,176,32,0))"></div>
+<div class="edge" id="bsLeftUrgent" style="left:0; width:calc(72 * var(--u)); background:linear-gradient(to right,#FF3B30,rgba(255,59,48,0))"></div>
+<div class="edge" id="bsRight" style="right:0; width:calc(40 * var(--u)); background:linear-gradient(to left,#FFB020,rgba(255,176,32,0))"></div>
+<div class="edge" id="bsRightUrgent" style="right:0; width:calc(72 * var(--u)); background:linear-gradient(to left,#FF3B30,rgba(255,59,48,0))"></div>
+
+<div id="root">
+  <div id="top">
+    <svg class="blinker" id="blinkLeft" viewBox="0 0 120 96"></svg>
+    <div id="chips">
+      <div class="chip" id="chipDoor" style="background:#33270A; color:#FFB020">DOOR OPEN</div>
+      <div class="chip" id="chipBelt" style="background:#3A1210; color:#FF3B30">FASTEN SEATBELT</div>
+      <div class="chip" id="chipLane" style="background:#0E1C33; color:#3D8BFF">CHANGING LANE</div>
+      <div class="chip" id="chipHeat" style="background:#331A0A; color:#FF8A3D">BATTERY HEATING</div>
+    </div>
+    <svg class="blinker" id="blinkRight" viewBox="0 0 120 96"></svg>
+  </div>
+  <div id="sizeBtn">Aa</div>
+  <div id="main">
+    <div id="leftWrap">
+      <svg id="left" viewBox="0 0 440 880" preserveAspectRatio="xMidYMid meet"></svg>
+      <svg class="big" id="leftBig" viewBox="0 0 500 880" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <svg id="speedo" viewBox="0 0 820 760" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="right">
+      <div id="tyresWrap">
+        <svg id="tyres" viewBox="0 0 460 630" preserveAspectRatio="xMidYMid meet"></svg>
+        <canvas id="car3dCanvas"></canvas>
+        <svg id="perf" viewBox="0 0 460 630" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <svg id="climate" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet"></svg>
+      <svg class="big" id="rightBig" viewBox="0 0 520 880" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const BG = '#0A0B0E', TRACK = '#1B1E24', DIM = '#59606B', TEXT = '#F2F4F7', SUB = '#8B919A';
+const ACCENT = '#FF6A1A', RED = '#FF3B30', BLUE = '#3D8BFF', GREEN = '#30D158', AMBER = '#FFB020';
+const TILE = '#121419', CYAN = '#40C8E0', PURPLE = '#BF5AF2';
+// Range estimate: usable energy over a typical Model Y consumption (Wh/km).
+const RANGE_WH_PER_KM = 150;
+const NS = 'http://www.w3.org/2000/svg';
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : (v === true ? 1 : v === false ? 0 : d));
+
+/* ── SVG helpers ── */
+function el(parent, tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+// Polygon with a rounding radius per vertex: [[x, y, r], ...].
+function roundedPoly(pts) {
+  let d = '';
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const [x, y, r] = pts[i], [px, py] = pts[(i + n - 1) % n], [nx, ny] = pts[(i + 1) % n];
+    const lp = Math.hypot(px - x, py - y), ln = Math.hypot(nx - x, ny - y);
+    const a = Math.min(r, lp / 2) / lp, b = Math.min(r, ln / 2) / ln;
+    const ax = x + (px - x) * a, ay = y + (py - y) * a, bx = x + (nx - x) * b, by = y + (ny - y) * b;
+    d += (i ? 'L' : 'M') + ax.toFixed(2) + ' ' + ay.toFixed(2) + 'Q' + x + ' ' + y + ' ' + bx.toFixed(2) + ' ' + by.toFixed(2);
+  }
+  return d + 'Z';
+}
+// Arc of radius r around (0,0) between angles in degrees, clockwise from 12 o'clock.
+function arc(r, a0, a1) {
+  if (Math.abs(a1 - a0) < 0.01) return '';
+  const p = (a) => [r * Math.sin(a * Math.PI / 180), -r * Math.cos(a * Math.PI / 180)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  const large = Math.abs(a1 - a0) > 180 ? 1 : 0, sweep = a1 > a0 ? 1 : 0;
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${large} ${sweep} ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+function ticks(parent, angles, rOuter, len, width, color) {
+  for (const a of angles) {
+    el(parent, 'rect', { x: -width / 2, y: -rOuter, width, height: len, fill: color, transform: `rotate(${a})` });
+  }
+}
+// Text with runs: [[text, size, color, weight, letterSpacing, id], ...]
+function label(parent, x, y, runs) {
+  const t = el(parent, 'text', { x, y });
+  for (const [s, size, color, weight, ls, id] of runs) {
+    const span = el(t, 'tspan', { 'font-size': size, fill: color, 'font-weight': weight || 400, 'letter-spacing': ls || 0 }, s);
+    if (id) span.id = id;
+  }
+  return t;
+}
+function linGrad(defs, id, x1, y1, x2, y2, stops) {
+  const g = el(defs, 'linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1, y1, x2, y2 });
+  for (const [o, c, a] of stops) el(g, 'stop', { offset: o, 'stop-color': c, 'stop-opacity': a === undefined ? 1 : a });
+  return `url(#${id})`;
+}
+const $ = (id) => document.getElementById(id);
+
+/* ── Eased parts (doors, lids, highlights): 0.35 s ease-in-out toward a target ── */
+const eased = [];
+function easedPart(apply, initial) {
+  const p = { apply, from: initial, to: initial, value: initial, t0: 0 };
+  eased.push(p);
+  apply(initial);
+  return (target) => {
+    if (target === p.to) return;
+    p.from = p.value; p.to = target; p.t0 = performance.now();
+    startEasing();
+  };
+}
+let easing = 0;
+function startEasing() { if (!easing) easing = requestAnimationFrame(stepEasing); }
+function stepEasing() {
+  easing = 0;
+  const now = performance.now();
+  let busy = false;
+  for (const p of eased) {
+    if (p.value === p.to) continue;
+    const t = clamp((now - p.t0) / 350, 0, 1);
+    const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    p.value = t >= 1 ? p.to : p.from + (p.to - p.from) * e;
+    p.apply(p.value);
+    if (t < 1) busy = true;
+  }
+  if (busy) startEasing();
+}
+
+/* ── Blinkers ── */
+const ARROW = [[-52, 0, 4], [-4, -44, 4], [-4, -18, 2], [52, -18, 6], [52, 18, 6], [-4, 18, 2], [-4, 44, 4]];
+function buildBlinker(svg, mirror) {
+  const g = el(svg, 'g', { transform: `translate(60 48)${mirror ? ' scale(-1 1)' : ''}` });
+  el(g, 'path', { d: roundedPoly(ARROW), fill: '#17191D' });
+  return el(g, 'path', { d: roundedPoly(ARROW), fill: GREEN, opacity: 0 });
+}
+const blinkLeft = buildBlinker($('blinkLeft'), false);
+const blinkRight = buildBlinker($('blinkRight'), true);
+
+/* ── Left column: power, battery, pack ── */
+const P = {};
+function tile(svg, y, h) { el(svg, 'rect', { x: 0, y, width: 440, height: h, rx: 24, fill: TILE }); }
+function caption(svg, x, y, s) { return label(svg, x, y, [[s, 18, SUB, 600, 3]]); }
+(function buildLeft() {
+  const svg = $('left');
+  // Power: kW, and a bar from full regen (left) to full drive power (right).
+  tile(svg, 0, 280);
+  P.caption = caption(svg, 220, 42, 'POWER').firstChild;
+  label(svg, 220, 122, [['0', 92, TEXT, 600, -3, 'pKw'], [' kW', 30, SUB, 400, 0]]);
+  el(svg, 'rect', { x: 40, y: 192, width: 360, height: 16, rx: 8, fill: TRACK });
+  P.regen = el(svg, 'rect', { y: 192, height: 16, rx: 8, fill: GREEN, width: 0, x: 220 });
+  P.drive = el(svg, 'rect', { x: 220, y: 192, height: 16, rx: 8, fill: ACCENT, width: 0 });
+  el(svg, 'rect', { x: 218, y: 184, width: 4, height: 32, rx: 2, fill: TEXT });
+  P.regenMax = label(svg, 70, 244, [['', 22, GREEN, 600, 0]]).firstChild;
+  P.driveMax = label(svg, 370, 244, [['', 22, ACCENT, 600, 0]]).firstChild;
+  P.torque = label(svg, 220, 244, [['', 20, SUB, 600, 2], ['', 22, TEXT, 600, 0], ['', 18, SUB, 400, 0]]);
+  // Battery: state of charge, estimated range, energy left.
+  tile(svg, 300, 280);
+  caption(svg, 220, 342, 'BATTERY');
+  label(svg, 220, 418, [['0', 80, TEXT, 600, -2, 'pSoc'], ['%', 34, SUB, 400, 0]]);
+  el(svg, 'rect', { x: 40, y: 470, width: 360, height: 14, rx: 7, fill: TRACK });
+  P.socFill = el(svg, 'rect', { x: 40, y: 470, width: 0, height: 14, rx: 7, fill: GREEN });
+  P.range = label(svg, 130, 532, [['≈ ', 24, SUB, 400, 0], ['0', 34, TEXT, 600, 0], [' km', 22, SUB, 400, 0]]);
+  P.kwh = label(svg, 310, 532, [['0', 34, TEXT, 600, 0], [' kWh', 22, SUB, 400, 0]]);
+  // Pack: voltage, current, temperature range, battery coolant inlet, cell voltage spread.
+  tile(svg, 600, 280);
+  caption(svg, 130, 636, 'VOLTAGE');
+  caption(svg, 310, 636, 'CURRENT');
+  caption(svg, 130, 724, 'PACK TEMP');
+  caption(svg, 310, 724, 'COOLANT IN');
+  caption(svg, 220, 812, 'CELLS');
+  P.volt = label(svg, 130, 674, [['0', 36, TEXT, 600, 0], [' V', 22, SUB, 400, 0]]);
+  P.amp = label(svg, 310, 674, [['0', 36, TEXT, 600, 0], [' A', 22, SUB, 400, 0]]);
+  P.temp = label(svg, 130, 762, [['0', 36, TEXT, 600, 0], ['–', 30, SUB, 400, 0], ['0', 36, TEXT, 600, 0], ['°', 30, SUB, 400, 0]]);
+  P.coolant = label(svg, 310, 762, [['--', 36, TEXT, 600, 0], ['°', 30, SUB, 400, 0]]);
+  P.cells = label(svg, 220, 848, [['--', 30, TEXT, 600, 0], ['', 20, SUB, 400, 0], ['', 30, TEXT, 600, 0], ['', 20, SUB, 400, 0]]);
+})();
+
+/* ── Speedometer ── */
+const S = {};
+const speedAngle = (v) => -135 + clamp(v, 0, 200) / 200 * 270;
+(function buildSpeedo() {
+  const svg = $('speedo');
+  const defs = el(svg, 'defs');
+  const glow = el(defs, 'radialGradient', { id: 'glow', gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 360 });
+  el(glow, 'stop', { offset: 0, 'stop-color': '#1A1008' });
+  el(glow, 'stop', { offset: 1, 'stop-color': '#1A1008', 'stop-opacity': 0 });
+  const g = el(svg, 'g', { transform: 'translate(410 390)' });
+  el(g, 'circle', { r: 360, fill: 'url(#glow)' });
+  el(g, 'path', { d: arc(330, -135, 135), fill: 'none', stroke: TRACK, 'stroke-width': 20, 'stroke-linecap': 'round' });
+  const all = []; for (let i = 0; i <= 40; i++) all.push(-135 + i * 6.75);
+  ticks(g, all.filter((_, i) => i % 4 !== 0), 306, 14, 3, DIM);
+  ticks(g, all.filter((_, i) => i % 4 === 0), 306, 30, 6, TEXT);
+  S.dial = [];
+  for (let i = 0; i <= 10; i++) {
+    const a = (-135 + i * 27) * Math.PI / 180;
+    S.dial.push(label(g, 234 * Math.sin(a), -234 * Math.cos(a), [[String(i * 20), 34, SUB, 600, 0]]).firstChild);
+  }
+  S.arc = el(g, 'path', { fill: 'none', stroke: ACCENT, 'stroke-width': 20, 'stroke-linecap': 'round' });
+  S.arcCruise = el(g, 'path', { fill: 'none', stroke: BLUE, 'stroke-width': 20, 'stroke-linecap': 'round', opacity: 0 });
+  S.arcOver = el(g, 'path', { fill: 'none', stroke: RED, 'stroke-width': 20, 'stroke-linecap': 'round', opacity: 0 });
+  S.marker = el(g, 'g', { opacity: 0 });
+  el(S.marker, 'circle', { cy: -330, r: 14, fill: BG, stroke: BLUE, 'stroke-width': 6 });
+  S.pedal = el(g, 'path', { fill: 'none', stroke: ACCENT, 'stroke-width': 6, 'stroke-linecap': 'round', opacity: 0.7 });
+  // G-meter: where the car is being pushed, up = accelerating, left = turning left. Rings at 0.5 g and 1 g.
+  const gm = S.gMeter = el(g, 'g', { transform: 'translate(262 288)' });
+  for (const r of [44, 22]) el(gm, 'circle', { r, fill: 'none', stroke: TRACK, 'stroke-width': r === 44 ? 3 : 2 });
+  el(gm, 'path', { d: 'M-44 0H44M0 -44V44', stroke: TRACK, 'stroke-width': 2 });
+  S.gDot = el(gm, 'circle', { r: 8, fill: AMBER, opacity: 0 });
+  S.gValue = label(g, 262, 352, [['', 22, SUB, 600, 0]]).firstChild;
+  S.pointer = el(g, 'path', { d: roundedPoly([[-9, -266, 3], [0, -312, 2], [9, -266, 3]]), fill: ACCENT });
+
+  S.speed = label(g, 0, -20, [['0', 200, TEXT, 600, -6]]).firstChild;
+  S.unit = label(g, 0, 95, [['km/h', 34, SUB, 400, 1]]).firstChild;
+
+  S.set = el(g, 'g', { transform: 'translate(0 170)', opacity: 0 });
+  S.setPill = el(S.set, 'rect', { x: -110, y: -29, width: 220, height: 58, rx: 29, fill: '#262A31' });
+  S.setValue = label(S.set, 0, 0, [['SET  ', 22, 'rgba(255,255,255,0.7)', 600, 2], ['0', 34, TEXT, 600, 0]]).lastChild;
+
+  // Engagement: openpilot (comma), MADS (openpilot lateral), or the car's TACC / Autosteer.
+  S.badge = el(g, 'g', { transform: 'translate(0 -158)', opacity: 0 });
+  S.badgeRect = el(S.badge, 'rect', { y: -22, height: 44, rx: 22, fill: 'none', 'stroke-width': 3 });
+  const badgeLabel = label(S.badge, 0, 0, [['ASSIST', 22, BLUE, 600, 3], ['', 22, PURPLE, 600, 3]]);
+  S.badgeText = badgeLabel.firstChild;
+  S.badgeExp = badgeLabel.lastChild;
+
+  S.gears = [];
+  S.gearRow = el(g, 'g', { transform: 'translate(0 285)' });
+  'PRND'.split('').forEach((letter, i) => {
+    const gg = el(S.gearRow, 'g', { transform: `translate(${-111 + i * 74} 0)` });
+    const pill = el(gg, 'rect', { x: -30, y: -30, width: 60, height: 60, rx: 16, fill: ACCENT, opacity: 0 });
+    const t = label(gg, 0, 0, [[letter, 36, DIM, 600, 0]]).firstChild;
+    S.gears.push({ pill, t });
+  });
+
+  // Traffic light and stop-line distance from Autopilot vision (top left, opposite the sign).
+  S.light = el(svg, 'g', { transform: 'translate(52 86)', opacity: 0 });
+  el(S.light, 'rect', { x: -32, y: -78, width: 64, height: 156, rx: 20, fill: '#15181D', stroke: '#262A31', 'stroke-width': 2 });
+  S.lamps = [-46, 0, 46].map((y) => el(S.light, 'circle', { cy: y, r: 18, fill: '#22262D' }));
+  // Stop sign (red octagon) in the same place, for stop signs and all-way stops.
+  S.sign = el(svg, 'g', { transform: 'translate(52 86)', opacity: 0 });
+  const oct = []; for (let i = 0; i < 8; i++) { const a = (i + 0.5) * Math.PI / 4; oct.push([48 * Math.cos(a), 48 * Math.sin(a), 4]); }
+  el(S.sign, 'path', { d: roundedPoly(oct), fill: '#D7261E', stroke: '#FFFFFF', 'stroke-width': 4 });
+  label(S.sign, 0, 0, [['STOP', 23, '#FFFFFF', 600, 0.5]]);
+  S.allWay = label(S.sign, 0, 70, [['ALL-WAY', 15, '#111111', 600, 1]]);
+  S.allWayBg = el(S.sign, 'rect', { x: -40, y: 58, width: 80, height: 24, rx: 4, fill: '#FFFFFF' });
+  S.sign.insertBefore(S.allWayBg, S.allWay);
+  S.stop = label(svg, 52, 200, [['', 32, TEXT, 600, 0], [' m', 20, SUB, 400, 0]]);
+
+  // Speed limit sign: round (Vienna convention), US "SPEED LIMIT" or Canada "MAXIMUM".
+  S.limit = el(svg, 'g', { transform: 'translate(740 84)', opacity: 0 });
+  S.signRound = el(S.limit, 'g');
+  el(S.signRound, 'circle', { r: 57, fill: '#FFFFFF', stroke: '#E5251B', 'stroke-width': 13 });
+  S.limitRound = label(S.signRound, 0, 0, [['80', 50, '#111111', 600, -2]]).firstChild;
+  const rectSign = (parent) => {
+    el(parent, 'rect', { x: -58, y: -75, width: 116, height: 150, rx: 13, fill: '#FFFFFF' });
+    el(parent, 'rect', { x: -52, y: -69, width: 104, height: 138, rx: 8, fill: 'none', stroke: '#111111', 'stroke-width': 3.5 });
+  };
+  S.signUs = el(S.limit, 'g', { display: 'none' });
+  rectSign(S.signUs);
+  label(S.signUs, 0, -50, [['SPEED', 21, '#111111', 600, 1]]);
+  label(S.signUs, 0, -25, [['LIMIT', 21, '#111111', 600, 1]]);
+  S.limitUs = label(S.signUs, 0, 28, [['50', 60, '#111111', 600, -2]]).firstChild;
+  S.signCa = el(S.limit, 'g', { display: 'none' });
+  rectSign(S.signCa);
+  label(S.signCa, 0, -46, [['MAXIMUM', 17, '#111111', 600, 0.5]]);
+  S.limitCa = label(S.signCa, 0, 18, [['80', 62, '#111111', 600, -2]]).firstChild;
+})();
+
+/* ── Tyres: shaded top-down car, doors / lids, readings per wheel ── */
+const T = { wheels: {} };
+(function buildTyres() {
+  const svg = $('tyres');
+  const defs = el(svg, 'defs');
+  const bodyPaint = linGrad(defs, 'bodyPaint', -68, 0, 68, 0, [[0, '#1F242B'], [0.22, '#3A414B'], [0.5, '#4B535E'], [0.78, '#3A414B'], [1, '#1F242B']]);
+  const shadow = el(defs, 'radialGradient', { id: 'carShadow', gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 175 });
+  el(shadow, 'stop', { offset: 0.6, 'stop-color': '#000', 'stop-opacity': 0.6 });
+  el(shadow, 'stop', { offset: 1, 'stop-color': '#000', 'stop-opacity': 0 });
+
+  // Readings: psi (always), temperature (°C / °F), sensor battery (V).
+  [['FL', 62, 100], ['FR', 398, 100], ['RL', 62, 405], ['RR', 398, 405]].forEach(([w, x, y]) => {
+    const g = el(svg, 'g', { transform: `translate(${x} ${y})` });
+    const p = label(g, 0, 0, [['--', 46, DIM, 600, -1], ['', 24, SUB, 400, 0]]);
+    const t = label(g, 0, 48, [['--', 28, DIM, 400, 0], ['', 22, SUB, 400, 0]]);
+    const b = label(g, 0, 84, [['', 22, SUB, 400, 0], [' V', 18, SUB, 400, 0]]);
+    T.wheels[w] = { p, t, b };
+  });
+
+  const car = el(svg, 'g', { id: 'carSvg', transform: 'translate(230 255) scale(1.4)' });
+  // Painted bottom-up: shadow, wheels, body, openings, lids, glass, doors.
+  el(car, 'ellipse', { rx: 100, ry: 175, fill: 'url(#carShadow)' });
+  const wheelPaint = linGrad(defs, 'wheelPaint', -70, 0, 70, 0, [[0, '#111317'], [0.5, '#2A2E35'], [1, '#111317']]);
+  for (const x of [-63, 63]) for (const y of [-90, 92]) {
+    el(car, 'rect', { x: x - 8, y: y - 26, width: 16, height: 52, rx: 6, fill: wheelPaint });
+  }
+  const BODY = [[-44, -150, 30], [44, -150, 30], [64, -104, 40], [68, -22, 24], [66, 92, 30], [56, 148, 26],
+                [-56, 148, 26], [-66, 92, 30], [-68, -22, 24], [-64, -104, 40]];
+  el(car, 'path', { d: roundedPoly(BODY), fill: bodyPaint, stroke: '#14171C', 'stroke-width': 2 });
+
+  const FRUNK = [[-46, 0, 2], [46, 0, 2], [60, -30, 30], [42, -72, 26], [-42, -72, 26], [-60, -30, 30]];
+  const TRUNK = [[-46, 0, 2], [46, 0, 2], [54, 30, 20], [50, 50, 18], [-50, 50, 18], [-54, 30, 20]];
+  el(car, 'path', { d: roundedPoly(FRUNK), fill: '#07080A', transform: 'translate(0 -76)' });
+  el(car, 'path', { d: roundedPoly(TRUNK), fill: '#07080A', transform: 'translate(0 96)' });
+
+  const DOORS = [['FL', -1, -60, 72], ['RL', -1, 14, 64], ['FR', 1, -60, 72], ['RR', 1, 14, 64]];
+  for (const [w, sgn, hy, len] of DOORS) {
+    const hx = 67 * sgn;
+    el(car, 'rect', { x: hx + (-8 * sgn + sgn) - 8, y: hy + 2, width: 16, height: len - 4, rx: 4, fill: '#07080A' });
+  }
+
+  // Shoulder highlights, lights, glass, roof headers, reflection.
+  const shoulder = linGrad(defs, 'shoulder', 0, -95, 0, 95, [[0, '#FFF', 0], [0.5, '#FFF', 0.2], [1, '#FFF', 0]]);
+  for (const x of [-55, 55]) el(car, 'rect', { x: x - 1.5, y: -95, width: 3, height: 190, rx: 1.5, fill: shoulder });
+  el(car, 'rect', { x: -11, y: -2.5, width: 22, height: 5, rx: 2.5, fill: '#DDE6F0', transform: 'translate(-36 -142) rotate(-14.3)' });
+  el(car, 'rect', { x: -11, y: -2.5, width: 22, height: 5, rx: 2.5, fill: '#DDE6F0', transform: 'translate(36 -142) rotate(14.3)' });
+
+  const glass = linGrad(defs, 'glass', 0, -74, 0, 94, [[0, '#2A3442'], [0.18, '#121821'], [0.8, '#0D1118'], [1, '#222B37']]);
+  el(car, 'path', { d: roundedPoly([[-40, -74, 14], [40, -74, 14], [47, -36, 10], [47, 60, 10], [39, 94, 14], [-39, 94, 14], [-47, 60, 10], [-47, -36, 10]]), fill: glass });
+  el(car, 'rect', { x: -46, y: -40.5, width: 92, height: 5, rx: 2, fill: '#2E343D' });
+  el(car, 'rect', { x: -46, y: 57.5, width: 92, height: 5, rx: 2, fill: '#2E343D' });
+  const refl = linGrad(defs, 'refl', 0, -35, 0, 35, [[0, '#FFF', 0], [0.5, '#FFF', 0.15], [1, '#FFF', 0]]);
+  el(car, 'rect', { x: -5, y: -35, width: 10, height: 70, rx: 5, fill: refl, transform: 'translate(-14 -40) rotate(28.6)' });
+
+  // Lids fold toward their hinge (frunk at the windshield, trunk at the rear glass).
+  const lid = (name, pts, hy) => {
+    const g = el(car, 'g');
+    el(g, 'path', { d: roundedPoly(pts), fill: bodyPaint, stroke: '#14171C', 'stroke-width': 1.5 });
+    const hl = el(g, 'path', { d: roundedPoly(pts), fill: 'rgba(255,176,32,0.7)', stroke: AMBER, 'stroke-width': 2, opacity: 0 });
+    T[name] = easedPart((s) => g.setAttribute('transform', `translate(0 ${hy}) scale(1 ${s.toFixed(3)})`), 1);
+    T[name + 'Hl'] = easedPart((o) => hl.setAttribute('opacity', o.toFixed(3)), 0);
+  };
+  lid('frunk', FRUNK, -76);
+  lid('trunk', TRUNK, 96);
+  el(car, 'rect', { x: -48, y: 141, width: 96, height: 4, rx: 2, fill: '#E5251B' });
+
+  // Doors swing on their front hinge; mirrors ride on the front doors.
+  for (const [w, sgn, hy, len] of DOORS) {
+    const hx = 67 * sgn, inner = -16 * sgn;
+    const pts = [[0, 0, 3], [inner, 0, 2], [inner, len, 2], [2 * sgn, len - 2, 6], [2 * sgn, 6, 6]];
+    const g = el(car, 'g');
+    const panel = linGrad(defs, 'door' + w, 2 * sgn, 0, inner, 0, [[0, '#1F242B'], [1, '#3A414B']]);
+    el(g, 'path', { d: roundedPoly(pts), fill: panel, stroke: '#14171C', 'stroke-width': 1.5 });
+    if (w[0] === 'F') {
+      const mirror = linGrad(defs, 'mirror' + w, 0, -4, 0, 4, [[0, '#4B535E'], [1, '#1F242B']]);
+      el(g, 'rect', { x: -8, y: -4, width: 16, height: 8, rx: 4, fill: mirror, transform: `translate(${9 * sgn} 10) rotate(${-20 * sgn})` });
+    }
+    el(g, 'rect', { x: -5 * sgn - 1.25, y: Math.round(len * 0.45) - 6, width: 2.5, height: 12, rx: 1.2, fill: '#5E6672' });
+    const hl = el(g, 'path', { d: roundedPoly(pts), fill: 'rgba(255,176,32,0.7)', stroke: AMBER, 'stroke-width': 2, opacity: 0 });
+    T['door' + w] = easedPart((a) => g.setAttribute('transform', `translate(${hx} ${hy}) rotate(${(a * -28.6 * sgn).toFixed(2)})`), 0);
+    T['door' + w + 'Hl'] = easedPart((o) => hl.setAttribute('opacity', o.toFixed(3)), 0);
+  }
+})();
+
+/* ── Climate: setpoints, fan, A/C, air source, keep mode ── */
+const C = {};
+(function buildClimate() {
+  const svg = $('climate');
+  el(svg, 'rect', { x: 0, y: 0, width: 460, height: 200, rx: 24, fill: TILE });
+  C.caption = caption(svg, 230, 32, 'CLIMATE').firstChild;
+  C.left = label(svg, 88, 92, [['--', 50, TEXT, 600, -1], ['°', 32, SUB, 400, 0]]);
+  C.right = label(svg, 372, 92, [['--', 50, TEXT, 600, -1], ['°', 32, SUB, 400, 0]]);
+  C.fan = label(svg, 230, 92, [['--', 38, TEXT, 600, 0]]);
+  caption(svg, 88, 134, 'DRIVER');
+  caption(svg, 230, 134, 'FAN');
+  caption(svg, 372, 134, 'PASSENGER');
+  C.mode = label(svg, 230, 174, [['', 20, SUB, 600, 2]]).firstChild;
+  C.off = label(svg, 230, 174, [['CLIMATE OFF', 20, DIM, 600, 3]]);
+})();
+
+/* ── Performance page: tap the tyres panel to switch. G-meter with this session's peaks, wheel torque. ── */
+const G = 9.80665;
+const F = { peak: { lat: 0, brake: 0, accel: 0, torque: 0 }, trail: [] };
+(function buildPerf() {
+  const svg = $('perf');
+  el(svg, 'rect', { x: 0, y: 0, width: 460, height: 630, rx: 24, fill: TILE });
+  caption(svg, 230, 40, 'PERFORMANCE');
+  const g = el(svg, 'g', { transform: 'translate(230 236)' });
+  for (const r of [160, 80]) el(g, 'circle', { r, fill: 'none', stroke: TRACK, 'stroke-width': r === 160 ? 3 : 2 });
+  el(g, 'path', { d: 'M-160 0H160M0 -160V160', stroke: TRACK, 'stroke-width': 2 });
+  label(g, 80, -14, [['0.5', 16, DIM, 400, 0]]);
+  label(g, 160, -14, [['1 g', 16, DIM, 400, 0]]);
+  F.trace = el(g, 'path', { fill: 'rgba(255,176,32,0.08)', stroke: AMBER, 'stroke-opacity': 0.35, 'stroke-width': 2 });
+  F.dot = el(g, 'circle', { r: 12, fill: AMBER });
+  F.now = label(svg, 230, 418, [['0.00', 30, TEXT, 600, 0], [' g', 20, SUB, 400, 0]]);
+  [['LATERAL', 80, 'lat'], ['BRAKING', 230, 'brake'], ['ACCEL', 380, 'accel']].forEach(([name, x, k]) => {
+    caption(svg, x, 476, name);
+    F[k] = label(svg, x, 512, [['0.00', 30, TEXT, 600, 0], [' g', 18, SUB, 400, 0]]).firstChild;
+  });
+  caption(svg, 150, 562, 'TORQUE');
+  caption(svg, 310, 562, 'PEAK');
+  F.tq = label(svg, 150, 596, [['0', 28, TEXT, 600, 0], [' Nm', 18, SUB, 400, 0]]).firstChild;
+  F.tqPeak = label(svg, 310, 596, [['0', 28, TEXT, 600, 0], [' Nm', 18, SUB, 400, 0]]).firstChild;
+  // Peak g per direction over 36 bearings, drawn as the friction-circle envelope.
+  for (let i = 0; i < 36; i++) F.trail.push(0);
+})();
+
+/* ── Large size: a few values per side, sized to read from a mounted phone ── */
+const B = { tyres: {} };
+function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 26, SUB, 600, 3]]); }
+(function buildBig() {
+  const L = $('leftBig');
+  const tileL = (y, h) => el(L, 'rect', { x: 0, y, width: 500, height: h, rx: 28, fill: TILE });
+  // Power (or charge power), with the regen / drive bar.
+  tileL(0, 270);
+  B.powerCaption = bigCaption(L, 250, 42, 'POWER').firstChild;
+  const kw = label(L, 250, 134, [['0', 150, TEXT, 600, -5], [' kW', 48, SUB, 400, 0]]);
+  B.kw = kw.firstChild;
+  el(L, 'rect', { x: 40, y: 216, width: 420, height: 20, rx: 10, fill: TRACK });
+  B.regen = el(L, 'rect', { y: 216, height: 20, rx: 10, fill: GREEN, width: 0, x: 250 });
+  B.drive = el(L, 'rect', { x: 250, y: 216, height: 20, rx: 10, fill: ACCENT, width: 0 });
+  el(L, 'rect', { x: 247, y: 206, width: 6, height: 40, rx: 3, fill: TEXT });
+  // Battery: state of charge.
+  tileL(290, 270);
+  bigCaption(L, 250, 332, 'BATTERY');
+  B.soc = label(L, 250, 424, [['0', 150, TEXT, 600, -5], ['%', 60, SUB, 400, 0]]).firstChild;
+  el(L, 'rect', { x: 40, y: 506, width: 420, height: 20, rx: 10, fill: TRACK });
+  B.socFill = el(L, 'rect', { x: 40, y: 506, width: 0, height: 20, rx: 10, fill: GREEN });
+  // Range estimate and energy left.
+  tileL(580, 300);
+  bigCaption(L, 250, 622, 'RANGE');
+  B.range = label(L, 250, 714, [['0', 140, TEXT, 600, -4], [' km', 48, SUB, 400, 0]]);
+  B.kwh = label(L, 250, 822, [['0', 60, TEXT, 600, 0], [' kWh', 36, SUB, 400, 0]]).firstChild;
+
+  const R = $('rightBig');
+  const tileR = (y, h) => el(R, 'rect', { x: 0, y, width: 520, height: h, rx: 28, fill: TILE });
+  // Climate: setpoints, then fan and mode on one line.
+  tileR(0, 330);
+  B.climateCaption = label(R, 260, 42, [['CLIMATE', 24, SUB, 600, 2]]).firstChild;
+  B.tempL = label(R, 134, 142, [['--', 92, TEXT, 600, -2], ['', 56, SUB, 400, 0]]);
+  B.tempR = label(R, 386, 142, [['--', 92, TEXT, 600, -2], ['', 56, SUB, 400, 0]]);
+  bigCaption(R, 134, 214, 'DRIVER');
+  bigCaption(R, 386, 214, 'PASSENGER');
+  B.fan = label(R, 260, 282, [['', 36, TEXT, 600, 1], ['', 36, SUB, 600, 1]]);
+  // G-force right now.
+  tileR(350, 250);
+  bigCaption(R, 260, 392, 'G-FORCE');
+  B.g = label(R, 260, 492, [['--', 140, TEXT, 600, -4], ['', 48, SUB, 400, 0]]);
+  // Tyre pressures, laid out like the car.
+  tileR(620, 260);
+  B.tyreCaption = bigCaption(R, 260, 662, 'TYRES').firstChild;
+  [['FL', 140, 732], ['FR', 380, 732], ['RL', 140, 818], ['RR', 380, 818]].forEach(([w, x, y]) => {
+    B.tyres[w] = label(R, x, y, [['--', 76, DIM, 600, -2]]).firstChild;
+  });
+})();
+
+/* ── Size and pages. "Aa" switches between the detailed layout and the large one; the choice is kept.
+      Large: tap a side for its detail, tap again to return (right side: big → tyres → performance → big).
+      Detailed: tap the tyres panel to switch between tyres and performance, as before. ── */
+const View = { large: false, leftDetail: false, right: 'tyres' };
+function store(key, value) { try { localStorage.setItem(key, value); } catch (_) {} }
+function stored(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
+function applyView() {
+  const large = View.large;
+  $('root').classList.toggle('large', large);
+  $('leftWrap').classList.toggle('detail', View.leftDetail);
+  $('right').classList.toggle('detail', View.right !== 'big');
+  $('right').classList.toggle('perf', View.right === 'perf');
+  // Speedometer: larger dial numbers, gear row, set speed, engagement badge, limit sign and stop distance.
+  for (const t of S.dial) t.setAttribute('font-size', large ? 42 : 34);
+  S.gearRow.setAttribute('transform', `translate(0 285) scale(${large ? 1.35 : 1})`);
+  // The set-speed pill sits between the dial's 0 and 200, so it can only grow a little.
+  S.set.setAttribute('transform', large ? 'translate(0 168) scale(1.1)' : 'translate(0 170)');
+  S.limit.setAttribute('transform', large ? 'translate(751 90) scale(1.15)' : 'translate(740 84)');
+  S.stop.setAttribute('x', large ? 64 : 52);
+  S.stop.firstChild.setAttribute('font-size', large ? 40 : 32);
+  S.stop.lastChild.setAttribute('font-size', large ? 26 : 20);
+}
+(function initView() {
+  const size = stored('sportSize');
+  // No choice made yet: large on a phone-sized screen, detailed on a tablet.
+  View.large = size ? size === 'large' : Math.min(window.innerWidth, window.innerHeight) < 500;
+  const page = stored('sportPage');
+  View.right = View.large ? (page === 'tyres' || page === 'perf' ? page : 'big') : (page === 'perf' ? 'perf' : 'tyres');
+  View.leftDetail = View.large && stored('sportLeft') === 'detail';
+  applyView();
+  $('sizeBtn').addEventListener('click', () => {
+    View.large = !View.large;
+    View.leftDetail = false;
+    View.right = View.large ? 'big' : 'tyres';
+    store('sportSize', View.large ? 'large' : 'detail');
+    store('sportLeft', 'big');
+    store('sportPage', View.right);
+    applyView();
+  });
+  $('leftWrap').addEventListener('click', () => {
+    if (!View.large) return;
+    View.leftDetail = !View.leftDetail;
+    store('sportLeft', View.leftDetail ? 'detail' : 'big');
+    applyView();
+  });
+  $('right').addEventListener('click', (e) => {
+    if (View.large) {
+      View.right = { big: 'tyres', tyres: 'perf', perf: 'big' }[View.right];
+    } else {
+      if (!$('tyresWrap').contains(e.target)) return;
+      View.right = View.right === 'perf' ? 'tyres' : 'perf';
+    }
+    store('sportPage', View.right);
+    applyView();
+  });
+})();
+
+/* ── Render ── */
+function setText(node, s) { if (node.textContent !== s) node.textContent = s; }
+function renderPerf(gx, gy, gNow, tq) {
+  const pk = F.peak;
+  pk.lat = Math.max(pk.lat, Math.abs(gx));
+  pk.brake = Math.max(pk.brake, gy);
+  pk.accel = Math.max(pk.accel, -gy);
+  pk.torque = Math.max(pk.torque, tq);
+  const bin = Math.round((Math.atan2(gy, gx) / (2 * Math.PI) + 1) * 36) % 36;
+  if (gNow > F.trail[bin]) { F.trail[bin] = Math.min(gNow, 1.2); F.dirty = true; }
+  if (!$('right').classList.contains('perf')) return;
+  if (F.dirty) {
+    F.dirty = false;
+    F.trace.setAttribute('d', F.trail.map((r, i) => {
+      const a = i / 36 * 2 * Math.PI;
+      return (i ? 'L' : 'M') + (Math.cos(a) * r * 160).toFixed(1) + ' ' + (Math.sin(a) * r * 160).toFixed(1);
+    }).join('') + 'Z');
+  }
+  F.dot.setAttribute('cx', (clamp(gx, -1.2, 1.2) * 160).toFixed(1));
+  F.dot.setAttribute('cy', (clamp(gy, -1.2, 1.2) * 160).toFixed(1));
+  setText(F.now.firstChild, gNow.toFixed(2));
+  setText(F.lat, pk.lat.toFixed(2));
+  setText(F.brake, pk.brake.toFixed(2));
+  setText(F.accel, pk.accel.toFixed(2));
+  setText(F.tq, String(Math.round(tq)));
+  setText(F.tqPeak, String(Math.round(pk.torque)));
+}
+function render(c) {
+  const imperial = !!c.isImperial;
+  const speed = num(c.egoSpeed, 0), limit = num(c.fusedSpeedLimit, 0);
+
+  // Top bar, edges
+  blinkLeft.setAttribute('opacity', num(c.leftBlinker, 0) === 2 ? 1 : 0);
+  blinkRight.setAttribute('opacity', num(c.rightBlinker, 0) === 2 ? 1 : 0);
+  $('chipDoor').classList.toggle('on', num(c.anyDoorOpen, 0) > 0);
+  $('chipBelt').classList.toggle('on', c.buckleStatus !== undefined && num(c.buckleStatus, 1) === 0);
+  $('chipLane').classList.toggle('on', !!c.changingLane);
+  $('chipHeat').classList.toggle('on', num(c.batteryHeatPower, 0) > 0);  // the car heating the pack: preheat, Supercharger navigation or cold
+  const lbs = num(c.leftBlindSpot, 0), rbs = num(c.rightBlindSpot, 0);
+  $('bsLeft').style.opacity = clamp(lbs, 0, 1);
+  $('bsLeftUrgent').style.opacity = clamp(lbs - 1, 0, 1);
+  $('bsRight').style.opacity = clamp(rbs, 0, 1);
+  $('bsRightUrgent').style.opacity = clamp(rbs - 1, 0, 1);
+
+  // Power: bar from the zero mark toward full regen (left) or full drive power (right).
+  const power = clamp(num(c.powerLevel, 0), -100, 100);
+  P.drive.setAttribute('width', (Math.max(0, power) * 1.8).toFixed(1));
+  const regenW = Math.max(0, -power) * 1.8;
+  P.regen.setAttribute('x', (220 - regenW).toFixed(1));
+  P.regen.setAttribute('width', regenW.toFixed(1));
+  const volts = num(c.packVoltage, 0), amps = num(c.packCurrent, 0);
+  const signed = (v) => (Math.round(v) < 0 ? '−' + Math.abs(Math.round(v)) : String(Math.round(v)));
+  setText($('pKw'), signed(amps * volts / 1000));
+  // Charging (BMS_uiChargeStatus 3): the tile shows charge power and the most the battery takes now.
+  const charging = num(c.chargeStatus, 0) === 3;
+  setText(P.caption, charging ? 'CHARGING' : 'POWER');
+  $('pKw').setAttribute('fill', charging ? GREEN : TEXT);
+  if (charging) setText($('pKw'), String(Math.max(0, Math.round(-amps * volts / 1000))));
+  const chargeLimit = num(c.chargeLimit, 0);
+  setText(P.regenMax, charging ? '' : num(c.maxRegenPower, 0) > 0 ? '−' + Math.round(c.maxRegenPower) : '');
+  setText(P.driveMax, charging ? '' : num(c.maxDischargePower, 0) > 0 ? '+' + Math.round(c.maxDischargePower) : '');
+  const tq = num(c.wheelTorque, 0);
+  const tqRow = charging ? (chargeLimit > 0 ? ['LIMIT ', String(Math.round(chargeLimit)), ' kW'] : ['', '', ''])
+                         : c.wheelTorque === undefined ? ['', '', ''] : ['', signed(tq), ' Nm'];
+  tqRow.forEach((t, i) => setText(P.torque.childNodes[i], t));
+  // Battery
+  const buffer = num(c.energyBuffer, 0);
+  const usable = Math.max(0, num(c.nominalEnergyRemaining, 0) - buffer);
+  const soc = clamp(usable / Math.max(0.01, num(c.fullPackEnergy, 0) - buffer) * 100, 0, 100);
+  setText($('pSoc'), String(Math.round(soc)));
+  P.socFill.setAttribute('width', (soc * 3.6).toFixed(1));
+  P.socFill.setAttribute('fill', soc < 19 ? RED : GREEN);
+  const rangeKm = usable * 1000 / RANGE_WH_PER_KM;
+  setText(P.range.childNodes[1], String(Math.round(imperial ? rangeKm * 0.621371 : rangeKm)));
+  setText(P.range.lastChild, imperial ? ' mi' : ' km');
+  setText(P.kwh.firstChild, usable.toFixed(1));
+  // Pack
+  setText(P.volt.firstChild, String(Math.round(volts)));
+  setText(P.amp.firstChild, signed(amps));
+  setText(P.temp.childNodes[0], String(Math.round(num(c.packTMin, 0))));
+  setText(P.temp.childNodes[2], String(Math.round(num(c.packTMax, 0))));
+  const coolant = num(c.coolantBatIn, 0);
+  setText(P.coolant.firstChild, coolant !== 0 ? String(Math.round(coolant)) : '--');
+  const vMin = num(c.cellVoltMin, 0), vMax = num(c.cellVoltMax, 0);
+  const cells = vMin > 0 && vMax > 0 ? [vMin.toFixed(3), '–', vMax.toFixed(3), ` V · Δ${Math.round((vMax - vMin) * 1000)} mV`] : ['--', '', '', ''];
+  cells.forEach((t, i) => setText(P.cells.childNodes[i], t));
+  // Large size, left side
+  setText(B.powerCaption, charging ? 'CHARGING' : 'POWER');
+  setText(B.kw, $('pKw').textContent);
+  B.kw.setAttribute('fill', charging ? GREEN : TEXT);
+  B.drive.setAttribute('width', (Math.max(0, power) * 2.1).toFixed(1));
+  B.regen.setAttribute('x', (250 - regenW / 1.8 * 2.1).toFixed(1));
+  B.regen.setAttribute('width', (regenW / 1.8 * 2.1).toFixed(1));
+  setText(B.soc, String(Math.round(soc)));
+  B.socFill.setAttribute('width', (soc * 4.2).toFixed(1));
+  B.socFill.setAttribute('fill', soc < 19 ? RED : GREEN);
+  setText(B.range.firstChild, String(Math.round(imperial ? rangeKm * 0.621371 : rangeKm)));
+  setText(B.range.lastChild, imperial ? ' mi' : ' km');
+  setText(B.kwh, usable.toFixed(1));
+
+  // Speedometer
+  const sweep = arc(330, -135, speedAngle(speed));
+  const over = clamp((speed - (limit + 2)) / 3, 0, 1) * Math.min(1, limit);
+  S.arc.setAttribute('d', sweep);
+  S.arcCruise.setAttribute('d', sweep);
+  S.arcOver.setAttribute('d', sweep);
+  S.arcCruise.setAttribute('opacity', c.adasOn || c.selfdriveActive ? 1 : 0);
+  S.arcCruise.setAttribute('stroke', c.selfdriveActive ? GREEN : BLUE);
+  S.arcOver.setAttribute('opacity', over.toFixed(2));
+  S.pointer.setAttribute('transform', `rotate(${speedAngle(speed).toFixed(2)})`);
+  const pedal = clamp(num(c.accelPedal, 0), 0, 100);
+  S.pedal.setAttribute('d', pedal > 0.5 ? arc(262, -135, -135 + pedal * 2.7) : '');
+  // Lateral is positive turning left, longitudinal positive accelerating.
+  const gx = -num(c.accelLat, 0) / G, gy = -num(c.accelLong, 0) / G, gNow = Math.hypot(gx, gy);
+  const hasG = c.accelLat !== undefined && c.accelLong !== undefined;
+  const moving = hasG && num(c.gear, 0) !== 1;  // hidden in Park
+  S.gMeter.setAttribute('opacity', moving ? 1 : 0);
+  S.gDot.setAttribute('opacity', hasG ? 1 : 0);
+  S.gDot.setAttribute('cx', (clamp(gx, -1, 1) * 44).toFixed(1));
+  S.gDot.setAttribute('cy', (clamp(gy, -1, 1) * 44).toFixed(1));
+  setText(S.gValue, moving ? gNow.toFixed(2) + ' g' : '');
+  if (hasG) renderPerf(gx, gy, gNow, tq);
+  setText(B.g.firstChild, moving ? gNow.toFixed(2) : '--');
+  B.g.firstChild.setAttribute('fill', moving ? TEXT : DIM);
+  setText(B.g.lastChild, moving ? ' g' : '');
+  setText(S.speed, String(Math.round(speed)));
+  S.speed.setAttribute('fill', over >= 0.5 ? RED : TEXT);
+  setText(S.unit, imperial ? 'mph' : 'km/h');
+  const setSpeed = num(c.accSetSpeed, 0);
+  S.set.setAttribute('opacity', clamp(setSpeed, 0, 1));
+  S.marker.setAttribute('opacity', clamp(setSpeed, 0, 1));
+  S.marker.setAttribute('transform', `rotate(${speedAngle(setSpeed).toFixed(2)})`);
+  S.setPill.setAttribute('fill', c.adasOn ? BLUE : '#262A31');
+  setText(S.setValue, String(Math.round(setSpeed)));
+  const engaged = c.selfdriveActive ? ['OPENPILOT', GREEN] : c.madsActive ? ['MADS', CYAN] : c.adasOn ? ['ASSIST', BLUE] : null;
+  S.badge.setAttribute('opacity', engaged ? 1 : 0);
+  if (engaged) {
+    const exp = c.selfdriveActive && c.experimentalMode ? '  EXP' : '';
+    const w = (engaged[0].length + exp.length) * 17 + 56;
+    setText(S.badgeText, engaged[0]);
+    setText(S.badgeExp, exp);
+    S.badgeText.setAttribute('fill', engaged[1]);
+    S.badgeRect.setAttribute('stroke', engaged[1]);
+    S.badgeRect.setAttribute('x', -w / 2);
+    S.badgeRect.setAttribute('width', w);
+    // Large size: as big as fits between the dial's 60 and 140.
+    S.badge.setAttribute('transform', `translate(0 -158) scale(${View.large ? Math.min(1.3, 300 / w).toFixed(2) : 1})`);
+  }
+  // Traffic light (0 none, 1 red, 2 green, 3 yellow) or stop sign, with the distance to the stop line. The
+  // DashKit says which one the line belongs to (2 stop sign, 14 all-way stop, 3 light; 254 m = none); a source
+  // without that (0) shows the light whenever there is a stop line closer than 127 m.
+  const light = num(c.trafficLightColor, 0), stopDist = num(c.stopLineDist, 0), tc = num(c.trafficControlType, 0);
+  const isSign = tc === 2 || tc === 14;
+  const isLight = tc === 3 || (tc === 0 && (light > 0 || stopDist < 127));
+  const hasStop = (isSign || isLight) && stopDist > 0 && stopDist < (tc ? 254 : 127);
+  S.light.setAttribute('opacity', isLight && (light > 0 || hasStop) ? 1 : 0);
+  S.sign.setAttribute('opacity', isSign ? 1 : 0);
+  S.allWay.setAttribute('opacity', tc === 14 ? 1 : 0);
+  S.allWayBg.setAttribute('opacity', tc === 14 ? 1 : 0);
+  S.stop.setAttribute('y', isSign ? (tc === 14 ? 186 : 166) : 200);
+  const lit = { 1: [0, RED], 3: [1, AMBER], 2: [2, GREEN] }[light];
+  S.lamps.forEach((l, i) => l.setAttribute('fill', lit && lit[0] === i ? lit[1] : '#22262D'));
+  S.stop.setAttribute('opacity', hasStop ? 1 : 0);
+  setText(S.stop.firstChild, String(Math.round(imperial ? stopDist * 3.28084 : stopDist)));
+  setText(S.stop.lastChild, imperial ? ' ft' : ' m');
+  const gear = num(c.gear, 0);
+  S.gears.forEach((g, i) => {
+    const on = gear === i + 1;
+    g.pill.setAttribute('opacity', on ? 1 : 0);
+    g.t.setAttribute('fill', on ? TEXT : DIM);
+  });
+  S.limit.setAttribute('opacity', clamp(limit, 0, 1));
+  const sign = num(c.speedLimitSignType, 0), lim = String(Math.round(limit));
+  S.signRound.setAttribute('display', sign === 0 ? 'inline' : 'none');
+  S.signUs.setAttribute('display', sign === 1 ? 'inline' : 'none');
+  S.signCa.setAttribute('display', sign === 2 ? 'inline' : 'none');
+  setText(S.limitRound, lim); setText(S.limitUs, lim); setText(S.limitCa, lim);
+
+  // Tyres (native values are bar / °C / V; pressure shows in psi)
+  for (const w of ['FL', 'FR', 'RL', 'RR']) {
+    const r = T.wheels[w];
+    const p = num(c['tpmsPressure' + w], -1), t = num(c['tpmsTemp' + w], -100), b = num(c['tpmsBatt' + w], -1);
+    setText(r.p.firstChild, p >= 0 ? String(Math.round(p * 14.5038)) : '--');
+    r.p.firstChild.setAttribute('fill', p >= 0 ? TEXT : DIM);
+    setText(r.p.lastChild, p >= 0 ? ' psi' : '');
+    setText(r.t.firstChild, t > -100 ? String(Math.round(imperial ? t * 1.8 + 32 : t)) : '--');
+    r.t.firstChild.setAttribute('fill', t > -100 ? SUB : DIM);
+    setText(r.t.lastChild, t > -100 ? (imperial ? '°F' : '°C') : '');
+    r.b.setAttribute('opacity', b >= 0 ? 1 : 0);
+    setText(r.b.firstChild, b >= 0 ? b.toFixed(1) : '');
+    setText(B.tyres[w], p >= 0 ? String(Math.round(p * 14.5038)) : '--');
+    B.tyres[w].setAttribute('fill', p >= 0 ? TEXT : DIM);
+  }
+  setText(B.tyreCaption, 'TYRES  ·  PSI');
+
+  // Climate (setpoints arrive in display units; fan 0 off, 1-10, 11 auto)
+  const climateOn = num(c.hvacPowerState, 0) > 0;
+  C.off.setAttribute('opacity', climateOn ? 0 : 1);
+  for (const n of [C.left, C.right, C.fan]) n.setAttribute('opacity', climateOn ? 1 : 0.25);
+  C.mode.setAttribute('opacity', climateOn ? 1 : 0);
+  const fmtTemp = (v) => (v > 0 ? (Math.round(v * 2) / 2).toString() : '--');
+  for (const [n, v] of [[C.left, num(c.acTemp, 0)], [C.right, num(c.acTempRight, 0)]]) {
+    setText(n.firstChild, fmtTemp(v));
+    setText(n.lastChild, v > 0 ? '°' : '');
+  }
+  const fan = num(c.hvacFanLevel, 0);
+  setText(C.fan.firstChild, fan >= 11 ? 'AUTO' : fan > 0 ? String(fan) : 'OFF');
+  const ac = ['A/C AUTO', 'A/C OFF', 'A/C ON'][num(c.hvacAcMode, 0)] || '';
+  const air = ['', 'RECIRC', 'FRESH'][num(c.hvacRecirc, 0)] || '';
+  const keep = ['', 'KEEP', 'DOG', 'CAMP'][num(c.hvacKeepClimateOn, 0)] || '';
+  setText(C.mode, [ac, air, keep].filter(Boolean).join('  ·  '));
+  // Caption: actual cabin temperature and humidity, outside temperature (display units from the app).
+  const cabin = num(c.cabinTemp, 0), hum = num(c.cabinHumidity, 0), out = num(c.outsideTemp, 0);
+  const cab = [cabin !== 0 ? `CABIN ${Math.round(cabin)}°` : '', hum > 0 ? `${Math.round(hum)}%` : '', out !== 0 ? `OUT ${Math.round(out)}°` : ''];
+  setText(C.caption, cab.some(Boolean) ? cab.filter(Boolean).join('  ·  ') : 'CLIMATE');
+  // Large size, climate
+  setText(B.climateCaption, C.caption.textContent);
+  for (const [n, v] of [[B.tempL, num(c.acTemp, 0)], [B.tempR, num(c.acTempRight, 0)]]) {
+    setText(n.firstChild, fmtTemp(v));
+    setText(n.lastChild, v > 0 ? '°' : '');
+    n.setAttribute('opacity', climateOn ? 1 : 0.25);
+  }
+  setText(B.fan.firstChild, climateOn ? 'FAN ' + C.fan.firstChild.textContent : 'CLIMATE OFF');
+  B.fan.firstChild.setAttribute('fill', climateOn ? TEXT : DIM);
+  setText(B.fan.lastChild, climateOn && ac ? '  ·  ' + ac : '');
+
+  // Doors, frunk, trunk: the liftgate angle folds the trunk; unlatched with no angle reads ajar.
+  for (const w of ['FL', 'FR', 'RL', 'RR']) {
+    const open = num(c['doorOpen' + w], 0) > 0 ? 1 : 0;
+    T['door' + w](open);
+    T['door' + w + 'Hl'](open);
+  }
+  const frunk = num(c.frunkOpen, 0) > 0 ? 1 : 0;
+  T.frunk(1 - 0.58 * frunk);
+  T.frunkHl(frunk);
+  const trunkOpen = num(c.trunkOpen, 0) > 0 ? 1 : 0;
+  const fold = Math.max(clamp(num(c.trunkPosition, 0) / 95, 0, 1), trunkOpen * 0.15);
+  T.trunk(1 - 0.58 * fold);
+  T.trunkHl(trunkOpen);
+  if (window.car3d && typeof window.car3d.update === 'function') window.car3d.update(c);
+}
+
+/* ── Data: iOS calls receiveMessage(state); Android calls onCarStateUpdate() ── */
+let pending = null, frame = 0, frameAt = 0;
+function receiveMessage(state) {
+  pending = state;
+  const now = performance.now();
+  if (frame && now - frameAt < 500) return;  // a frame asked for over 0.5 s ago was lost: ask again
+  frameAt = now;
+  frame = requestAnimationFrame(() => { frame = 0; const s = pending; pending = null; if (s) render(s); });
+}
+// A requested frame that never runs (the WebView was hidden or paused, e.g. by an incoming call) would leave
+// these latches set and nothing would draw again: clear them whenever the page becomes visible.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  frame = 0; easing = 0;
+  if (pending) receiveMessage(pending);
+  startEasing();
+  if (window.car3dResume) window.car3dResume();
+});
+function readNative(method, fallback) {
+  try {
+    const fn = window.NativeCarState && window.NativeCarState[method];
+    return typeof fn === 'function' ? fn.call(window.NativeCarState) : fallback;
+  } catch (_) { return fallback; }
+}
+const NATIVE_KEYS = ['egoSpeed', 'gear', 'leftBlinker', 'rightBlinker', 'leftBlindSpot', 'rightBlindSpot', 'fusedSpeedLimit',
+  'anyDoorOpen', 'buckleStatus', 'accSetSpeed', 'fullPackEnergy', 'nominalEnergyRemaining', 'energyBuffer', 'powerLevel',
+  'packVoltage', 'packCurrent', 'packTMin', 'packTMax', 'odometer', 'speedLimitSignType', 'renderQuality',
+  'doorOpenFL', 'doorOpenFR', 'doorOpenRL', 'doorOpenRR', 'frunkOpen', 'trunkOpen', 'trunkPosition',
+  'maxRegenPower', 'maxDischargePower', 'trafficLightColor', 'stopLineDist',
+  'acTemp', 'acTempRight', 'hvacFanLevel', 'hvacPowerState', 'hvacAcMode', 'hvacRecirc', 'hvacKeepClimateOn'];
+for (const w of ['FL', 'FR', 'RL', 'RR']) NATIVE_KEYS.push('tpmsPressure' + w, 'tpmsTemp' + w, 'tpmsBatt' + w);
+NATIVE_KEYS.push('mirrorFoldedL', 'mirrorFoldedR');
+for (const s of ['FL', 'FR', 'RL', 'RC', 'RR']) NATIVE_KEYS.push('seatHeat' + s, 'seatBelt' + s);
+NATIVE_KEYS.push('cellVoltMin', 'cellVoltMax', 'coolantBatIn', 'outsideTemp', 'cabinTemp', 'cabinHumidity', 'wheelTorque',
+  'accelLong', 'accelLat', 'accelPedal', 'chargeStatus', 'chargeLimit', 'trafficControlType', 'batteryHeatPower');
+window.onCarStateUpdate = function () {
+  const s = {};
+  for (const k of NATIVE_KEYS) s[k] = readNative('get' + k[0].toUpperCase() + k.slice(1), undefined);
+  s.adasOn = readNative('isAdasOn', false);
+  s.madsActive = readNative('isMadsActive', false);
+  s.selfdriveActive = readNative('isSelfdriveActive', false);
+  s.experimentalMode = readNative('isExperimentalMode', false);
+  s.changingLane = readNative('isChangingLane', false);
+  s.isImperial = readNative('isImperial', false);
+  receiveMessage(s);
+};
+window.receiveMessage = receiveMessage;
+
+receiveMessage({ gear: 1 });
+</script>
+<script src="vendor/three-bundle.js"></script>
+<script src="car3d.js"></script>
+</body>
+</html>

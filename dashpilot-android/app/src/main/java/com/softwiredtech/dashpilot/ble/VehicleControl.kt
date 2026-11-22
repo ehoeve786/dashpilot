@@ -1,0 +1,211 @@
+package com.softwiredtech.dashpilot.ble
+
+import android.util.Log
+import com.softwiredtech.dashpilot.datasource.DashKitBleManager
+import java.util.UUID
+
+/**
+ * Sends high-level Tesla vehicle-control commands to the DashKit over BLE.
+ *
+ * The firmware exposes a control characteristic (CADA0004) that accepts a small
+ * [opcode][value_lo][value_hi] packet and bit-packs the matching Tesla DBC
+ * signal into a CAN frame. Opcodes mirror `vehicle_control.h` in the firmware.
+ */
+object VehicleControl {
+
+    private const val TAG = "VehicleControl"
+
+    val SERVICE_UUID: UUID = UUID.fromString("CADA0000-CA00-B1E0-B0D6-C000AA0100A1")
+    val CONTROL_CHAR_UUID: UUID = UUID.fromString("CADA0004-CA00-B1E0-B0D6-C000AA0100A1")
+
+    // --- UI_vehicleControl (0x273) ---
+    const val CMD_CLOSURE: Int = 0x02  // UI_remoteClosureRequest: 1=REAR_TRUNK 2=FRONT_TRUNK
+    const val CLOSURE_REAR_TRUNK: Int = 1
+    const val CLOSURE_FRONT_TRUNK: Int = 2
+
+    const val CMD_MIRROR_FOLD: Int = 0x04  // UI_mirrorFoldRequest: 1=RETRACT(fold) 2=PRESENT(unfold)
+    const val MIRROR_FOLD: Int = 1
+    const val MIRROR_UNFOLD: Int = 2
+
+    // --- UI_vehicleControl2 (0x3B3) ---
+    const val CMD_GLOVEBOX: Int = 0x0F              // 1=open (UI_gloveboxRequest)
+
+    // --- Battery preheat (firmware fakes UI_tripPlanning, 0x347; 0x082 before the 2026 car software) ---
+    const val CMD_BATTERY_PREHEAT: Int = 0x35       // 1=start injecting preheat, 0=stop
+
+    // --- UI_chargeRequest (0x333) ---
+    const val CMD_CHARGE_PORT_OPEN: Int = 0x0D   // 1=open
+    const val CMD_CHARGE_PORT_CLOSE: Int = 0x0E  // 1=close
+
+    // --- Infotainment multi-finger tap binding ---
+    // Tells the firmware which action to run when it sees an N-finger tap on
+    // UI_status2.UI_activeTouchPoints. The value packs the finger count (3..5) in
+    // the high byte and the action code in the low byte. Action codes are the
+    // gestureValue each control carries in VehicleControls.kt (the source of
+    // truth); 0 means "unbound".
+    const val CMD_MULTI_FINGER_ACTION: Int = 0x40
+    const val GESTURE_ACTION_NONE: Int = 0
+
+    // --- Auto wiper-off automation toggle ---
+    // Arms/disarms the firmware's auto wiper-off automation. 1=enable, 0=disable.
+    // The firmware persists it in NVS (wiper_off module).
+    const val CMD_WIPER_OFF_ENABLE: Int = 0x41
+    // Turn signal off when shifting into Park (firmware signal_off module, persisted in NVS).
+    const val CMD_SIGNAL_OFF_ENABLE: Int = 0x53
+
+    // --- Enter BLE pairing mode ---
+    // Opens a window on the firmware during which one new (not-yet-bonded) device
+    // may pair. Only this already-paired phone can send it (the control char
+    // requires an encrypted link). Value is ignored by the firmware.
+    const val CMD_ENTER_PAIRING: Int = 0x42
+
+    // --- Rear AC fan toggle (UI_hvacRequest 0x2F3) ---
+    // The firmware reads the live UI_hvacReqSecondRowState and flips it OFF <->
+    // HIGH, so this is a single momentary command with no value (value ignored).
+    const val CMD_REAR_FAN_TOGGLE: Int = 0x43
+
+    // --- Reboot the DashKit ---
+    // Restarts the ESP32 (esp_restart). Value is ignored by the firmware.
+    const val CMD_REBOOT: Int = 0x44
+
+    // --- Keepalive ping ---
+    // Sent every ~15 s while connected and foregrounded; after the first ping
+    // the firmware drops the link after 60 s of silence. Value is ignored.
+    const val CMD_PING: Int = 0x45
+
+    // --- Keep climate on after leaving the car (UI_hvacRequest 0x2F3) ---
+    // Arms/disarms the firmware's climate-keep automation. 1=enable, 0=disable.
+    // The firmware persists it in NVS (climate_keep module).
+    const val CMD_CLIMATE_KEEP_ENABLE: Int = 0x46
+
+    // --- Climate-keep duration ---
+    // Minutes the climate-keep automation runs after the driver leaves.
+    // The firmware clamps to 1..60 and persists it in NVS.
+    const val CMD_CLIMATE_KEEP_DURATION: Int = 0x47
+
+    // --- Mirror auto-dip on reverse toggle (UI_vehicleControl 0x273) ---
+    // The firmware flips the live UI_mirrorDipOnReverse bit. Only acts while the
+    // car is in reverse; the override drops when it leaves reverse. Value ignored.
+    const val CMD_MIRROR_DIP_TOGGLE: Int = 0x48
+
+    // --- Sport kick-down (UI_powertrainControl 0x334) ---
+    // 1=enable, 0=disable. Persisted in NVS by the firmware.
+    const val CMD_SPORT_KICKDOWN_ENABLE: Int = 0x49
+    // Trigger pedal percent, clamped to 10..95. Persisted in NVS by the firmware.
+    const val CMD_SPORT_KICKDOWN_THRESHOLD: Int = 0x4A
+
+    // --- AC swing (UI_ventPanelControlRequest 0x253), values in AcSwingSettings.kt ---
+    const val CMD_AC_SWING_SIDE: Int = 0x4C
+    const val CMD_AC_SWING_INTENSITY: Int = 0x4D
+    const val CMD_AC_SWING_TOGGLE: Int = 0x4E
+
+    // --- Door unlatch (VCSEC_requests 0x1F9); value = door index ---
+    const val CMD_DOOR_UNLATCH: Int = 0x50
+
+    // --- Diagnostic records in the CAN stream (firmware can_diag.h) ---
+    // 1 = on, 0 = off. Not persisted; the DashKit switches it off on disconnect.
+    const val CMD_DIAG_LOG: Int = 0x51
+
+    // --- Compact CAN packets (11 bytes per frame instead of 18) ---
+    // 1 = on. Not persisted; firmware without the opcode rejects the write and keeps the original format.
+    const val CMD_COMPACT: Int = 0x52
+    const val DOOR_FRONT_LEFT: Int = 0
+    const val DOOR_FRONT_RIGHT: Int = 1
+    const val DOOR_REAR_LEFT: Int = 2
+    const val DOOR_REAR_RIGHT: Int = 3
+
+    // --- BLE role with two phones on one DashKit ---
+    // 0 = this phone sends the commands, ahead of a phone that didn't send it, whatever the connect order;
+    // 1 = read-only (dashboard only). Per connection, not persisted on the DashKit.
+    const val CMD_BLE_ROLE: Int = 0x4F
+
+    /** Bind (or clear, with actionValue 0) an N-finger tap to a control action. */
+    fun sendFingerAction(manager: DashKitBleManager, fingers: Int, actionValue: Int): Boolean =
+        send(manager, CMD_MULTI_FINGER_ACTION, (fingers shl 8) or (actionValue and 0xFF))
+
+    /** This phone sends the commands (true) or only shows the dashboard (false). */
+    fun sendBleRole(manager: DashKitBleManager, controls: Boolean): Boolean =
+        send(manager, CMD_BLE_ROLE, if (controls) 0 else 1)
+
+    /** Enable or disable the firmware's auto wiper-off automation. */
+    fun sendWiperOff(manager: DashKitBleManager, enabled: Boolean): Boolean =
+        send(manager, CMD_WIPER_OFF_ENABLE, if (enabled) 1 else 0)
+
+    /** Enable or disable the firmware's turn-signal-off-in-Park automation. */
+    fun sendSignalOff(manager: DashKitBleManager, enabled: Boolean): Boolean =
+        send(manager, CMD_SIGNAL_OFF_ENABLE, if (enabled) 1 else 0)
+
+    /** Enable or disable the firmware's keep-climate-on automation. */
+    fun sendClimateKeep(manager: DashKitBleManager, enabled: Boolean): Boolean =
+        send(manager, CMD_CLIMATE_KEEP_ENABLE, if (enabled) 1 else 0)
+
+    /** Set how many minutes the keep-climate-on automation runs. */
+    fun sendClimateKeepDuration(manager: DashKitBleManager, minutes: Int): Boolean =
+        send(manager, CMD_CLIMATE_KEEP_DURATION, minutes)
+
+    fun sendSportKickdown(manager: DashKitBleManager, enabled: Boolean): Boolean =
+        send(manager, CMD_SPORT_KICKDOWN_ENABLE, if (enabled) 1 else 0)
+
+    fun sendSportKickdownThreshold(manager: DashKitBleManager, percent: Int): Boolean =
+        send(manager, CMD_SPORT_KICKDOWN_THRESHOLD, percent)
+
+    /** Pop one door latch (firmware refuses it in R/N/D or while moving). */
+    fun sendDoorUnlatch(manager: DashKitBleManager, door: Int): Boolean =
+        send(manager, CMD_DOOR_UNLATCH, door)
+
+    fun sendAcSwingToggle(manager: DashKitBleManager): Boolean =
+        send(manager, CMD_AC_SWING_TOGGLE, 0)
+
+    fun sendAcSwingSide(manager: DashKitBleManager, side: Int): Boolean =
+        send(manager, CMD_AC_SWING_SIDE, side)
+
+    fun sendAcSwingIntensity(manager: DashKitBleManager, intensity: Int): Boolean =
+        send(manager, CMD_AC_SWING_INTENSITY, intensity)
+
+    /** Ask the DashKit to open a pairing window for one new device. */
+    fun sendEnterPairing(manager: DashKitBleManager): Boolean {
+        val ok = send(manager, CMD_ENTER_PAIRING, 1)
+        // DashKit drops this phone to free its single connection slot for the
+        // new device; tell the manager so it doesn't auto-reconnect and steal
+        // the slot back during the window.
+        if (ok) manager.expectPairingWindowDrop()
+        return ok
+    }
+
+    /** Toggle the rear AC fan (firmware flips OFF <-> HIGH; value ignored). */
+    fun sendRearFanToggle(manager: DashKitBleManager): Boolean =
+        send(manager, CMD_REAR_FAN_TOGGLE, 1)
+
+    /** Toggle mirror auto-dip while in reverse (no-op outside reverse; value ignored). */
+    fun sendMirrorDipToggle(manager: DashKitBleManager): Boolean =
+        send(manager, CMD_MIRROR_DIP_TOGGLE, 1)
+
+    /** Ask the DashKit to reboot (firmware calls esp_restart; value ignored). */
+    fun sendReboot(manager: DashKitBleManager): Boolean =
+        send(manager, CMD_REBOOT, 1)
+
+    /** Keepalive ping so the firmware knows this app is still alive. */
+    // Sent without a response where the firmware allows it: a reply lost on a saturated link made Android drop
+    // the connection 30 s later.
+    fun sendPing(manager: DashKitBleManager): Boolean =
+        manager.writeCommand(SERVICE_UUID, CONTROL_CHAR_UUID, payload(CMD_PING, 1), TAG, noResponse = true)
+
+    /**
+     * Write a control command to the DashKit. Returns true if the write was
+     * dispatched (not necessarily acknowledged). No-op returning false if the
+     * link is down or the control characteristic is unavailable.
+     */
+    fun send(manager: DashKitBleManager, opcode: Int, value: Int): Boolean {
+        Log.d(TAG, "Sending control 0x%02X value=%d".format(opcode, value and 0xFFFF))
+        return manager.writeCommand(SERVICE_UUID, CONTROL_CHAR_UUID, payload(opcode, value), TAG)
+    }
+
+    fun payload(opcode: Int, value: Int): ByteArray {
+        val v = value and 0xFFFF
+        return byteArrayOf(
+            (opcode and 0xFF).toByte(),
+            (v and 0xFF).toByte(),
+            ((v shr 8) and 0xFF).toByte()
+        )
+    }
+}

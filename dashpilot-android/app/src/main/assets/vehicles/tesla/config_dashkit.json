@@ -1,0 +1,10 @@
+{
+  "name": "Tesla Model 3",
+  "type": "dashkit",
+  "buses": [
+    { "index": 0, "dbc": "tesla_legacy_model_y_chassis.dbc" },
+    { "index": 1, "dbc": "tesla_legacy_model_y_vehicle.dbc" },
+    { "index": 2, "dbc": "tesla_legacy_model_y_party.dbc" },
+    { "index": 3, "dbc": "tesla_legacy_model_y_party.dbc" }
+  ]
+}

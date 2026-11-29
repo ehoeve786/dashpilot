@@ -38,6 +38,11 @@ android {
         debug {
             // Installs beside the Play Store app instead of replacing it
             applicationIdSuffix = ".debug"
+            // Daily-driver build: optimized like release, so the dashboards don't run interpreted.
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         release {
             isMinifyEnabled = true

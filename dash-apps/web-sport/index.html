@@ -1219,6 +1219,9 @@ NATIVE_KEYS.push('cellVoltMin', 'cellVoltMax', 'coolantBatIn', 'outsideTemp', 'c
   'accelLong', 'accelLat', 'accelPedal', 'chargeStatus', 'chargeLimit', 'trafficControlType', 'batteryHeatPower', 'dashkitKickdown', 'ratedRange',
   'chargerPower', 'lvVoltage', 'lvPower', 'userPresent', 'dashkitPreheat', 'leadDist', 'leadRelSpeed');
 window.onCarStateUpdate = function () {
+  // One call for every value; an app without it gets them a getter at a time.
+  const json = readNative('getStateJson', null);
+  if (json) { receiveMessage(JSON.parse(json)); return; }
   const s = {};
   for (const k of NATIVE_KEYS) s[k] = readNative('get' + k[0].toUpperCase() + k.slice(1), undefined);
   s.adasOn = readNative('isAdasOn', false);

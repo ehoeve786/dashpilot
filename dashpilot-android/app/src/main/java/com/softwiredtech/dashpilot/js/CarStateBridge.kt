@@ -2,8 +2,11 @@ package com.softwiredtech.dashpilot.js
 
 import android.webkit.JavascriptInterface
 import com.softwiredtech.dashpilot.datamodel.dash.CarState
+import com.softwiredtech.dashpilot.datamodel.dash.DashState
 import com.softwiredtech.dashpilot.datamodel.dash.DisplaySettings
 import com.softwiredtech.dashpilot.datamodel.dash.speedLimitSignType
+import com.softwiredtech.dashpilot.datamodel.dash.dashValues
+import org.json.JSONObject
 
 class CarStateBridge(
     private val loadAppData: () -> String = { "" },
@@ -326,6 +329,16 @@ class CarStateBridge(
         dataSourceType = type
     }
 
+    @Volatile private var dashState: DashState? = null
+
+    fun updateDashState(state: DashState) {
+        dashState = state
+    }
+
+    // Every value in one call, under the keys iOS passes to receiveMessage. Each getter call is a round trip
+    // from the page's thread, so a page reading many values per update should read this instead.
+    @JavascriptInterface fun getStateJson(): String = dashState?.let(::stateJson) ?: "{}"
+
     @JavascriptInterface fun getDataSourceType(): String = dataSourceType
 
     @JavascriptInterface fun getAppData(): String = loadAppData()
@@ -353,3 +366,14 @@ class CarStateBridge(
         darkModeBackgroundGray = settings.darkModeBackgroundGray
     }
 }
+
+// DashState.dashValues() as JSON, with currentTime in epoch milliseconds as getCurrentTime() returns it.
+private fun stateJson(state: DashState): String =
+    (state.dashValues() + ("currentTime" to state.currentTime)).entries.joinToString(",", "{", "}") { (k, v) ->
+        val json = when (v) {
+            is Float -> if (v.isFinite()) v.toString() else "null"
+            is Boolean, is Number -> v.toString()
+            else -> JSONObject.quote(v.toString())
+        }
+        "\"$k\":$json"
+    }

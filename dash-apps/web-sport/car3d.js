@@ -272,13 +272,17 @@
   }
   function setSeat(id, heat, belt) {
     const s = seats[id];
-    if (!s) return;
+    if (!s) return false;
     const level = Math.max(0, Math.min(3, Math.round(heat)));
+    if (s.level === level && s.belt === belt) return false;
+    s.level = level;
+    s.belt = belt;
     s.heat.visible = level > 0;
     if (level) s.heat.material.map = heatTex[level];
     s.heat.material.needsUpdate = true;
     s.mat.color.setHex(belt === 1 ? SEAT_UNBUCKLED : SEAT);
     s.strap.visible = belt === 2;
+    return true;
   }
   function updateCuts() {
     car.updateMatrixWorld(true);
@@ -361,8 +365,8 @@
     setTarget('liftgate', Math.max(Math.min(n(c.trunkPosition, 0), 95), trunkOpen ? 10 : 0));
     setTarget('mirror_l', n(c.mirrorFoldedL, 0) > 0 ? HINGES.mirror_l.open : 0);
     setTarget('mirror_r', n(c.mirrorFoldedR, 0) > 0 ? HINGES.mirror_r.open : 0);
-    for (const id in seats) setSeat(id, n(c['seatHeat' + id], 0), n(c['seatBelt' + id], 0));
-    dirty = true;
+    // Redraw only when something on the car changed: a WebGL frame of it costs more than the rest of the page.
+    for (const id in seats) if (setSeat(id, n(c['seatHeat' + id], 0), n(c['seatBelt' + id], 0))) dirty = true;
     setQuality(n(c.renderQuality, 3));
     schedule();
   }

@@ -945,6 +945,46 @@ function renderPerf(gx, gy, gNow, tq) {
   setText(F.tq, String(Math.round(tq)));
   setText(F.tqPeak, String(Math.round(pk.torque)));
 }
+/* ── Glide: speed and power ease toward each new reading every display frame, instead of stepping at the data rate ── */
+const GLIDE_MS = 60;  // time constant: the shown value trails a reading by about this much
+const glide = {
+  speed: { to: 0, shown: NaN, draw(v) {
+    const sweep = arc(330, -135, speedAngle(v));
+    S.arc.setAttribute('d', sweep);
+    S.arcCruise.setAttribute('d', sweep);
+    S.arcOver.setAttribute('d', sweep);
+    S.pointer.setAttribute('transform', `rotate(${speedAngle(v).toFixed(2)})`);
+    setText(S.speed, String(Math.round(v)));
+  } },
+  power: { to: 0, shown: NaN, draw(v) {
+    const regenW = Math.max(0, -v) * 1.8;
+    P.drive.setAttribute('width', (Math.max(0, v) * 1.8).toFixed(1));
+    P.regen.setAttribute('x', (220 - regenW).toFixed(1));
+    P.regen.setAttribute('width', regenW.toFixed(1));
+    B.drive.setAttribute('width', (Math.max(0, v) * 2.1).toFixed(1));
+    B.regen.setAttribute('x', (250 - regenW / 1.8 * 2.1).toFixed(1));
+    B.regen.setAttribute('width', (regenW / 1.8 * 2.1).toFixed(1));
+  } },
+};
+let glideFrame = 0, glideAt = 0;
+function glideTo(name, v) {
+  glide[name].to = v;
+  if (!glideFrame) { glideAt = performance.now(); glideFrame = requestAnimationFrame(glideStep); }
+}
+function glideStep(now) {
+  glideFrame = 0;
+  const k = 1 - Math.exp(-Math.max(0, now - glideAt) / GLIDE_MS);
+  glideAt = now;
+  let moving = false;
+  for (const name in glide) {
+    const g = glide[name];
+    if (g.shown === g.to) continue;
+    g.shown = !isFinite(g.shown) || Math.abs(g.to - g.shown) < 0.05 ? g.to : g.shown + (g.to - g.shown) * k;  // the first reading jumps
+    g.draw(g.shown);
+    if (g.shown !== g.to) moving = true;
+  }
+  if (moving) glideFrame = requestAnimationFrame(glideStep);
+}
 function render(c) {
   const imperial = !!c.isImperial;
   const speed = num(c.egoSpeed, 0), limit = num(c.fusedSpeedLimit, 0);
@@ -964,11 +1004,7 @@ function render(c) {
   $('bsRightUrgent').style.opacity = clamp(rbs - 1, 0, 1);
 
   // Power: bar from the zero mark toward full regen (left) or full drive power (right).
-  const power = clamp(num(c.powerLevel, 0), -100, 100);
-  P.drive.setAttribute('width', (Math.max(0, power) * 1.8).toFixed(1));
-  const regenW = Math.max(0, -power) * 1.8;
-  P.regen.setAttribute('x', (220 - regenW).toFixed(1));
-  P.regen.setAttribute('width', regenW.toFixed(1));
+  glideTo('power', clamp(num(c.powerLevel, 0), -100, 100));
   const volts = num(c.packVoltage, 0), amps = num(c.packCurrent, 0);
   const signed = (v) => (Math.round(v) < 0 ? '−' + Math.abs(Math.round(v)) : String(Math.round(v)));
   setText($('pKw'), signed(amps * volts / 1000));
@@ -1011,9 +1047,6 @@ function render(c) {
   setText(B.powerCaption, charging ? 'CHARGING' : 'POWER');
   setText(B.kw, $('pKw').textContent);
   B.kw.setAttribute('fill', charging ? GREEN : TEXT);
-  B.drive.setAttribute('width', (Math.max(0, power) * 2.1).toFixed(1));
-  B.regen.setAttribute('x', (250 - regenW / 1.8 * 2.1).toFixed(1));
-  B.regen.setAttribute('width', (regenW / 1.8 * 2.1).toFixed(1));
   setText(B.soc, String(Math.round(soc)));
   B.socFill.setAttribute('width', (soc * 4.2).toFixed(1));
   B.socFill.setAttribute('fill', soc < 19 ? RED : GREEN);
@@ -1022,15 +1055,11 @@ function render(c) {
   setText(B.kwh, usable.toFixed(1));
 
   // Speedometer
-  const sweep = arc(330, -135, speedAngle(speed));
+  glideTo('speed', speed);
   const over = clamp((speed - (limit + 2)) / 3, 0, 1) * Math.min(1, limit);
-  S.arc.setAttribute('d', sweep);
-  S.arcCruise.setAttribute('d', sweep);
-  S.arcOver.setAttribute('d', sweep);
   S.arcCruise.setAttribute('opacity', c.adasOn || c.selfdriveActive ? 1 : 0);
   S.arcCruise.setAttribute('stroke', c.selfdriveActive ? GREEN : BLUE);
   S.arcOver.setAttribute('opacity', over.toFixed(2));
-  S.pointer.setAttribute('transform', `rotate(${speedAngle(speed).toFixed(2)})`);
   const pedal = clamp(num(c.accelPedal, 0), 0, 100);
   S.pedal.setAttribute('d', pedal > 0.5 ? arc(262, -135, -135 + pedal * 2.7) : '');
   // Lateral is positive turning left, longitudinal positive accelerating.
@@ -1046,7 +1075,6 @@ function render(c) {
   setText(B.g.firstChild, moving ? gNow.toFixed(2) : '--');
   B.g.firstChild.setAttribute('fill', moving ? TEXT : DIM);
   setText(B.g.lastChild, moving ? ' g' : '');
-  setText(S.speed, String(Math.round(speed)));
   S.speed.setAttribute('fill', over >= 0.5 ? RED : TEXT);
   setText(S.unit, imperial ? 'mph' : 'km/h');
   const setSpeed = num(c.accSetSpeed, 0);
@@ -1195,7 +1223,7 @@ function receiveMessage(state) {
 // these latches set and nothing would draw again: clear them whenever the page becomes visible.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
-  frame = 0; easing = 0;
+  frame = 0; easing = 0; glideFrame = 0;
   if (pending) receiveMessage(pending);
   startEasing();
   if (window.car3dResume) window.car3dResume();

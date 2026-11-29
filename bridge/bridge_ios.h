@@ -85,7 +85,9 @@ void  bridge_destroy_vehicle_decoder(void* decoder);
 
 // Per-frame decode (DashKit BLE path): feed one raw CAN frame into the decoder
 // and read back the updated car state.
-void bridge_decode_can_frame(void* decoder, int bus, uint32_t address, const uint8_t* data, int len, BridgeCarState* out);
+// One BLE packet: each of its frames, then the state once (VehicleDecoder::addPacketFrame).
+void bridge_add_can_frame(void* decoder, int bus, uint32_t address, const uint8_t* data, int len);
+void bridge_finish_can_packet(void* decoder, BridgeCarState* out);
 
 // DashKit CAN subscription: writes the CAN filter payload for this decoder's
 // vehicle (the ids its mapper reads) into `out` and returns its length. Returns

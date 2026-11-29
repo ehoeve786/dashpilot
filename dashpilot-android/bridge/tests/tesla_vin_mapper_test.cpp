@@ -78,9 +78,9 @@ void assembles_out_of_order_frames_with_duplicates() {
 // All three pages in one BLE packet: the decoder maps between them, so the
 // mapper still sees each page.
 void assembles_three_pages_in_one_packet() {
-    VehicleDecoder dec({kVehicleDbc}, {1}, "dashkit");
+    VehicleDecoder dec({kVehicleDbc}, {0}, "dashkit");
     for (const std::string& f : {frameA(), frameB(), frameC()}) {
-        dec.addPacketFrame(1, 0x405, reinterpret_cast<const uint8_t*>(f.data()), f.size());
+        dec.addPacketFrame(0, 0x405, reinterpret_cast<const uint8_t*>(f.data()), f.size());
     }
     dec.finishPacket();
     CHECK(std::string(dec.state().vin) == kVin);

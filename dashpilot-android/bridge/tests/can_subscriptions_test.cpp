@@ -74,7 +74,7 @@ void dashkit_mapper_subscribes_to_what_it_reads() {
 
     // Chassis bus.
     for (const char* m : {"SCCM_steeringAngleSensor", "DI_systemStatus", "DI_speed", "DAS_status",
-                          "DAS_status2", "DAS_road", "RCM_inertial2", "VCFRONT_status", "VCFRONT_sensors",
+                          "DAS_road", "DAS_control", "RCM_inertial2", "VCFRONT_status", "VCFRONT_sensors",
                           "VCLEFT_doorStatus", "VCRIGHT_doorStatus", "VIN_info", "DAS_carLog"}) {
         CHECK(rig.has(subs, 0, m));
     }

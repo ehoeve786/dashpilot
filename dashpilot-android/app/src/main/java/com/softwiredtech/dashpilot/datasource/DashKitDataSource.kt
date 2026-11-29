@@ -118,17 +118,11 @@ class DashKitDataSource(
 
     private fun parseAndEmit(payload: ByteArray) {
         if (payload.isEmpty()) return
-        val frames = parseCanPacket(payload)
-        val kept = ArrayList<RawCanFrame>(frames.size)
-        for (frame in frames) {
-            // Decode only what the mapper reads: another device on the DashKit (CANLens over USB or Wi-Fi) may
-            // have it send more, and running the mapper on every frame of a whole bus stalls this thread.
-            if (wanted.isNotEmpty() && (frame.bus.toLong() shl 32 or frame.address.toLong()) !in wanted) continue
-            kept.add(frame)
-        }
-        // One JNI call for the packet's frames (decodeFrames maps after each one).
-        if (kept.isNotEmpty()) {
-            currentState = decoder.decodeFrames(kept) ?: return
+        // Decode only what the mapper reads: another device on the DashKit (CANLens over USB or Wi-Fi) may
+        // have it send more, and running the mapper on every frame of a whole bus stalls this thread.
+        val packet = parseCanPacket(payload, wanted)
+        if (packet.count > 0) {
+            currentState = decoder.decodePacket(packet) ?: return
         }
         _incoming.tryEmit(currentState)
     }

@@ -14,13 +14,23 @@ class CanPacketCompactTest {
             0x18, 0x19, 0,
             0x29, 0x01, 8, 1, 2,
         )
-        val frames = parseCanPacket(packet)
-        assertEquals(2, frames.size)
-        assertEquals(1, frames[0].bus)
-        assertEquals(0x7F0, frames[0].address)
-        assertArrayEquals(byteArrayOf(0x0A, 0x3C), frames[0].data)
-        assertEquals(3, frames[1].bus)
-        assertEquals(0x118, frames[1].address)
-        assertEquals(0, frames[1].data.size)
+        val parsed = parseCanPacket(packet)
+        assertEquals(2, parsed.count)
+        assertEquals(1, parsed.buses[0])
+        assertEquals(0x7F0, parsed.addresses[0])
+        assertEquals(2, parsed.lengths[0])
+        assertArrayEquals(byteArrayOf(0x0A, 0x3C), parsed.data.copyOf(2))
+        assertEquals(3, parsed.buses[1])
+        assertEquals(0x118, parsed.addresses[1])
+        assertEquals(0, parsed.lengths[1])
+    }
+
+    @Test
+    fun skips_frames_not_wanted() {
+        val packet = byteArrayOf(0x80.toByte(), 0xF0.toByte(), 0x0F, 2, 0x0A, 0x3C, 0x18, 0x19, 1, 0x55)
+        val parsed = parseCanPacket(packet, setOf(3L shl 32 or 0x118L))
+        assertEquals(1, parsed.count)
+        assertEquals(0x118, parsed.addresses[0])
+        assertEquals(0x55.toByte(), parsed.data[0])
     }
 }

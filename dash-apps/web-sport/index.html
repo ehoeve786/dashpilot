@@ -9,7 +9,16 @@
 @font-face { font-family: 'Inter'; font-weight: 600; font-display: block; src: url('fonts/inter-600.ttf') format('truetype'); }
 
 /* The layout is 1080 units tall at any screen size; 1 unit = --u. */
-:root { --u: calc(100vh / 1080); }
+:root {
+  --u: calc(100vh / 1080);
+  --ring: calc(494 * var(--u)); /* centreline diameter of the charge, park and speed rings */
+  /* One centre for all three 270° arcs, so changing screen does not move the arc.
+     X: centre of the drive speedo column (flex 0.95 / 1.9 / 1.15, gaps 28, padding 56).
+     Y: centre of the area under the top bar, which is where the parked ring already sits,
+     so the % and drain lines stay above the arc and clear of the top bar. */
+  --arc-x: calc(84 * var(--u) + 0.475 * (100vw - 168 * var(--u)));
+  --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2);
+}
 html, body {
   margin: 0; height: 100%; overflow: hidden;
   background: #0A0B0E; color: #F2F4F7;
@@ -38,7 +47,10 @@ html, body {
 #main { flex: 1 1 0; min-height: 0; display: flex; gap: calc(28 * var(--u)); }
 #leftWrap { flex: 0.95 1 0; min-width: 0; height: 100%; position: relative; }
 #left { width: 100%; height: 100%; }
-#speedo { flex: 1.9 1 0; min-width: 0; height: 100%; }
+/* The box is centred in #main; the arc sits 10/760 of the box below the box centre. Drop the
+   box so the arc lands on --arc-y. The box centre itself is 5u below the screen centre. */
+#speedo { flex: 1.9 1 0; min-width: 0; height: calc(var(--ring) * 760 / 660); align-self: center;
+          transform: translateY(calc(var(--arc-y) - 50vh - 5 * var(--u) - var(--ring) / 66)); }
 #right { flex: 1.15 1 0; min-width: 0; display: flex; flex-direction: column; gap: calc(16 * var(--u)); position: relative; }
 /* Large size (for a mounted phone): each side shows a few big values; tapping the left side opens its detailed
    panels. The right side is one panel. The detailed panels keep their layout underneath so the 3D car stays in place. */
@@ -59,7 +71,8 @@ html, body {
 #tyresWrap { flex: 1 1 0; min-height: 0; position: relative; }
 #tyresWrap > svg { width: 100%; height: 100%; }
 #climate { display: none; }
-#lead { flex: none; height: calc(200 * var(--u)); flex-direction: row; align-items: center; justify-content: space-between; }
+#lead { flex: none; height: calc(200 * var(--u)); flex-direction: row; align-items: center; justify-content: space-between; gap: calc(20 * var(--u)); }
+#lead #lDist { font-size: calc(36 * var(--u)); }
 #dStrip { flex: none; height: calc(110 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
 #root.parked #dStrip, #root.charging #dStrip, #root.parked #lead { display: none; }
 #car3dCanvas { position: absolute; pointer-events: none; }
@@ -88,12 +101,24 @@ html, body {
 #root.charging #charge { display: grid; }
 #charge[data-view="2"] { grid-template-columns: 1.2fr 1fr 1.4fr; grid-template-rows: 1fr auto calc(150 * var(--u));
                          grid-template-areas: "split ring curve" "lim ring curve" "strip strip strip"; }
-#charge[data-view="g"] { grid-template-rows: 1fr calc(150 * var(--u)); grid-template-areas: "ring" "strip"; }
 #cRing { grid-area: ring; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
-#cRing svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#cRingT { display: flex; flex-direction: column; align-items: center; z-index: 1; }
-#charge[data-view="g"] #cRingT { transform: scale(1.5); }
+/* The ring and its readout are pinned to the shared arc centre, not to the grid cell. */
+#cRing svg { position: fixed; left: var(--arc-x); top: var(--arc-y); margin: 0; width: calc(var(--ring) * 340 / 300); height: calc(var(--ring) * 340 / 300); transform: translate(-50%, -50%); }
+/* Parked: battery ring around the car; the wrap is sized so the car and tyre readings fit inside the ring.
+   The wrap is centred on the screen; slide it sideways onto --arc-x. Its vertical centre is already --arc-y. */
+#root.parked #tyresWrap { flex: none; align-self: center; margin: auto 0; width: calc(var(--ring) * 0.828); height: calc(var(--ring) * 1.134);
+                          transform: translateX(calc(var(--arc-x) - 50vw)); }
+#parkRing { display: none; position: absolute; left: 50%; top: 50%; width: calc(var(--ring) * 340 / 300); height: calc(var(--ring) * 340 / 300); transform: translate(-50%, -50%); pointer-events: none; z-index: 1; }
+#root.parked #parkRing { display: block; }
+#parkRing svg { width: 100%; height: 100%; display: block; }
+#parkRing .pct { position: absolute; left: 50%; top: calc(-14 * var(--u)); transform: translate(-50%, -100%); font-size: calc(64 * var(--u)); font-weight: 600; white-space: nowrap; text-align: center; }
+#parkRing .sub { font-size: calc(28 * var(--u)); font-weight: 400; color: #B4BAC4; }
+#parkRing .hint { color: #FFB020; }
+#cRingT { position: fixed; left: var(--arc-x); top: var(--arc-y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 1; }
 #cCurve svg { flex: 1; width: 100%; min-height: 0; }
+/* Title and legend share one line. */
+#cCurve .cap, #cCurve .legend { white-space: nowrap; }
+#charge #cCurve .legend { font-size: calc(24 * var(--u)); }
 .axis { display: flex; justify-content: space-between; font-size: calc(22 * var(--u)); color: #59606B; }
 #cStrip { grid-area: strip; flex-direction: row; justify-content: space-around; align-items: center; }
 /* Charging is read from a distance: larger, brighter text than the shared tile styles. */
@@ -155,8 +180,9 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
         <div class="row"><span><span style="color:#59606B">●</span> Cabin + losses</span><b id="gO">--</b></div></div>
       <div class="tile" id="cLim" style="grid-area:lim" data-v="02"><div class="cap">LIMITED BY</div>
         <div class="val" id="gLim" style="color:#FFB020">--</div><div class="row" id="gLimSub"></div></div>
-      <div id="cRing" data-v="02g"><svg viewBox="0 0 340 340"><circle cx="170" cy="170" r="150" fill="none" stroke="#1B1E24" stroke-width="18"/>
-        <circle id="rArc" cx="170" cy="170" r="150" fill="none" stroke="#30D158" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 943" transform="rotate(-90 170 170)"/></svg>
+      <div id="cRing" data-v="02"><svg viewBox="0 0 340 340"><path d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#1B1E24" stroke-width="18" stroke-linecap="round"/>
+        <path id="rArc" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#1F7A3E" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100"/>
+        <path id="rAdd" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#30D158" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100" opacity="0"/></svg>
         <div id="cRingT"><div class="cap">INTO BATTERY</div><div class="xl" style="color:#30D158"><span id="rKw">--</span><small> kW</small></div>
           <div class="row" id="rCh"></div><div class="val" id="rSoc">--</div><div class="row" id="rTime"></div></div></div>
       <div class="tile" style="grid-area:heat" data-v="0"><div class="cap">BATTERY HEATING</div>
@@ -176,7 +202,7 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
             <polyline id="lB" fill="none" stroke="#30D158" stroke-width="3.5" vector-effect="non-scaling-stroke"/>
             <polyline id="lH" fill="none" stroke="#FF8A3D" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
             <div class="axis"><span>0</span><span id="xMid"></span><span id="xEnd"></span></div></div></div></div>
-      <div class="tile" id="cStrip" data-v="012g">
+      <div class="tile" id="cStrip" data-v="012">
         <div><div class="cap">ADDED</div><div class="val"><span id="sAdd">--</span><small> kWh</small></div></div>
         <div><div class="cap">RANGE ADDED</div><div class="val"><span id="sRng">--</span><small id="sRngU"> km</small></div></div>
         <div><div class="cap" id="sPerC">PER 100 KM</div><div class="val"><span id="sPer">--</span><small> kWh</small></div></div>
@@ -185,19 +211,23 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
         <div><div class="cap">CABIN · OUT</div><div class="val" id="sCab">--</div></div></div>
     </div>
     <div id="leftWrap">
-      <svg id="left" viewBox="0 0 440 880" preserveAspectRatio="xMidYMid meet"></svg>
-      <svg class="big" id="leftBig" viewBox="0 0 500 880" preserveAspectRatio="xMidYMid meet"></svg>
+      <svg id="left" viewBox="0 0 440 880" preserveAspectRatio="xMinYMid meet"></svg>
+      <svg class="big" id="leftBig" viewBox="0 0 500 880" preserveAspectRatio="xMinYMid meet"></svg>
     </div>
     <svg id="speedo" viewBox="0 0 820 760" preserveAspectRatio="xMidYMid meet"></svg>
     <div id="right">
       <div id="tyresWrap">
-        <svg id="tyres" viewBox="0 0 460 630" preserveAspectRatio="xMidYMid meet"></svg>
+        <svg id="tyres" viewBox="0 -60 460 630" preserveAspectRatio="xMidYMid meet"></svg>
         <canvas id="car3dCanvas"></canvas>
+        <div id="parkRing"><svg viewBox="0 0 340 340"><path d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#1B1E24" stroke-width="18" stroke-linecap="round"/>
+          <path id="pDrain" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#FFB020" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100" opacity="0"/>
+          <path id="pArc" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#30D158" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100"/></svg>
+          <div class="pct"><div id="pRingSoc">--%</div><div class="sub" id="pDrainT"></div><div class="sub hint" id="pHintT"></div></div></div>
       </div>
       <svg id="climate" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet"></svg>
-      <div class="tile" id="lead"><div><div class="cap">LEAD CAR</div><div class="xl" style="font-size:calc(84 * var(--u))"><span id="lGap">--</span><small> s gap</small></div></div>
+      <div class="tile" id="lead"><div><div class="cap">LEAD CAR</div><div class="xl" style="font-size:calc(64 * var(--u)); white-space:nowrap"><span id="lGap">--</span><small> s gap</small></div></div>
         <div style="text-align:right"><div class="val" id="lDist">--</div><div class="row" id="lRel"></div><div class="row" id="lLanes"></div></div></div>
-      <svg class="big" id="rightBig" viewBox="0 0 520 880" preserveAspectRatio="xMidYMid meet"></svg>
+      <svg class="big" id="rightBig" viewBox="0 0 520 880" preserveAspectRatio="xMaxYMid meet"></svg>
     </div>
     <div class="mode park" id="parkR">
       <div class="tile"><div class="cap">CABIN · OUTSIDE</div><div class="xl"><span id="kCab">--</span><small id="kOut"></small></div><div class="row" id="kClim"></div></div>
@@ -212,7 +242,7 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
   <div class="tile" id="dStrip">
     <div><div class="cap">TRIP</div><div class="val"><span id="dKm">--</span><small id="dTime"></small></div></div>
     <div><div class="cap">ENGAGED</div><div class="val"><span id="dEng">--</span><small> %</small></div></div>
-    <div><div class="cap">EFFICIENCY</div><div class="val"><span id="dEff">--</span><small id="dEffU"> Wh/km</small></div></div>
+    <div><div class="cap">EFFICIENCY</div><div class="val"><span id="dEff">--</span><small id="dEffU"> Wh/km</small><small id="dEffNow"></small></div></div>
     <div><div class="cap">AVERAGE</div><div class="val"><span id="dAvg">--</span><small id="dAvgU"> km/h</small></div></div>
     <div><div class="cap">CABIN · OUT</div><div class="val" id="dCab">--</div></div>
   </div>
@@ -382,6 +412,7 @@ const speedAngle = (v) => -135 + clamp(v, 0, 200) / 200 * 270;
   S.arcOver = el(g, 'path', { fill: 'none', stroke: RED, 'stroke-width': 20, 'stroke-linecap': 'round', opacity: 0 });
   S.marker = el(g, 'g', { opacity: 0 });
   el(S.marker, 'circle', { cy: -330, r: 14, fill: BG, stroke: BLUE, 'stroke-width': 6 });
+  S.limitTick = el(g, 'path', { d: 'M 0 -348 L 0 -312', stroke: RED, 'stroke-width': 7, 'stroke-linecap': 'round', opacity: 0 });
   S.pedal = el(g, 'path', { fill: 'none', stroke: ACCENT, 'stroke-width': 6, 'stroke-linecap': 'round', opacity: 0.7 });
   S.pointer = el(g, 'path', { d: roundedPoly([[-9, -266, 3], [0, -312, 2], [9, -266, 3]]), fill: ACCENT });
 
@@ -453,7 +484,7 @@ const T = { wheels: {} };
   el(shadow, 'stop', { offset: 1, 'stop-color': '#000', 'stop-opacity': 0 });
 
   // Readings: psi (always), temperature (°C / °F), sensor battery (V).
-  [['FL', 62, 100], ['FR', 398, 100], ['RL', 62, 405], ['RR', 398, 405]].forEach(([w, x, y]) => {
+  [['FL', 80, 140], ['FR', 380, 140], ['RL', 80, 330], ['RR', 380, 330]].forEach(([w, x, y]) => {
     const g = el(svg, 'g', { transform: `translate(${x} ${y})` });
     const p = label(g, 0, 0, [['--', 46, DIM, 600, -1], ['', 24, SUB, 400, 0]]);
     const t = label(g, 0, 48, [['--', 28, DIM, 400, 0], ['', 22, SUB, 400, 0]]);
@@ -628,9 +659,9 @@ function applyView() {
   });
 })();
 
-/* ── Modes: drive; parked in P; charging (BMS_uiChargeStatus 3), with a glance view while nobody is in the car ── */
+/* ── Modes: drive; parked in P; charging (BMS_uiChargeStatus 3) ── */
 const WHEELS = ['FL', 'FR', 'RL', 'RR'];
-const Mode = { now: '', ready: false, view: 2, glanceOff: false };
+const Mode = { now: '', ready: false, view: 2 };
 function json(key) { try { return JSON.parse(stored(key)); } catch (_) { return null; } }
 let Trip = json('sportTrip'), Park = json('sportPark'), Sess = json('sportCharge'), Last = json('sportLast');
 const psi = (c, w) => num(c['tpmsPressure' + w], -1) * 14.5038;  // < 0: not reported
@@ -713,6 +744,7 @@ function blindSpot(side, v) {
 
 // Drive: Autopilot's lead car (time gap at our speed, distance, closing speed), the closest cars in the next lanes,
 // and the trip so far.
+let effNow = NaN;  // instant Wh per km (or mi), smoothed over about a second
 function renderDrive(c, imperial) {
   const d = num(c.leadDist, 0), v = num(c.egoSpeed, 0) / 3.6, rel = num(c.leadRelSpeed, 0) * 3.6;
   const gap = d > 0 && v > 1 ? d / v : 0, mi = imperial ? 0.621371 : 1;
@@ -746,17 +778,46 @@ function renderDrive(c, imperial) {
   setText($('dEng'), Trip && Trip.mov > 10 ? String(Math.round(Trip.eng / Trip.mov * 100)) : '--');
   setText($('dEff'), km > 0.5 ? String(Math.round((Trip.nom - num(c.nominalEnergyRemaining, 0)) * 1000 / (km * mi))) : '--');
   setText($('dEffU'), imperial ? ' Wh/mi' : ' Wh/km');
+  const pw = num(c.packCurrent, 0) * num(c.packVoltage, 0), spd = num(c.egoSpeed, 0);
+  effNow = spd > 10 ? (isNaN(effNow) ? pw / spd : effNow + (pw / spd - effNow) * 0.05) : NaN;
+  setText($('dEffNow'), isNaN(effNow) ? '' : ' · now ' + String(Math.round(effNow)).replace('-', '−'));
   setText($('dAvg'), ms > 60000 ? String(Math.round(km * mi / (ms / 3600000))) : '--');
   setText($('dAvgU'), imperial ? ' mph' : ' km/h');
   const cab = num(c.cabinTemp, 0), out = num(c.outsideTemp, 0);
   setText($('dCab'), (cab ? Math.round(cab) + '°' : '--') + (out ? ' · ' + Math.round(out) + '°' : ''));
 }
 
+// "−2% since 14:05 · ≈1.5%/day"; the rate only after an hour, as the level moves in coarse steps.
+function drainText(drain) {
+  const t = new Date(Park.t0), hm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+  const h = (Date.now() - Park.t0) / 3600000;
+  const s = (drain >= 0.5 ? '−' + Math.round(drain) + '%' : 'No drain') + ' since ' + hm;
+  return h >= 1 && drain >= 1 ? s + ' · ≈' + (drain / h * 24).toFixed(1) + '%/day' : s;
+}
+// What keeps the car awake while parked.
+function drainCauses(c) {
+  const out = [];
+  const keep = ['', 'Keep climate on', 'Dog mode on', 'Camp mode on'][num(c.hvacKeepClimateOn, 0)];
+  if (keep) out.push(keep);
+  const open = [['door', c.anyDoorOpen], ['frunk', c.frunkOpen], ['trunk', c.trunkOpen]].filter(([, v]) => num(v, 0) > 0).map(([n]) => n);
+  if (open.length) out.push(open.join(', ') + ' open');
+  return out.join(' · ');
+}
 function renderParked(c, soc, rangeKm, imperial) {
   const dist = (km) => Math.round(imperial ? km * 0.621371 : km) + (imperial ? ' mi' : ' km');
   setText($('kSoc'), String(Math.round(soc)));
   $('kSocBar').style.width = soc.toFixed(1) + '%';
   $('kSocBar').style.background = soc < 19 ? RED : GREEN;
+  $('pArc').setAttribute('stroke-dasharray', clamp(soc, 0, 100).toFixed(1) + ' 100');
+  $('pArc').setAttribute('stroke', soc < 19 ? RED : GREEN);
+  setText($('pRingSoc'), Math.round(soc) + '%');
+  // Drain since parking: amber from the current level up to where it was.
+  const drain = Park ? clamp(Park.soc - soc, 0, 100) : 0;
+  $('pDrain').setAttribute('stroke-dasharray', drain.toFixed(1) + ' 100');
+  $('pDrain').setAttribute('stroke-dashoffset', (-soc).toFixed(1));
+  $('pDrain').setAttribute('opacity', drain >= 0.5 ? 1 : 0);
+  setText($('pDrainT'), Park ? drainText(drain) : '');
+  setText($('pHintT'), drainCauses(c));
   setText($('kRange'), dist(rangeKm));
   if (Park) {
     setText($('kSince'), fmtDur(Date.now() - Park.t0));
@@ -823,10 +884,8 @@ function renderCharge(c, soc, rangeKm, imperial) {
     drawCurve();
     if (!(now - S2.saved < 10000)) { S2.saved = now; store('sportCharge', JSON.stringify(S2)); }
   }
-  // One view (ring + curve); the glance shows by itself while the car says nobody is inside, a tap dismisses it.
-  const present = num(c.userPresent, -1);
-  if (present === 1) Mode.glanceOff = false;
-  const v = present === 0 && !Mode.glanceOff ? 'g' : String(Mode.view);
+  // One view: ring + curve.
+  const v = String(Mode.view);
   const box = $('charge');
   if (box.dataset.view !== v) {
     box.dataset.view = v;
@@ -843,14 +902,22 @@ function renderCharge(c, soc, rangeKm, imperial) {
   });
   const lim = num(c.chargeLimit, 0), cold = heat > 0 && num(c.packTMin, 99) < 20;
   setText($('gLim'), cold ? 'Cold battery' : lim > 0 && b >= lim - 2 ? 'Battery' : ch > 0 ? 'Charger' : '--');
-  setText($('gLimSub'), lim > 0 ? 'Battery takes up to ' + Math.round(lim) + ' kW' : '');
-  $('rArc').setAttribute('stroke-dasharray', (soc / 100 * 942.5).toFixed(1) + ' 943');
+  // What the battery takes, and the pack temperature that sets it.
+  const pT0 = num(c.packTMin, 0), pT1 = num(c.packTMax, 0);
+  setText($('gLimSub'), [lim > 0 ? 'Up to ' + Math.round(lim) + ' kW' : '', pT1 ? 'pack ' + Math.round(pT0) + '–' + Math.round(pT1) + '°C' : ''].filter(Boolean).join(' · '));
+  // Arc: dim green is where the session started, bright green what it added.
+  const buf = num(c.energyBuffer, 0);
+  const soc0 = clamp(Math.max(0, S2.nom - buf) / Math.max(0.01, num(c.fullPackEnergy, 0) - buf) * 100, 0, soc), add = soc - soc0;
+  $('rArc').setAttribute('stroke-dasharray', soc0.toFixed(1) + ' 100');
+  $('rAdd').setAttribute('stroke-dasharray', add.toFixed(1) + ' 100');
+  $('rAdd').setAttribute('stroke-dashoffset', (-soc0).toFixed(1));
+  $('rAdd').setAttribute('opacity', add >= 0.5 ? 1 : 0);
   setText($('rKw'), String(Math.round(b)));
   setText($('nKw'), String(Math.round(b)));
   setText($('rCh'), ch > 0 ? Math.round(ch) + ' kW from the charger' : '');
   setText($('nCh'), ch > 0 ? Math.round(ch) + ' kW from the charger' : '');
   setText($('rSoc'), Math.round(soc) + '%');
-  setText($('rTime'), fmtClock(sec) + ' charging');
+  setText($('rTime'), add >= 0.5 ? '+' + Math.round(add) + '% in ' + fmtClock(sec) : fmtClock(sec) + ' charging');
   setText($('bTime'), fmtClock(sec) + ' charging');
   setText($('bSoc'), String(Math.round(soc)));
   $('bSocBar').style.width = soc.toFixed(1) + '%';
@@ -873,9 +940,6 @@ function renderCharge(c, soc, rangeKm, imperial) {
   const cab = num(c.cabinTemp, 0), out = num(c.outsideTemp, 0);
   setText($('sCab'), (cab ? Math.round(cab) + '°' : '--') + (out ? ' · ' + Math.round(out) + '°' : ''));
 }
-$('charge').addEventListener('click', () => {
-  if ($('charge').dataset.view === 'g') Mode.glanceOff = true;
-});
 
 /* ── Render ── */
 function setText(node, s) { if (node.textContent !== s) node.textContent = s; }
@@ -994,6 +1058,8 @@ function render(c) {
   S.arcCruise.setAttribute('opacity', c.adasOn || c.selfdriveActive ? 1 : 0);
   S.arcCruise.setAttribute('stroke', c.selfdriveActive ? GREEN : BLUE);
   S.arcOver.setAttribute('opacity', over.toFixed(2));
+  S.limitTick.setAttribute('opacity', limit > 0 ? 1 : 0);
+  S.limitTick.setAttribute('transform', `rotate(${speedAngle(limit).toFixed(2)})`);
   const pedal = clamp(num(c.accelPedal, 0), 0, 100);
   S.pedal.setAttribute('d', pedal > 0.5 ? arc(262, -135, -135 + pedal * 2.7) : '');
   S.speed.setAttribute('fill', over >= 0.5 ? RED : TEXT);

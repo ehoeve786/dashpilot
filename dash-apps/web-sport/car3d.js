@@ -296,7 +296,8 @@
     const r = wrap.getBoundingClientRect();
     const s = Math.min(r.width / VB_W, r.height / VB_H);
     const w = VB_W * s, h = CANVAS_H * s;
-    const left = (r.width - w) / 2, top = (r.height - VB_H * s) / 2;
+    // Car centre sits at the centre of the wrap (the panel's viewBox is shifted to match).
+    const left = (r.width - w) / 2, top = r.height / 2 - (CANVAS_H / 2) * s;
     canvas.style.left = left + 'px';
     canvas.style.top = top + 'px';
     canvas.style.width = w + 'px';
@@ -372,6 +373,8 @@
   }
 
   window.addEventListener('resize', () => { fit(); schedule(); });
+  // The wrap also changes size when the layout does (parked, drive), not only on window resize.
+  if (window.ResizeObserver) new ResizeObserver(() => { fit(); schedule(); }).observe(wrap);
   window.visualViewport && window.visualViewport.addEventListener('resize', () => { fit(); schedule(); });
   // Jump every part to its target (used by capture tooling; animation is the normal path).
   function settle() {

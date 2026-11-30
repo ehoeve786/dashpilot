@@ -50,6 +50,7 @@ typedef struct {
     double selfdriveActive;
     double experimentalMode;
     double changingLane;
+    double autosteerActive;
 
     // TPMS: pressure (bar, -1 = none), temperature (degC, -100 = none) and sensor battery (V, -1 = none) per wheel.
     double tpmsPressureFL;

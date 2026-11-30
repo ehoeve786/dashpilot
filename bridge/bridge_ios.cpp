@@ -40,6 +40,7 @@ static void carStateToBridge(const CarState& cs, BridgeCarState* out) {
     out->madsActive = cs.madsActive;
     out->selfdriveActive = cs.selfdriveActive;
     out->experimentalMode = cs.experimentalMode;
+    out->autosteerActive = cs.autosteerActive;
     out->changingLane = cs.changingLane;
     out->tpmsPressureFL = cs.tpmsPressureFL;
     out->tpmsPressureFR = cs.tpmsPressureFR;

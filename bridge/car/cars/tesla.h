@@ -248,6 +248,7 @@ public:
         bool tacc = (acc == 3.0 || acc == 4.0) && set > 0.5 && set < 300.0;
         bool autosteer = ap >= 3.0 && ap <= 6.0;
         cs.adasOn = (tacc || autosteer) ? 1.0 : 0.0;
+        cs.autosteerActive = autosteer ? 1.0 : 0.0;
         // DI_digitalSpeed is not in the chassis DBC the DashKit reads. The set speed lives
         // next to DAS_accState, and only while cruise is actually engaged.
         if (tacc) cs.accSetSpeed = set;
@@ -365,6 +366,8 @@ public:
         // 3 STANDSTILL (held at a light), 4 OVERRIDE, 6 PRE_FAULT, 7 PRE_CANCEL.
         double cruise = cp.get(1, "DI_state", "DI_cruiseState");
         cs.adasOn = (cruise == 2.0 || cruise == 3.0 || cruise == 4.0 || cruise == 6.0 || cruise == 7.0) ? 1.0 : 0.0;
+        double ap = cp.get(0, "DAS_status", "DAS_autopilotState");
+        cs.autosteerActive = (ap >= 3.0 && ap <= 6.0) ? 1.0 : 0.0;
         cs.accSetSpeed = cp.get(1, "DI_state", "DI_digitalSpeed");
 
         cs.leftBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearLeft");

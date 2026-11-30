@@ -460,7 +460,7 @@ const speedAngle = (v) => -135 + clamp(v, 0, 200) / 200 * 270;
   S.setPill = el(S.set, 'rect', { x: -110, y: -29, width: 220, height: 58, rx: 29, fill: '#262A31' });
   S.setValue = label(S.set, 0, 0, [['SET  ', 22, 'rgba(255,255,255,0.7)', 600, 2], ['0', 34, TEXT, 600, 0]]).lastChild;
 
-  // Engagement: openpilot (comma), MADS (openpilot lateral), or the car's TACC / Autosteer.
+  // Engagement: openpilot cruise personality, or lateral assist (MADS / Tesla Autosteer).
   S.badge = el(g, 'g', { transform: 'translate(0 -158)', opacity: 0 });
   S.badgeRect = el(S.badge, 'rect', { y: -22, height: 44, rx: 22, fill: 'none', 'stroke-width': 3 });
   const badgeLabel = label(S.badge, 0, 0, [['ASSIST', 22, BLUE, 600, 3], ['', 22, PURPLE, 600, 3]]);
@@ -1140,7 +1140,11 @@ function render(c) {
   // Speedometer
   glideTo('speed', speed);
   const over = clamp((speed - (limit + 2)) / 3, 0, 1) * Math.min(1, limit);
-  const engaged = c.selfdriveActive ? ['OPENPILOT', GREEN] : c.madsActive ? ['MADS', CYAN] : c.adasOn ? ['ASSIST', BLUE] : null;
+  // Lateral (MADS or Tesla Autosteer) wins when cruise is on too: one word, ASSIST.
+  // Cruise alone is openpilot's personality: EXPERIMENTAL, or CHILL when that bit is off.
+  const lateral = c.madsActive || c.autosteerActive;
+  const cruise = !lateral && (c.selfdriveActive || (c.adasOn && !c.autosteerActive));
+  const engaged = lateral ? ['ASSIST', CYAN] : cruise ? (c.experimentalMode ? ['EXPERIMENTAL', PURPLE] : ['CHILL', BLUE]) : null;
   S.arcCruise.setAttribute('opacity', engaged ? 1 : 0);
   S.arcCruise.setAttribute('stroke', engaged ? engaged[1] : BLUE);
   S.arcOver.setAttribute('opacity', over.toFixed(2));
@@ -1158,16 +1162,16 @@ function render(c) {
   setText(S.setValue, String(Math.round(setSpeed)));
   S.badge.setAttribute('opacity', engaged ? 1 : 0);
   if (engaged) {
-    const exp = c.selfdriveActive && c.experimentalMode ? '  EXP' : '';
-    const w = (engaged[0].length + exp.length) * 17 + 56;
+    const w = engaged[0].length * 17 + 56;
     setText(S.badgeText, engaged[0]);
-    setText(S.badgeExp, exp);
+    setText(S.badgeExp, '');
     S.badgeText.setAttribute('fill', engaged[1]);
     S.badgeRect.setAttribute('stroke', engaged[1]);
     S.badgeRect.setAttribute('x', -w / 2);
     S.badgeRect.setAttribute('width', w);
-    // Large size: as big as fits between the dial's 60 and 140.
-    S.badge.setAttribute('transform', `translate(0 -158) scale(${View.large ? Math.min(1.3, 300 / w).toFixed(2) : 1})`);
+    // Stay inside the open top of the dial, between the 80 and 120 ticks. EXPERIMENTAL is the long label.
+    const fit = Math.min(View.large ? 1.3 : 1, 220 / w);
+    S.badge.setAttribute('transform', `translate(0 -158) scale(${fit.toFixed(2)})`);
   }
   // Traffic light (0 none, 1 red, 2 green, 3 yellow) or stop sign, with the distance to the stop line. The
   // DashKit says which one the line belongs to (2 stop sign, 14 all-way stop, 3 light; 254 m = none); a source
@@ -1328,6 +1332,7 @@ window.onCarStateUpdate = function () {
   s.madsActive = readNative('isMadsActive', false);
   s.selfdriveActive = readNative('isSelfdriveActive', false);
   s.experimentalMode = readNative('isExperimentalMode', false);
+  s.autosteerActive = readNative('isAutosteerActive', false);
   s.changingLane = readNative('isChangingLane', false);
   s.isImperial = readNative('isImperial', false);
   receiveMessage(s);

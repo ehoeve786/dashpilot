@@ -117,6 +117,8 @@ data class CarState(
     val leadRelSpeed: Float = 0f,
     val leadLeftDist: Float = 0f,
     val leadRightDist: Float = 0f,
+    // Tesla Autosteer controlling (ACTIVE_*), distinct from adasOn which is also TACC.
+    val autosteerActive: Boolean = false,
 
     // Empty until fully assembled from the CAN stream by the native mapper.
     val vin: String = "",
@@ -137,7 +139,7 @@ data class CarState(
     )
 
     companion object {
-        const val FIELD_COUNT = 98
+        const val FIELD_COUNT = 99
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

@@ -71,6 +71,7 @@ fun DashState.dashValues(systemDarkMode: Boolean? = null): Map<String, Any> {
         "changingLane" to c.changingLane,
         "madsActive" to c.madsActive,
         "experimentalMode" to c.experimentalMode,
+        "autosteerActive" to c.autosteerActive,
         "selfdriveActive" to c.selfdriveActive,
         "nominalEnergyRemaining" to c.nominalEnergyRemaining,
         "fullPackEnergy" to c.fullPackEnergy,

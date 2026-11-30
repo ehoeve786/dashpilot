@@ -75,6 +75,7 @@ extension DashState {
             ("changingLane", .bool(c.changingLane)),
             ("madsActive", .bool(c.madsActive)),
             ("experimentalMode", .bool(c.experimentalMode)),
+            ("autosteerActive", .bool(c.autosteerActive)),
             ("selfdriveActive", .bool(c.selfdriveActive)),
             ("nominalEnergyRemaining", .number(c.nominalEnergyRemaining)),
             ("fullPackEnergy", .number(c.fullPackEnergy)),

@@ -59,7 +59,8 @@ html, body {
 #tyresWrap { flex: 1 1 0; min-height: 0; position: relative; }
 #tyresWrap > svg { width: 100%; height: 100%; }
 #climate { display: none; }
-#lead { flex: none; height: calc(200 * var(--u)); flex-direction: row; align-items: center; justify-content: space-between; }
+#lead { flex: none; height: calc(200 * var(--u)); flex-direction: row; align-items: center; justify-content: space-between; gap: calc(20 * var(--u)); }
+#lead #lDist { font-size: calc(36 * var(--u)); }
 #dStrip { flex: none; height: calc(110 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
 #root.parked #dStrip, #root.charging #dStrip, #root.parked #lead { display: none; }
 #car3dCanvas { position: absolute; pointer-events: none; }
@@ -192,8 +193,8 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
         <div><div class="cap">CABIN · OUT</div><div class="val" id="sCab">--</div></div></div>
     </div>
     <div id="leftWrap">
-      <svg id="left" viewBox="0 0 440 880" preserveAspectRatio="xMidYMid meet"></svg>
-      <svg class="big" id="leftBig" viewBox="0 0 500 880" preserveAspectRatio="xMidYMid meet"></svg>
+      <svg id="left" viewBox="0 0 440 880" preserveAspectRatio="xMinYMid meet"></svg>
+      <svg class="big" id="leftBig" viewBox="0 0 500 880" preserveAspectRatio="xMinYMid meet"></svg>
     </div>
     <svg id="speedo" viewBox="0 0 820 760" preserveAspectRatio="xMidYMid meet"></svg>
     <div id="right">
@@ -207,7 +208,7 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
       <svg id="climate" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet"></svg>
       <div class="tile" id="lead"><div><div class="cap">LEAD CAR</div><div class="xl" style="font-size:calc(64 * var(--u)); white-space:nowrap"><span id="lGap">--</span><small> s gap</small></div></div>
         <div style="text-align:right"><div class="val" id="lDist">--</div><div class="row" id="lRel"></div><div class="row" id="lLanes"></div></div></div>
-      <svg class="big" id="rightBig" viewBox="0 0 520 880" preserveAspectRatio="xMidYMid meet"></svg>
+      <svg class="big" id="rightBig" viewBox="0 0 520 880" preserveAspectRatio="xMaxYMid meet"></svg>
     </div>
     <div class="mode park" id="parkR">
       <div class="tile"><div class="cap">CABIN · OUTSIDE</div><div class="xl"><span id="kCab">--</span><small id="kOut"></small></div><div class="row" id="kClim"></div></div>

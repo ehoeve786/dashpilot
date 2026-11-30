@@ -1140,8 +1140,9 @@ function render(c) {
   // Speedometer
   glideTo('speed', speed);
   const over = clamp((speed - (limit + 2)) / 3, 0, 1) * Math.min(1, limit);
-  S.arcCruise.setAttribute('opacity', c.adasOn || c.selfdriveActive ? 1 : 0);
-  S.arcCruise.setAttribute('stroke', c.selfdriveActive ? GREEN : BLUE);
+  const engaged = c.selfdriveActive ? ['OPENPILOT', GREEN] : c.madsActive ? ['MADS', CYAN] : c.adasOn ? ['ASSIST', BLUE] : null;
+  S.arcCruise.setAttribute('opacity', engaged ? 1 : 0);
+  S.arcCruise.setAttribute('stroke', engaged ? engaged[1] : BLUE);
   S.arcOver.setAttribute('opacity', over.toFixed(2));
   S.limitTick.setAttribute('opacity', limit > 0 ? 1 : 0);
   S.limitTick.setAttribute('transform', `rotate(${speedAngle(limit).toFixed(2)})`);
@@ -1155,7 +1156,6 @@ function render(c) {
   S.marker.setAttribute('transform', `rotate(${speedAngle(setSpeed).toFixed(2)})`);
   S.setPill.setAttribute('fill', c.adasOn ? BLUE : '#262A31');
   setText(S.setValue, String(Math.round(setSpeed)));
-  const engaged = c.selfdriveActive ? ['OPENPILOT', GREEN] : c.madsActive ? ['MADS', CYAN] : c.adasOn ? ['ASSIST', BLUE] : null;
   S.badge.setAttribute('opacity', engaged ? 1 : 0);
   if (engaged) {
     const exp = c.selfdriveActive && c.experimentalMode ? '  EXP' : '';

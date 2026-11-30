@@ -237,13 +237,20 @@ public:
         cs.egoSteeringAngle = cp.get(0, "SCCM_steeringAngleSensor", "SCCM_steeringAngle");
         cs.gear = cp.get(0, "DI_systemStatus", "DI_gear");
         cs.egoSpeed = cp.get(0, "DI_speed", "DI_uiSpeed");
-        // Assist on: TACC engaged (ACC_HOLD / ACC_ON) or Autosteer active (ACTIVE_*).
+        // Assist the driver actually engaged. DAS_accState sits at ACC_ON (4) or ACC_HOLD (3)
+        // whenever the Autopilot computer is up, including held in Drive at a light, so that
+        // alone is only "controller ready". A real TACC engagement also has a set speed
+        // (DAS_setSpeed, kph; 409.5 is SNA). Autosteer is DAS_autopilotState ACTIVE_* (3–6),
+        // not AVAILABLE (2). DI_cruiseState, the stalk state openpilot uses, is not on this bus.
         double acc = cp.get(0, "DAS_control", "DAS_accState");
         double ap = cp.get(0, "DAS_status", "DAS_autopilotState");
-        cs.adasOn = (acc == 3.0 || acc == 4.0 || (ap >= 3.0 && ap <= 5.0)) ? 1.0 : 0.0;
-
-        // TODO: Invalid in case of DashKit. Look for an equivalent.
-        cs.accSetSpeed = cp.get(0, "DI_state", "DI_digitalSpeed");
+        double set = cp.get(0, "DAS_control", "DAS_setSpeed");
+        bool tacc = (acc == 3.0 || acc == 4.0) && set > 0.5 && set < 300.0;
+        bool autosteer = ap >= 3.0 && ap <= 6.0;
+        cs.adasOn = (tacc || autosteer) ? 1.0 : 0.0;
+        // DI_digitalSpeed is not in the chassis DBC the DashKit reads. The set speed lives
+        // next to DAS_accState, and only while cruise is actually engaged.
+        if (tacc) cs.accSetSpeed = set;
 
         cs.leftBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearLeft");
         cs.rightBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearRight");
@@ -354,7 +361,10 @@ public:
         cs.egoSteeringAngle = cp.get(1, "SCCM_steeringAngleSensor", "SCCM_steeringAngle");
         cs.gear = cp.get(0, "DI_systemStatus", "DI_gear");
         cs.egoSpeed = cp.get(0, "DI_speed", "DI_uiSpeed");
-        cs.adasOn = cp.get(1, "DI_state", "DI_cruiseState") == 2.0 ? 1.0 : 0.0;
+        // DI_cruiseState: 1 STANDBY is available but not controlling. Engaged is 2 ENABLED,
+        // 3 STANDSTILL (held at a light), 4 OVERRIDE, 6 PRE_FAULT, 7 PRE_CANCEL.
+        double cruise = cp.get(1, "DI_state", "DI_cruiseState");
+        cs.adasOn = (cruise == 2.0 || cruise == 3.0 || cruise == 4.0 || cruise == 6.0 || cruise == 7.0) ? 1.0 : 0.0;
         cs.accSetSpeed = cp.get(1, "DI_state", "DI_digitalSpeed");
 
         cs.leftBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearLeft");

@@ -39,22 +39,34 @@ struct Harness {
         return decoder.state().adasOn;
     }
     double accState(uint64_t v) { return feed(0x2B9, 12, 4, v); }        // DAS_control
+    // ACC state plus DAS_setSpeed (bits 0–11, 0.1 kph). 500 raw = 50 kph.
+    double accWithSpeed(uint64_t acc, uint64_t setRaw) {
+        uint8_t f[8] = {};
+        setBits(f, 0, 12, setRaw);
+        setBits(f, 12, 4, acc);
+        decoder.updateFrame(0, 0x2B9, f, 8);
+        decoder.updateMapper();
+        return decoder.state().adasOn;
+    }
     double autopilotState(uint64_t v) { return feed(0x399, 0, 4, v); }   // DAS_status
     double lssState(uint64_t v) { return feed(0x389, 31, 3, v); }        // DAS_status2
 };
 
 enum Acc { ACC_CANCEL_GENERIC = 0, ACC_HOLD = 3, ACC_ON = 4, ACC_CANCEL_GENERIC_SILENT = 13 };
-enum Ap { UNAVAILABLE = 1, AVAILABLE = 2, ACTIVE_NOMINAL = 3, ACTIVE_RESTRICTED = 4, ACTIVE_NAV = 5, ABORTING = 8 };
+enum Ap { UNAVAILABLE = 1, AVAILABLE = 2, ACTIVE_NOMINAL = 3, ACTIVE_RESTRICTED = 4, ACTIVE_NAV = 5, ACTIVE_FSD = 6, ABORTING = 8 };
 enum Lss { LKA = 2, ELK = 3, OFF = 7 };
 
 void tacc_alone_counts_as_assist(const std::string& dbc) {
-    // openpilot: the car only sees TACC.
+    // ACC_ON / ACC_HOLD with no set speed is the controller idling (stopped at a light,
+    // cruise not stalked on). A set speed is what makes it TACC the driver engaged.
     Harness h(dbc);
     h.autopilotState(AVAILABLE);
-    CHECK(h.accState(ACC_ON) == 1);
-    CHECK(h.accState(ACC_HOLD) == 1);
-    CHECK(h.accState(ACC_CANCEL_GENERIC_SILENT) == 0);
-    CHECK(h.accState(ACC_CANCEL_GENERIC) == 0);
+    CHECK(h.accState(ACC_ON) == 0);
+    CHECK(h.accState(ACC_HOLD) == 0);
+    CHECK(h.accWithSpeed(ACC_ON, 500) == 1);
+    CHECK(h.accWithSpeed(ACC_HOLD, 500) == 1);
+    CHECK(h.accWithSpeed(ACC_CANCEL_GENERIC_SILENT, 500) == 0);
+    CHECK(h.accWithSpeed(ACC_CANCEL_GENERIC, 500) == 0);
 }
 
 void autosteer_counts_as_assist(const std::string& dbc) {
@@ -63,6 +75,7 @@ void autosteer_counts_as_assist(const std::string& dbc) {
     CHECK(h.autopilotState(ACTIVE_NOMINAL) == 1);
     CHECK(h.autopilotState(ACTIVE_RESTRICTED) == 1);
     CHECK(h.autopilotState(ACTIVE_NAV) == 1);
+    CHECK(h.autopilotState(ACTIVE_FSD) == 1);
     CHECK(h.autopilotState(ABORTING) == 0);
     CHECK(h.autopilotState(AVAILABLE) == 0);
 }

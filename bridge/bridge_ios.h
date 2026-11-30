@@ -49,6 +49,7 @@ typedef struct {
     double madsActive;
     double selfdriveActive;
     double experimentalMode;
+    double commaConnected;
     double changingLane;
     double autosteerActive;
 

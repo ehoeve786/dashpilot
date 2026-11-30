@@ -86,6 +86,7 @@ class CarStateBridge(
     @Volatile private var packTMax: Float = 0f
     @Volatile private var odometer: Float = 0f
     @Volatile private var experimentalMode: Boolean = false
+    @Volatile private var commaConnected: Boolean = false
     @Volatile private var autosteerActive: Boolean = false
     @Volatile private var madsActive: Boolean = false
     @Volatile private var selfdriveActive: Boolean = false
@@ -193,6 +194,7 @@ class CarStateBridge(
         packTMax = state.packTMax
         odometer = state.odometer
         experimentalMode = state.experimentalMode
+        commaConnected = state.commaConnected
         autosteerActive = state.autosteerActive
         madsActive = state.madsActive
         selfdriveActive = state.selfdriveActive
@@ -288,6 +290,7 @@ class CarStateBridge(
     @JavascriptInterface fun getPackTMax(): Float = packTMax
     @JavascriptInterface fun getOdometer(): Float = odometer
     @JavascriptInterface fun isExperimentalMode(): Boolean = experimentalMode
+    @JavascriptInterface fun isCommaConnected(): Boolean = commaConnected
     @JavascriptInterface fun isAutosteerActive(): Boolean = autosteerActive
     @JavascriptInterface fun isMadsActive(): Boolean = madsActive
     @JavascriptInterface fun isSelfdriveActive(): Boolean = selfdriveActive

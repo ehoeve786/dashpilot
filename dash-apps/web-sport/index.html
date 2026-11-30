@@ -460,7 +460,7 @@ const speedAngle = (v) => -135 + clamp(v, 0, 200) / 200 * 270;
   S.setPill = el(S.set, 'rect', { x: -110, y: -29, width: 220, height: 58, rx: 29, fill: '#262A31' });
   S.setValue = label(S.set, 0, 0, [['SET  ', 22, 'rgba(255,255,255,0.7)', 600, 2], ['0', 34, TEXT, 600, 0]]).lastChild;
 
-  // Engagement: openpilot cruise personality, or lateral assist (MADS / Tesla Autosteer).
+  // Engagement: TACC, a comma personality, fork lateral, or Tesla Autopilot.
   S.badge = el(g, 'g', { transform: 'translate(0 -158)', opacity: 0 });
   S.badgeRect = el(S.badge, 'rect', { y: -22, height: 44, rx: 22, fill: 'none', 'stroke-width': 3 });
   const badgeLabel = label(S.badge, 0, 0, [['ASSIST', 22, BLUE, 600, 3], ['', 22, PURPLE, 600, 3]]);
@@ -1140,11 +1140,13 @@ function render(c) {
   // Speedometer
   glideTo('speed', speed);
   const over = clamp((speed - (limit + 2)) / 3, 0, 1) * Math.min(1, limit);
-  // Lateral (MADS or Tesla Autosteer) wins when cruise is on too: one word, ASSIST.
-  // Cruise alone is openpilot's personality: EXPERIMENTAL, or CHILL when that bit is off.
-  const lateral = c.madsActive || c.autosteerActive;
-  const cruise = !lateral && (c.selfdriveActive || (c.adasOn && !c.autosteerActive));
-  const engaged = lateral ? ['ASSIST', CYAN] : cruise ? (c.experimentalMode ? ['EXPERIMENTAL', PURPLE] : ['CHILL', BLUE]) : null;
+  // MADS is COMMA_mads (a fork's lateral). Stock Autosteer is DAS_autopilotState ACTIVE_*.
+  // MADS wins if both are set. Cruise alone is TACC, or CHILL / EXPERIMENTAL when a comma is live.
+  const cruise = (c.adasOn && !c.autosteerActive) || (c.selfdriveActive && !c.autosteerActive && !c.madsActive);
+  const engaged = c.madsActive ? ['LATERAL', CYAN]
+    : c.autosteerActive ? ['AUTOPILOT', AMBER]
+    : cruise ? (c.commaConnected ? (c.experimentalMode ? ['EXPERIMENTAL', PURPLE] : ['CHILL', GREEN]) : ['TACC', BLUE])
+    : null;
   S.arcCruise.setAttribute('opacity', engaged ? 1 : 0);
   S.arcCruise.setAttribute('stroke', engaged ? engaged[1] : BLUE);
   S.arcOver.setAttribute('opacity', over.toFixed(2));
@@ -1332,6 +1334,7 @@ window.onCarStateUpdate = function () {
   s.madsActive = readNative('isMadsActive', false);
   s.selfdriveActive = readNative('isSelfdriveActive', false);
   s.experimentalMode = readNative('isExperimentalMode', false);
+  s.commaConnected = readNative('isCommaConnected', false);
   s.autosteerActive = readNative('isAutosteerActive', false);
   s.changingLane = readNative('isChangingLane', false);
   s.isImperial = readNative('isImperial', false);

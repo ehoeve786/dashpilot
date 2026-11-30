@@ -39,6 +39,7 @@ data class CarState(
     // Openpilot
     val selfdriveActive: Boolean = false,
     val experimentalMode: Boolean = false,
+    val commaConnected: Boolean = false,
     val madsActive: Boolean = false,
 
     val changingLane: Boolean = false,
@@ -139,7 +140,7 @@ data class CarState(
     )
 
     companion object {
-        const val FIELD_COUNT = 99
+        const val FIELD_COUNT = 100
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

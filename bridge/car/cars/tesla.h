@@ -282,14 +282,26 @@ public:
             cs.ratedRange = range * 1.609344;
 
         // openpilot state from the comma 3X over its USB link to the DashKit, which forwards it as
-        // COMMA_status (0x7F0, bus 1; app-only, never on CAN). All zero once the C3X goes quiet for 1 s.
-        cs.selfdriveActive = cp.get(1, "COMMA_status", "COMMA_active");
-        cs.experimentalMode = cp.get(1, "COMMA_status", "COMMA_experimental");
-        cs.changingLane = cp.get(1, "COMMA_status", "COMMA_laneChange");
-        cs.madsActive = cp.get(1, "COMMA_status", "COMMA_mads");  // IQ.Pilot Always-On Lateral
+        // COMMA_status (0x7F0, bus 1; app-only, never on CAN). The DashKit publishes an all-zero
+        // frame once the C3X has been quiet for 1 s, so a live device is any non-zero bit: the
+        // explicit COMMA_connected flag (bit 4) or active / experimental / lane-change / MADS / vCruise.
+        uint64_t commaActive = 0, commaExp = 0, commaLane = 0, commaMads = 0, commaCruise = 0, commaLink = 0;
+        const bool commaSeen = cp.getRaw(1, "COMMA_status", "COMMA_active", &commaActive);
+        if (commaSeen) {
+            cp.getRaw(1, "COMMA_status", "COMMA_experimental", &commaExp);
+            cp.getRaw(1, "COMMA_status", "COMMA_laneChange", &commaLane);
+            cp.getRaw(1, "COMMA_status", "COMMA_mads", &commaMads);
+            cp.getRaw(1, "COMMA_status", "COMMA_vCruise", &commaCruise);
+            cp.getRaw(1, "COMMA_status", "COMMA_connected", &commaLink);
+        }
+        cs.selfdriveActive = static_cast<double>(commaActive);
+        cs.experimentalMode = static_cast<double>(commaExp);
+        cs.changingLane = static_cast<double>(commaLane);
+        cs.madsActive = static_cast<double>(commaMads);  // fork lateral, not Tesla Autosteer
+        cs.commaConnected = (commaLink || commaActive || commaExp || commaLane || commaMads || commaCruise) ? 1.0 : 0.0;
         // openpilot's own set speed (km/h) while it drives: Tesla's DI_digitalSpeed doesn't carry it then
-        if (cs.selfdriveActive > 0 && cp.get(1, "COMMA_status", "COMMA_vCruise") > 0)
-            cs.accSetSpeed = cp.get(1, "COMMA_status", "COMMA_vCruise");
+        if (commaActive > 0 && commaCruise > 0)
+            cs.accSetSpeed = static_cast<double>(commaCruise);
 
         cs.leftBlinker = leftBlinkerHold_.update(
             cp.get(1, "VCLEFT_lightStatus", "VCLEFT_turnSignalStatus"));

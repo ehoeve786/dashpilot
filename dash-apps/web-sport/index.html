@@ -11,13 +11,17 @@
 /* The layout is 1080 units tall at any screen size; 1 unit = --u. */
 :root {
   --u: calc(100vh / 1080);
-  --ring: calc(640 * var(--u)); /* centreline diameter of the charge, park and speed rings */
-  /* One centre for all three 270° arcs, so changing screen does not move the arc.
-     X: centre of the drive speedo column (flex 0.95 / 1.9 / 1.15, gaps 28, padding 56).
-     Y: centre of the area under the top bar, dropped 42 units. The PRND row sits higher
-     in the dial's bottom opening so this larger arc still clears the trip strip. */
-  --arc-x: calc(84 * var(--u) + 0.475 * (100vw - 168 * var(--u)));
+  /* Each screen's arc is as large as its own free space. They share --arc-x/--arc-y
+     where that still fits; parked is centred in its wider column and sits lower, and
+     the charge arc sits higher so it clears the session strip. */
+  --ring-drive: calc(660 * var(--u));
+  --ring-park: calc(720 * var(--u));
+  --ring-charge: calc(700 * var(--u));
+  --arc-x: calc(84 * var(--u) + 0.475 * (100vw - 168 * var(--u))); /* drive column centre */
   --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2 + 42 * var(--u));
+  --park-x: 50vw;
+  --park-y: calc(var(--arc-y) + 46 * var(--u));
+  --charge-y: calc(var(--arc-y) - 36 * var(--u));
 }
 html, body {
   margin: 0; height: 100%; overflow: hidden;
@@ -47,10 +51,12 @@ html, body {
 #main { flex: 1 1 0; min-height: 0; display: flex; gap: calc(28 * var(--u)); }
 #leftWrap { flex: 0.95 1 0; min-width: 0; height: 100%; position: relative; }
 #left { width: 100%; height: 100%; }
-/* The box is centred in #main; the arc sits 10/760 of the box below the box centre. Drop the
-   box so the arc lands on --arc-y. The box centre itself is 5u below the screen centre. */
-#speedo { flex: 1.9 1 0; min-width: 0; height: calc(var(--ring) * 760 / 660); align-self: center;
-          transform: translateY(calc(var(--arc-y) - 50vh - 5 * var(--u) - var(--ring) / 66)); }
+/* The slot keeps the drive column. The dial itself is fixed on the arc centre so it can
+   be larger than that column, out to the side panels. Arc centre is viewBox (410, 390). */
+#speedoSlot { flex: 1.9 1 0; min-width: 0; align-self: stretch; }
+#speedo { position: fixed; margin: 0; left: var(--arc-x); top: var(--arc-y);
+          width: calc(var(--ring-drive) * 820 / 660); height: calc(var(--ring-drive) * 760 / 660);
+          transform: translate(-50%, calc(-390 / 760 * 100%)); }
 #right { flex: 1.15 1 0; min-width: 0; display: flex; flex-direction: column; gap: calc(16 * var(--u)); position: relative; }
 /* Large size (for a mounted phone): each side shows a few big values; tapping the left side opens its detailed
    panels. The right side is one panel. The detailed panels keep their layout underneath so the 3D car stays in place. */
@@ -81,8 +87,8 @@ html, body {
 [hidden] { display: none !important; }
 .mode { display: none; flex: 1 1 0; min-width: 0; flex-direction: column; gap: calc(20 * var(--u)); }
 #root.parked .mode.park { display: flex; }
-#root.parked #leftWrap, #root.parked #speedo, #root.parked #climate, #root.parked #sizeBtn,
-#root.charging #leftWrap, #root.charging #speedo, #root.charging #right, #root.charging #sizeBtn { display: none; }
+#root.parked #leftWrap, #root.parked #speedoSlot, #root.parked #speedo, #root.parked #climate, #root.parked #sizeBtn,
+#root.charging #leftWrap, #root.charging #speedoSlot, #root.charging #speedo, #root.charging #right, #root.charging #sizeBtn { display: none; }
 #root.parked #right { flex: 1.5 1 0; }
 #root.parked #right > #tyresWrap, #root.parked #tyres, #root.parked #car3dCanvas { visibility: visible !important; }
 #root.parked #rightBig { display: none !important; }
@@ -99,27 +105,27 @@ html, body {
 .bar > i { display: block; height: 100%; }
 #charge { display: none; flex: 1 1 0; min-width: 0; gap: calc(20 * var(--u)); grid-template-rows: calc(60 * var(--u)) 1fr auto calc(150 * var(--u)); }
 #root.charging #charge { display: grid; }
-#charge[data-view="2"] { grid-template-columns: 0.9fr 1.32fr 1.05fr; grid-template-rows: 1fr auto calc(150 * var(--u));
+#charge[data-view="2"] { grid-template-columns: 1.02fr 1.62fr 0.76fr; grid-template-rows: 1fr auto calc(150 * var(--u));
                          grid-template-areas: "split ring curve" "lim ring curve" "strip strip strip"; }
 #cRing { grid-area: ring; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
 /* The ring and its readout are pinned to the shared arc centre, not to the grid cell. */
-#cRing svg { position: fixed; left: var(--arc-x); top: var(--arc-y); margin: 0; width: calc(var(--ring) * 340 / 300); height: calc(var(--ring) * 340 / 300); transform: translate(-50%, -50%); }
-/* Parked: battery ring around the car; the wrap is sized so the car and tyre readings fit inside the ring.
-   The wrap is centred in the column; slide it onto the shared arc centre. */
-#root.parked #tyresWrap { flex: none; align-self: center; margin: auto 0; width: calc(var(--ring) * 0.828); height: calc(var(--ring) * 1.134);
-                          transform: translate(calc(var(--arc-x) - 50vw), calc(var(--arc-y) - (172 * var(--u) + (100vh - 204 * var(--u)) / 2))); }
-#parkRing { display: none; position: absolute; left: 50%; top: 50%; width: calc(var(--ring) * 340 / 300); height: calc(var(--ring) * 340 / 300); transform: translate(-50%, -50%); pointer-events: none; z-index: 1; }
+#cRing svg { position: fixed; left: var(--arc-x); top: var(--charge-y); margin: 0; width: calc(var(--ring-charge) * 340 / 300); height: calc(var(--ring-charge) * 340 / 300); transform: translate(-50%, -50%); }
+/* Parked: battery ring around the car. The wrap is centred on the screen (its column is), then
+   dropped onto --park-y so the bigger ring still clears the top bar. */
+#root.parked #tyresWrap { flex: none; align-self: center; margin: auto 0; width: calc(var(--ring-park) * 0.828); height: calc(var(--ring-park) * 1.134);
+                          transform: translate(calc(var(--park-x) - 50vw), calc(var(--park-y) - (172 * var(--u) + (100vh - 204 * var(--u)) / 2))); }
+#parkRing { display: none; position: absolute; left: 50%; top: 50%; width: calc(var(--ring-park) * 340 / 300); height: calc(var(--ring-park) * 340 / 300); transform: translate(-50%, -50%); pointer-events: none; z-index: 1; }
 #root.parked #parkRing { display: block; }
 #parkRing svg { width: 100%; height: 100%; display: block; }
 /* Label sits just above the stroke, growing upward, so a larger arc still clears the top bar. */
-#parkRing .pct { position: absolute; left: 50%; top: auto; bottom: calc((320 / 340) * 100% + 9 * var(--ring) / 300 + 8 * var(--u)); transform: translateX(-50%); font-size: calc(54 * var(--u)); font-weight: 600; white-space: nowrap; text-align: center; }
+#parkRing .pct { position: absolute; left: 50%; top: auto; bottom: calc((320 / 340) * 100% + 9 * var(--ring-park) / 300 + 8 * var(--u)); transform: translateX(-50%); font-size: calc(54 * var(--u)); font-weight: 600; white-space: nowrap; text-align: center; }
 #parkRing .sub { font-size: calc(22 * var(--u)); font-weight: 400; color: #B4BAC4; }
 #parkRing .hint { color: #FFB020; }
-#cRingT { position: fixed; left: var(--arc-x); top: var(--arc-y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 1; }
+#cRingT { position: fixed; left: var(--arc-x); top: var(--charge-y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 1; }
 #cCurve svg { flex: 1; width: 100%; min-height: 0; }
 /* Title and legend share one line. */
 #cCurve .cap, #cCurve .legend { white-space: nowrap; }
-#charge #cCurve .legend { font-size: calc(20 * var(--u)); }
+#charge #cCurve .legend { font-size: calc(18 * var(--u)); }
 .axis { display: flex; justify-content: space-between; font-size: calc(22 * var(--u)); color: #59606B; }
 #cStrip { grid-area: strip; flex-direction: row; justify-content: space-around; align-items: center; }
 /* Charging is read from a distance: larger, brighter text than the shared tile styles. */
@@ -215,7 +221,7 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
       <svg id="left" viewBox="0 0 440 880" preserveAspectRatio="xMinYMid meet"></svg>
       <svg class="big" id="leftBig" viewBox="0 0 500 880" preserveAspectRatio="xMinYMid meet"></svg>
     </div>
-    <svg id="speedo" viewBox="0 0 820 760" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="speedoSlot"><svg id="speedo" viewBox="0 0 820 760" preserveAspectRatio="xMidYMid meet"></svg></div>
     <div id="right">
       <div id="tyresWrap">
         <svg id="tyres" viewBox="0 -60 460 630" preserveAspectRatio="xMidYMid meet"></svg>
@@ -432,7 +438,7 @@ const speedAngle = (v) => -135 + clamp(v, 0, 200) / 200 * 270;
   S.badgeExp = badgeLabel.lastChild;
 
   S.gears = [];
-  S.gearRow = el(g, 'g', { transform: 'translate(0 242)' });
+  S.gearRow = el(g, 'g', { transform: 'translate(0 232)' });
   'PRND'.split('').forEach((letter, i) => {
     const gg = el(S.gearRow, 'g', { transform: `translate(${-111 + i * 74} 0)` });
     const pill = el(gg, 'rect', { x: -30, y: -30, width: 60, height: 60, rx: 16, fill: ACCENT, opacity: 0 });
@@ -631,9 +637,9 @@ function applyView() {
   $('leftWrap').classList.toggle('detail', View.leftDetail);
   // Speedometer: larger dial numbers, gear row, set speed, engagement badge, limit sign and stop distance.
   for (const t of S.dial) t.setAttribute('font-size', large ? 42 : 34);
-  S.gearRow.setAttribute('transform', `translate(0 242) scale(${large ? 1.35 : 1})`);
+  S.gearRow.setAttribute('transform', `translate(0 232) scale(${large ? 1.35 : 1})`);
   // The set-speed pill sits between the dial's 0 and 200, above the gear row.
-  S.set.setAttribute('transform', large ? 'translate(0 150) scale(1.05)' : 'translate(0 166)');
+  S.set.setAttribute('transform', large ? 'translate(0 150) scale(1.05)' : 'translate(0 158)');
   S.limit.setAttribute('transform', large ? 'translate(751 90) scale(1.15)' : 'translate(740 84)');
   S.stop.setAttribute('x', large ? 64 : 52);
   S.stop.firstChild.setAttribute('font-size', large ? 40 : 32);

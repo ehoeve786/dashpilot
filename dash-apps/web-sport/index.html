@@ -696,8 +696,14 @@ const fmtDur = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? m + '
 const fmtClock = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 
+// Parked: P, or no valid gear (0 INVALID, 7 SNA, or DI_systemStatus not received yet) while standing still.
+function isParked(c) {
+  const g = num(c.gear, 0);
+  return g === 1 || ((g < 2 || g > 4) && num(c.egoSpeed, 0) < 1);
+}
+
 function updateMode(c, soc, rangeKm) {
-  const mode = num(c.chargeStatus, 0) === 3 ? 'charging' : num(c.gear, 0) === 1 ? 'parked' : 'drive';
+  const mode = num(c.chargeStatus, 0) === 3 ? 'charging' : isParked(c) ? 'parked' : 'drive';
   const now = Date.now();
   // A trip whose odometer went backwards, or further than 300 km/h since it started, began on another car's
   // odometer (the demo's, kept in storage or still on screen when the DashKit connected): start a new one.
@@ -993,7 +999,7 @@ function render(c) {
   blinkLeft.setAttribute('opacity', num(c.leftBlinker, 0) === 2 ? 1 : 0);
   blinkRight.setAttribute('opacity', num(c.rightBlinker, 0) === 2 ? 1 : 0);
   $('chipDoor').classList.toggle('on', num(c.anyDoorOpen, 0) > 0);
-  $('chipBelt').classList.toggle('on', c.buckleStatus !== undefined && num(c.buckleStatus, 1) === 0);
+  $('chipBelt').classList.toggle('on', !isParked(c) && c.buckleStatus !== undefined && num(c.buckleStatus, 1) === 0);
   $('chipLane').classList.toggle('on', !!c.changingLane);
   $('chipKick').classList.toggle('on', num(c.dashkitKickdown, 0) > 0);  // Standard: the DashKit's kick-down or the car's own setting; off in Chill
   $('chipHeat').classList.toggle('on', num(c.batteryHeatPower, 0) > 0);  // the car heating the pack: preheat, Supercharger navigation or cold
@@ -1065,7 +1071,7 @@ function render(c) {
   // Lateral is positive turning left, longitudinal positive accelerating.
   const gx = -num(c.accelLat, 0) / G, gy = -num(c.accelLong, 0) / G, gNow = Math.hypot(gx, gy);
   const hasG = c.accelLat !== undefined && c.accelLong !== undefined;
-  const moving = hasG && num(c.gear, 0) !== 1;  // hidden in Park
+  const moving = hasG && !isParked(c);  // hidden in Park
   S.gMeter.setAttribute('opacity', moving ? 1 : 0);
   S.gDot.setAttribute('opacity', hasG ? 1 : 0);
   S.gDot.setAttribute('cx', (clamp(gx, -1, 1) * 44).toFixed(1));

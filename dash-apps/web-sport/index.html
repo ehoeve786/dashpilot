@@ -40,15 +40,15 @@ html, body {
 #left { width: 100%; height: 100%; }
 #speedo { flex: 1.9 1 0; min-width: 0; height: 100%; }
 #right { flex: 1.15 1 0; min-width: 0; display: flex; flex-direction: column; gap: calc(16 * var(--u)); position: relative; }
-/* Large size (for a mounted phone): each side shows a few big values; tapping a side opens its detailed
-   panels, which keep their layout underneath so the 3D car stays in place. */
+/* Large size (for a mounted phone): each side shows a few big values; tapping the left side opens its detailed
+   panels. The right side is one panel. The detailed panels keep their layout underneath so the 3D car stays in place. */
 .big { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
 #root.large #leftWrap:not(.detail) > #left,
-#root.large #right:not(.detail) > #tyresWrap,
-#root.large #right:not(.detail) > #climate,
-#root.large #right:not(.detail) > #lead { visibility: hidden; }
+#root.large #right > #tyresWrap,
+#root.large #right > #climate,
+#root.large #right > #lead { visibility: hidden; }
 #root.large #leftWrap:not(.detail) > #leftBig,
-#root.large #right:not(.detail) > #rightBig { display: block; }
+#root.large #right > #rightBig { display: block; }
 #sizeBtn {
   position: absolute; left: calc(196 * var(--u)); top: calc(56 * var(--u));
   width: calc(96 * var(--u)); height: calc(56 * var(--u)); border-radius: calc(28 * var(--u));
@@ -63,9 +63,6 @@ html, body {
 #dStrip { flex: none; height: calc(110 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
 #root.parked #dStrip, #root.charging #dStrip, #root.parked #lead { display: none; }
 #car3dCanvas { position: absolute; pointer-events: none; }
-#perf { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
-#right.perf #tyres, #right.perf #car3dCanvas { visibility: hidden; }
-#right.perf #perf { display: block; }
 .edge { position: fixed; top: 0; bottom: 0; opacity: 0; pointer-events: none; }
 /* Parked (P) and charging layouts; the drive layout is the default. */
 [hidden] { display: none !important; }
@@ -75,7 +72,7 @@ html, body {
 #root.charging #leftWrap, #root.charging #speedo, #root.charging #right, #root.charging #sizeBtn { display: none; }
 #root.parked #right { flex: 1.5 1 0; }
 #root.parked #right > #tyresWrap, #root.parked #tyres, #root.parked #car3dCanvas { visibility: visible !important; }
-#root.parked #perf, #root.parked #rightBig { display: none !important; }
+#root.parked #rightBig { display: none !important; }
 .tile { background: #121419; border-radius: calc(24 * var(--u)); padding: calc(24 * var(--u)) calc(30 * var(--u));
         box-sizing: border-box; display: flex; flex-direction: column; gap: calc(12 * var(--u)); min-height: 0; }
 .cap { font-size: calc(24 * var(--u)); letter-spacing: calc(3 * var(--u)); color: #8B919A; font-weight: 600; }
@@ -196,7 +193,6 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
       <div id="tyresWrap">
         <svg id="tyres" viewBox="0 0 460 630" preserveAspectRatio="xMidYMid meet"></svg>
         <canvas id="car3dCanvas"></canvas>
-        <svg id="perf" viewBox="0 0 460 630" preserveAspectRatio="xMidYMid meet"></svg>
       </div>
       <svg id="climate" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet"></svg>
       <div class="tile" id="lead"><div><div class="cap">LEAD CAR</div><div class="xl" style="font-size:calc(84 * var(--u))"><span id="lGap">--</span><small> s gap</small></div></div>
@@ -387,12 +383,6 @@ const speedAngle = (v) => -135 + clamp(v, 0, 200) / 200 * 270;
   S.marker = el(g, 'g', { opacity: 0 });
   el(S.marker, 'circle', { cy: -330, r: 14, fill: BG, stroke: BLUE, 'stroke-width': 6 });
   S.pedal = el(g, 'path', { fill: 'none', stroke: ACCENT, 'stroke-width': 6, 'stroke-linecap': 'round', opacity: 0.7 });
-  // G-meter: where the car is being pushed, up = accelerating, left = turning left. Rings at 0.5 g and 1 g.
-  const gm = S.gMeter = el(g, 'g', { transform: 'translate(262 288)' });
-  for (const r of [44, 22]) el(gm, 'circle', { r, fill: 'none', stroke: TRACK, 'stroke-width': r === 44 ? 3 : 2 });
-  el(gm, 'path', { d: 'M-44 0H44M0 -44V44', stroke: TRACK, 'stroke-width': 2 });
-  S.gDot = el(gm, 'circle', { r: 8, fill: AMBER, opacity: 0 });
-  S.gValue = label(g, 262, 352, [['', 22, SUB, 600, 0]]).firstChild;
   S.pointer = el(g, 'path', { d: roundedPoly([[-9, -266, 3], [0, -312, 2], [9, -266, 3]]), fill: ACCENT });
 
   S.speed = label(g, 0, -20, [['0', 200, TEXT, 600, -6]]).firstChild;
@@ -552,33 +542,6 @@ const C = {};
   C.off = label(svg, 230, 174, [['CLIMATE OFF', 20, DIM, 600, 3]]);
 })();
 
-/* ── Performance page: tap the tyres panel to switch. G-meter with this session's peaks, wheel torque. ── */
-const G = 9.80665;
-const F = { peak: { lat: 0, brake: 0, accel: 0, torque: 0 }, trail: [] };
-(function buildPerf() {
-  const svg = $('perf');
-  el(svg, 'rect', { x: 0, y: 0, width: 460, height: 630, rx: 24, fill: TILE });
-  caption(svg, 230, 40, 'PERFORMANCE');
-  const g = el(svg, 'g', { transform: 'translate(230 236)' });
-  for (const r of [160, 80]) el(g, 'circle', { r, fill: 'none', stroke: TRACK, 'stroke-width': r === 160 ? 3 : 2 });
-  el(g, 'path', { d: 'M-160 0H160M0 -160V160', stroke: TRACK, 'stroke-width': 2 });
-  label(g, 80, -14, [['0.5', 16, DIM, 400, 0]]);
-  label(g, 160, -14, [['1 g', 16, DIM, 400, 0]]);
-  F.trace = el(g, 'path', { fill: 'rgba(255,176,32,0.08)', stroke: AMBER, 'stroke-opacity': 0.35, 'stroke-width': 2 });
-  F.dot = el(g, 'circle', { r: 12, fill: AMBER });
-  F.now = label(svg, 230, 418, [['0.00', 30, TEXT, 600, 0], [' g', 20, SUB, 400, 0]]);
-  [['LATERAL', 80, 'lat'], ['BRAKING', 230, 'brake'], ['ACCEL', 380, 'accel']].forEach(([name, x, k]) => {
-    caption(svg, x, 476, name);
-    F[k] = label(svg, x, 512, [['0.00', 30, TEXT, 600, 0], [' g', 18, SUB, 400, 0]]).firstChild;
-  });
-  caption(svg, 150, 562, 'TORQUE');
-  caption(svg, 310, 562, 'PEAK');
-  F.tq = label(svg, 150, 596, [['0', 28, TEXT, 600, 0], [' Nm', 18, SUB, 400, 0]]).firstChild;
-  F.tqPeak = label(svg, 310, 596, [['0', 28, TEXT, 600, 0], [' Nm', 18, SUB, 400, 0]]).firstChild;
-  // Peak g per direction over 36 bearings, drawn as the friction-circle envelope.
-  for (let i = 0; i < 36; i++) F.trail.push(0);
-})();
-
 /* ── Large size: a few values per side, sized to read from a mounted phone ── */
 const B = { tyres: {} };
 function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 26, SUB, 600, 3]]); }
@@ -606,40 +569,34 @@ function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 26, SUB, 600, 3
   B.range = label(L, 250, 714, [['0', 140, TEXT, 600, -4], [' km', 48, SUB, 400, 0]]);
   B.kwh = label(L, 250, 822, [['0', 60, TEXT, 600, 0], [' kWh', 36, SUB, 400, 0]]).firstChild;
 
+  // Right: one panel. Lead car, tyre pressures laid out like the car, climate.
   const R = $('rightBig');
-  const tileR = (y, h) => el(R, 'rect', { x: 0, y, width: 520, height: h, rx: 28, fill: TILE });
-  // Climate: setpoints, then fan and mode on one line.
-  tileR(0, 330);
-  B.climateCaption = label(R, 260, 42, [['CLIMATE', 24, SUB, 600, 2]]).firstChild;
-  B.tempL = label(R, 134, 142, [['--', 92, TEXT, 600, -2], ['', 56, SUB, 400, 0]]);
-  B.tempR = label(R, 386, 142, [['--', 92, TEXT, 600, -2], ['', 56, SUB, 400, 0]]);
-  bigCaption(R, 134, 214, 'DRIVER');
-  bigCaption(R, 386, 214, 'PASSENGER');
-  B.fan = label(R, 260, 282, [['', 36, TEXT, 600, 1], ['', 36, SUB, 600, 1]]);
-  // G-force right now.
-  tileR(350, 250);
-  bigCaption(R, 260, 392, 'G-FORCE');
-  B.g = label(R, 260, 492, [['--', 140, TEXT, 600, -4], ['', 48, SUB, 400, 0]]);
-  // Tyre pressures, laid out like the car.
-  tileR(620, 260);
-  B.tyreCaption = bigCaption(R, 260, 662, 'TYRES').firstChild;
-  [['FL', 140, 732], ['FR', 380, 732], ['RL', 140, 818], ['RR', 380, 818]].forEach(([w, x, y]) => {
-    B.tyres[w] = label(R, x, y, [['--', 76, DIM, 600, -2]]).firstChild;
+  el(R, 'rect', { x: 0, y: 0, width: 520, height: 880, rx: 28, fill: TILE });
+  const rule = (y) => el(R, 'rect', { x: 40, y, width: 440, height: 2, fill: TRACK });
+  B.leadCaption = bigCaption(R, 260, 46, 'LEAD CAR').firstChild;
+  B.lead = label(R, 260, 148, [['--', 130, DIM, 600, -4], ['', 52, SUB, 400, 0]]);
+  B.leadSub = label(R, 260, 244, [['', 36, TEXT, 600, 0], ['', 36, SUB, 400, 0]]);
+  rule(296);
+  B.tyreCaption = bigCaption(R, 260, 340, 'TYRES  ·  PSI').firstChild;
+  [['FL', 140, 428], ['FR', 380, 428], ['RL', 140, 524], ['RR', 380, 524]].forEach(([w, x, y]) => {
+    B.tyres[w] = label(R, x, y, [['--', 80, DIM, 600, -2]]).firstChild;
   });
+  rule(586);
+  B.climateCaption = label(R, 260, 630, [['CLIMATE', 24, SUB, 600, 2]]).firstChild;
+  B.tempL = label(R, 134, 722, [['--', 80, TEXT, 600, -2], ['', 48, SUB, 400, 0]]);
+  B.tempR = label(R, 386, 722, [['--', 80, TEXT, 600, -2], ['', 48, SUB, 400, 0]]);
+  B.fan = label(R, 260, 824, [['', 34, TEXT, 600, 1], ['', 34, SUB, 600, 1]]);
 })();
 
-/* ── Size and pages. "Aa" switches between the detailed layout and the large one; the choice is kept.
-      Large: tap a side for its detail, tap again to return (right side: big → tyres → performance → big).
-      Detailed: tap the tyres panel to switch between tyres and performance, as before. ── */
-const View = { large: false, leftDetail: false, right: 'tyres' };
+/* ── Size. "Aa" switches between the detailed layout and the large one; the choice is kept.
+      Large: tap the left side for its detail, tap again to return. The right side is one panel. ── */
+const View = { large: false, leftDetail: false };
 function store(key, value) { try { localStorage.setItem(key, value); } catch (_) {} }
 function stored(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
 function applyView() {
   const large = View.large;
   $('root').classList.toggle('large', large);
   $('leftWrap').classList.toggle('detail', View.leftDetail);
-  $('right').classList.toggle('detail', View.right !== 'big');
-  $('right').classList.toggle('perf', View.right === 'perf');
   // Speedometer: larger dial numbers, gear row, set speed, engagement badge, limit sign and stop distance.
   for (const t of S.dial) t.setAttribute('font-size', large ? 42 : 34);
   S.gearRow.setAttribute('transform', `translate(0 285) scale(${large ? 1.35 : 1})`);
@@ -654,34 +611,19 @@ function applyView() {
   const size = stored('sportSize');
   // No choice made yet: large on a phone-sized screen, detailed on a tablet.
   View.large = size ? size === 'large' : Math.min(window.innerWidth, window.innerHeight) < 500;
-  const page = stored('sportPage');
-  View.right = View.large ? (page === 'tyres' || page === 'perf' ? page : 'big') : (page === 'perf' ? 'perf' : 'tyres');
   View.leftDetail = View.large && stored('sportLeft') === 'detail';
   applyView();
   $('sizeBtn').addEventListener('click', () => {
     View.large = !View.large;
     View.leftDetail = false;
-    View.right = View.large ? 'big' : 'tyres';
     store('sportSize', View.large ? 'large' : 'detail');
     store('sportLeft', 'big');
-    store('sportPage', View.right);
     applyView();
   });
   $('leftWrap').addEventListener('click', () => {
     if (!View.large || Mode.now !== 'drive') return;
     View.leftDetail = !View.leftDetail;
     store('sportLeft', View.leftDetail ? 'detail' : 'big');
-    applyView();
-  });
-  $('right').addEventListener('click', (e) => {
-    if (Mode.now !== 'drive') return;
-    if (View.large) {
-      View.right = { big: 'tyres', tyres: 'perf', perf: 'big' }[View.right];
-    } else {
-      if (!$('tyresWrap').contains(e.target)) return;
-      View.right = View.right === 'perf' ? 'tyres' : 'perf';
-    }
-    store('sportPage', View.right);
     applyView();
   });
 })();
@@ -696,8 +638,14 @@ const fmtDur = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? m + '
 const fmtClock = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 
+// Parked: P, or no valid gear (0 INVALID, 7 SNA, or DI_systemStatus not received yet) while standing still.
+function isParked(c) {
+  const g = num(c.gear, 0);
+  return g === 1 || ((g < 2 || g > 4) && num(c.egoSpeed, 0) < 1);
+}
+
 function updateMode(c, soc, rangeKm) {
-  const mode = num(c.chargeStatus, 0) === 3 ? 'charging' : num(c.gear, 0) === 1 ? 'parked' : 'drive';
+  const mode = num(c.chargeStatus, 0) === 3 ? 'charging' : isParked(c) ? 'parked' : 'drive';
   const now = Date.now();
   // A trip whose odometer went backwards, or further than 300 km/h since it started, began on another car's
   // odometer (the demo's, kept in storage or still on screen when the DashKit connected): start a new one.
@@ -769,7 +717,8 @@ function renderDrive(c, imperial) {
   const d = num(c.leadDist, 0), v = num(c.egoSpeed, 0) / 3.6, rel = num(c.leadRelSpeed, 0) * 3.6;
   const gap = d > 0 && v > 1 ? d / v : 0, mi = imperial ? 0.621371 : 1;
   setText($('lGap'), gap ? gap.toFixed(1) : '--');
-  $('lGap').style.color = !gap ? DIM : gap < 1 ? RED : gap < 1.5 ? AMBER : GREEN;
+  const gapColor = !gap ? DIM : gap < 1 ? RED : gap < 1.5 ? AMBER : GREEN;
+  $('lGap').style.color = gapColor;
   setText($('lDist'), d > 0 ? Math.round(imperial ? d * 3.28084 : d) + (imperial ? ' ft' : ' m') : 'No lead car');
   // Next lanes: a car Autopilot last saw within 8 m stays "beside" for 3 s, as it drops out of DAS_carLog (ahead only,
   // about once a second) before the blind spot warning picks it up.
@@ -781,7 +730,17 @@ function renderDrive(c, imperial) {
   const ll = lane('L', num(c.leadLeftDist, 0)), lr = lane('R', num(c.leadRightDist, 0));
   setText($('lLanes'), ll !== '–' || lr !== '–' ? 'left ' + ll + ' · right ' + lr : '');
   setText($('lRel'), d > 0 && Math.abs(rel) >= 1 ? (rel < 0 ? 'closing ' : 'pulling away ') + Math.round(Math.abs(rel) * mi) + (imperial ? ' mph' : ' km/h') : '');
-  const km = Trip && Trip.odo ? num(c.odometer, 0) - Trip.odo : 0, ms = Trip && Trip.t0 ? Date.now() - Trip.t0 : 0;
+  // Large panel: the time gap while moving, else the distance; the other value and closing speed below.
+  const dist = d > 0 ? Math.round(imperial ? d * 3.28084 : d) + (imperial ? ' ft' : ' m') : '';
+  setText(B.lead.firstChild, gap ? gap.toFixed(1) : d > 0 ? dist.split(' ')[0] : '--');
+  B.lead.firstChild.setAttribute('fill', gap ? gapColor : d > 0 ? TEXT : DIM);
+  setText(B.lead.lastChild, gap ? ' s' : d > 0 ? ' ' + dist.split(' ')[1] : '');
+  setText(B.leadSub.firstChild, gap ? dist : d > 0 ? '' : 'No lead car');
+  B.leadSub.firstChild.setAttribute('fill', d > 0 ? TEXT : DIM);
+  setText(B.leadSub.lastChild, $('lRel').textContent ? (gap ? '  ·  ' : '') + $('lRel').textContent : '');
+  // Trip: the odometer reads 0 until its frame arrives; ignore that instead of counting back to 0.
+  const odo = num(c.odometer, 0);
+  const km = Trip && Trip.odo && odo > 0 ? Math.max(0, odo - Trip.odo) : 0, ms = Trip && Trip.t0 ? Date.now() - Trip.t0 : 0;
   setText($('dKm'), (km * mi).toFixed(1));
   setText($('dTime'), (imperial ? ' mi · ' : ' km · ') + fmtDur(ms));
   setText($('dEng'), Trip && Trip.mov > 10 ? String(Math.round(Trip.eng / Trip.mov * 100)) : '--');
@@ -920,31 +879,6 @@ $('charge').addEventListener('click', () => {
 
 /* ── Render ── */
 function setText(node, s) { if (node.textContent !== s) node.textContent = s; }
-function renderPerf(gx, gy, gNow, tq) {
-  const pk = F.peak;
-  pk.lat = Math.max(pk.lat, Math.abs(gx));
-  pk.brake = Math.max(pk.brake, gy);
-  pk.accel = Math.max(pk.accel, -gy);
-  pk.torque = Math.max(pk.torque, tq);
-  const bin = Math.round((Math.atan2(gy, gx) / (2 * Math.PI) + 1) * 36) % 36;
-  if (gNow > F.trail[bin]) { F.trail[bin] = Math.min(gNow, 1.2); F.dirty = true; }
-  if (!$('right').classList.contains('perf')) return;
-  if (F.dirty) {
-    F.dirty = false;
-    F.trace.setAttribute('d', F.trail.map((r, i) => {
-      const a = i / 36 * 2 * Math.PI;
-      return (i ? 'L' : 'M') + (Math.cos(a) * r * 160).toFixed(1) + ' ' + (Math.sin(a) * r * 160).toFixed(1);
-    }).join('') + 'Z');
-  }
-  F.dot.setAttribute('cx', (clamp(gx, -1.2, 1.2) * 160).toFixed(1));
-  F.dot.setAttribute('cy', (clamp(gy, -1.2, 1.2) * 160).toFixed(1));
-  setText(F.now.firstChild, gNow.toFixed(2));
-  setText(F.lat, pk.lat.toFixed(2));
-  setText(F.brake, pk.brake.toFixed(2));
-  setText(F.accel, pk.accel.toFixed(2));
-  setText(F.tq, String(Math.round(tq)));
-  setText(F.tqPeak, String(Math.round(pk.torque)));
-}
 /* ── Glide: speed and power ease toward each new reading every display frame, instead of stepping at the data rate ── */
 const GLIDE_MS = 60;  // time constant: the shown value trails a reading by about this much
 const glide = {
@@ -993,7 +927,7 @@ function render(c) {
   blinkLeft.setAttribute('opacity', num(c.leftBlinker, 0) === 2 ? 1 : 0);
   blinkRight.setAttribute('opacity', num(c.rightBlinker, 0) === 2 ? 1 : 0);
   $('chipDoor').classList.toggle('on', num(c.anyDoorOpen, 0) > 0);
-  $('chipBelt').classList.toggle('on', c.buckleStatus !== undefined && num(c.buckleStatus, 1) === 0);
+  $('chipBelt').classList.toggle('on', !isParked(c) && c.buckleStatus !== undefined && num(c.buckleStatus, 1) === 0);
   $('chipLane').classList.toggle('on', !!c.changingLane);
   $('chipKick').classList.toggle('on', num(c.dashkitKickdown, 0) > 0);  // Standard: the DashKit's kick-down or the car's own setting; off in Chill
   $('chipHeat').classList.toggle('on', num(c.batteryHeatPower, 0) > 0);  // the car heating the pack: preheat, Supercharger navigation or cold
@@ -1062,19 +996,6 @@ function render(c) {
   S.arcOver.setAttribute('opacity', over.toFixed(2));
   const pedal = clamp(num(c.accelPedal, 0), 0, 100);
   S.pedal.setAttribute('d', pedal > 0.5 ? arc(262, -135, -135 + pedal * 2.7) : '');
-  // Lateral is positive turning left, longitudinal positive accelerating.
-  const gx = -num(c.accelLat, 0) / G, gy = -num(c.accelLong, 0) / G, gNow = Math.hypot(gx, gy);
-  const hasG = c.accelLat !== undefined && c.accelLong !== undefined;
-  const moving = hasG && num(c.gear, 0) !== 1;  // hidden in Park
-  S.gMeter.setAttribute('opacity', moving ? 1 : 0);
-  S.gDot.setAttribute('opacity', hasG ? 1 : 0);
-  S.gDot.setAttribute('cx', (clamp(gx, -1, 1) * 44).toFixed(1));
-  S.gDot.setAttribute('cy', (clamp(gy, -1, 1) * 44).toFixed(1));
-  setText(S.gValue, moving ? gNow.toFixed(2) + ' g' : '');
-  if (hasG) renderPerf(gx, gy, gNow, tq);
-  setText(B.g.firstChild, moving ? gNow.toFixed(2) : '--');
-  B.g.firstChild.setAttribute('fill', moving ? TEXT : DIM);
-  setText(B.g.lastChild, moving ? ' g' : '');
   S.speed.setAttribute('fill', over >= 0.5 ? RED : TEXT);
   setText(S.unit, imperial ? 'mph' : 'km/h');
   const setSpeed = num(c.accSetSpeed, 0);
@@ -1157,7 +1078,6 @@ function render(c) {
     $('chipTyre').style.background = red ? '#3A1210' : '#33270A';
     $('chipTyre').style.color = red ? RED : AMBER;
   }
-  setText(B.tyreCaption, 'TYRES  ·  PSI');
 
   // Climate (setpoints arrive in display units; fan 0 off, 1-10, 11 auto)
   const climateOn = num(c.hvacPowerState, 0) > 0;

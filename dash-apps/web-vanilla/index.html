@@ -649,7 +649,8 @@
         speedText.textContent = speed;
         speedUnit.textContent = car.isImperial ? "mph" : "km/h";
 
-        const isParked = gearMap[gear] == "P";
+        // P, or no valid gear (0 INVALID, 7 SNA, not received) while stopped.
+        const isParked = gear === 1 || (!(gear >= 2 && gear <= 4) && !(speed >= 1));
 
         if (isParked || speedLimit == 0) {
           speedLimitText.textContent = "";
@@ -675,7 +676,7 @@
         applyBlindSpotBorderEffect(car.rightBlindSpot, rightBlindSpot);
 
         const buckle = car.buckleStatus;
-        seatbeltIcon.style.display = (buckle != null && buckle == 0) ? "block" : "none";
+        seatbeltIcon.style.display = !isParked && buckle != null && buckle == 0 ? "block" : "none";
 
         // Door open warning
         const door = car.anyDoorOpen;

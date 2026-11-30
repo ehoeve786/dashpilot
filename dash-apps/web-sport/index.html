@@ -22,15 +22,19 @@
      340/660 is the arc's outer top (centreline 330 plus half the 20-unit stroke) over the 660-unit diameter. */
   --ring-drive: min(760 * var(--u), calc((var(--drive-free) - 28 * var(--u)) * 33 / 34));
   --drive-y: calc(184 * var(--u) + var(--ring-drive) * 340 / 660);
-  /* Parked ring: out to the side panels, and no taller than the gap under the % block down to the
-     parked strip. The 1.06 allows the 18-unit stroke outside the 300-unit centreline. */
-  --ring-park: min(660 * var(--u), calc((var(--park-free) - 28 * var(--u)) / 1.06));
+  /* Parked ring: the % / drain / hint block sits under the top bar, the 270° arc fills what is
+     left down to the strip, and neither may cross the side panels. 0.914 is the painted arc
+     (centreline top to the round end caps) over the diameter; 1.06 is the stroke past the centreline. */
+  --park-text: calc(108 * var(--u));
+  --ring-park-v: calc((100vh - 172 * var(--u) - 142 * var(--u) - var(--park-text) - 38 * var(--u)) / 0.914);
+  --ring-park-h: calc((var(--park-free) - 24 * var(--u)) / 1.06);
+  --ring-park: min(var(--ring-park-v), var(--ring-park-h));
   --ring-charge: calc(700 * var(--u));
   --arc-x: calc(84 * var(--u) + 0.475 * (100vw - 168 * var(--u))); /* drive column centre */
   --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2 + 42 * var(--u));
   --park-x: 50vw;
-  /* 132 units is the % , drain and hint block; the ring hangs below it. */
-  --park-y: calc(176 * var(--u) + 132 * var(--u) + 8 * var(--u) + var(--ring-park) * 0.53);
+  /* Text block is bottom-anchored on the arc, so its top lands just under the top bar. */
+  --park-y: calc(172 * var(--u) + 8 * var(--u) + var(--park-text) + 6 * var(--u) + var(--ring-park) * 0.53);
   --charge-y: calc(var(--arc-y) - 36 * var(--u));
 }
 html, body {
@@ -136,8 +140,8 @@ html, body {
 #root.parked #parkRing { display: block; }
 #parkRing svg { width: 100%; height: 100%; display: block; }
 /* Label sits just above the stroke, growing upward, so a larger arc still clears the top bar. */
-#parkRing .pct { position: absolute; left: 50%; top: auto; bottom: calc((320 / 340) * 100% + 9 * var(--ring-park) / 300 + 8 * var(--u)); transform: translateX(-50%); font-size: calc(54 * var(--u)); font-weight: 600; white-space: nowrap; text-align: center; }
-#parkRing .sub { font-size: calc(22 * var(--u)); font-weight: 400; color: #B4BAC4; }
+#parkRing .pct { position: absolute; left: 50%; top: auto; bottom: calc((320 / 340) * 100% + 9 * var(--ring-park) / 300 + 6 * var(--u)); transform: translateX(-50%); font-size: calc(72 * var(--u)); font-weight: 600; line-height: 1; white-space: nowrap; text-align: center; }
+#parkRing .sub { font-size: calc(28 * var(--u)); font-weight: 400; line-height: 1.1; color: #B4BAC4; }
 #parkRing .hint { color: #FFB020; }
 #cRingT { position: fixed; left: var(--arc-x); top: var(--charge-y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 1; }
 #cCurve svg { flex: 1; width: 100%; min-height: 0; }
@@ -248,7 +252,7 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
         <div id="parkRing"><svg viewBox="0 0 340 340"><path d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#1B1E24" stroke-width="18" stroke-linecap="round"/>
           <path id="pDrain" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#FFB020" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100" opacity="0"/>
           <path id="pArc" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#30D158" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100"/></svg>
-          <div class="pct"><div id="pRingSoc">--%</div><div class="sub" id="pDrainT"></div><div class="sub hint" id="pHintT"></div></div></div>
+          <div class="pct"><div id="pRingSoc">--%</div><div class="sub"><span id="pDrainT"></span><span class="hint" id="pHintT"></span></div></div></div>
       </div>
       <svg id="climate" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet"></svg>
       <div class="tile" id="lead"><div><div class="cap">LEAD CAR</div><div class="xl" style="font-size:calc(64 * var(--u)); white-space:nowrap"><span id="lGap">--</span><small> s gap</small></div></div>
@@ -884,7 +888,8 @@ function renderParked(c, soc, rangeKm, imperial) {
   $('pDrain').setAttribute('stroke-dashoffset', (-soc).toFixed(1));
   $('pDrain').setAttribute('opacity', drain >= 0.5 ? 1 : 0);
   setText($('pDrainT'), Park ? drainText(drain) : '');
-  setText($('pHintT'), drainCauses(c));
+  const cause = drainCauses(c);
+  setText($('pHintT'), cause ? ' · ' + cause : '');
   setText($('kRange'), dist(rangeKm));
   const odo = num(c.odometer, 0);
   setText($('pOdo'), odo > 0 ? String(Math.round(imperial ? odo * 0.621371 : odo)) : '--');

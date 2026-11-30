@@ -9,7 +9,16 @@
 @font-face { font-family: 'Inter'; font-weight: 600; font-display: block; src: url('fonts/inter-600.ttf') format('truetype'); }
 
 /* The layout is 1080 units tall at any screen size; 1 unit = --u. */
-:root { --u: calc(100vh / 1080); --ring: calc(494 * var(--u)); /* centreline diameter of the charge, park and speed rings */ }
+:root {
+  --u: calc(100vh / 1080);
+  --ring: calc(494 * var(--u)); /* centreline diameter of the charge, park and speed rings */
+  /* One centre for all three 270° arcs, so changing screen does not move the arc.
+     X: centre of the drive speedo column (flex 0.95 / 1.9 / 1.15, gaps 28, padding 56).
+     Y: centre of the area under the top bar, which is where the parked ring already sits,
+     so the % and drain lines stay above the arc and clear of the top bar. */
+  --arc-x: calc(84 * var(--u) + 0.475 * (100vw - 168 * var(--u)));
+  --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2);
+}
 html, body {
   margin: 0; height: 100%; overflow: hidden;
   background: #0A0B0E; color: #F2F4F7;
@@ -38,7 +47,10 @@ html, body {
 #main { flex: 1 1 0; min-height: 0; display: flex; gap: calc(28 * var(--u)); }
 #leftWrap { flex: 0.95 1 0; min-width: 0; height: 100%; position: relative; }
 #left { width: 100%; height: 100%; }
-#speedo { flex: 1.9 1 0; min-width: 0; height: calc(var(--ring) * 760 / 660); align-self: center; }
+/* The box is centred in #main; the arc sits 10/760 of the box below the box centre. Drop the
+   box so the arc lands on --arc-y. The box centre itself is 5u below the screen centre. */
+#speedo { flex: 1.9 1 0; min-width: 0; height: calc(var(--ring) * 760 / 660); align-self: center;
+          transform: translateY(calc(var(--arc-y) - 50vh - 5 * var(--u) - var(--ring) / 66)); }
 #right { flex: 1.15 1 0; min-width: 0; display: flex; flex-direction: column; gap: calc(16 * var(--u)); position: relative; }
 /* Large size (for a mounted phone): each side shows a few big values; tapping the left side opens its detailed
    panels. The right side is one panel. The detailed panels keep their layout underneath so the 3D car stays in place. */
@@ -90,16 +102,19 @@ html, body {
 #charge[data-view="2"] { grid-template-columns: 1.2fr 1fr 1.4fr; grid-template-rows: 1fr auto calc(150 * var(--u));
                          grid-template-areas: "split ring curve" "lim ring curve" "strip strip strip"; }
 #cRing { grid-area: ring; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
-#cRing svg { position: absolute; left: 50%; top: 50%; width: calc(var(--ring) * 340 / 300); height: calc(var(--ring) * 340 / 300); transform: translate(-50%, -50%); }
-/* Parked: battery ring around the car; the wrap is sized so the car and tyre readings fit inside the ring. */
-#root.parked #tyresWrap { flex: none; align-self: center; margin: auto 0; width: calc(var(--ring) * 0.828); height: calc(var(--ring) * 1.134); }
+/* The ring and its readout are pinned to the shared arc centre, not to the grid cell. */
+#cRing svg { position: fixed; left: var(--arc-x); top: var(--arc-y); margin: 0; width: calc(var(--ring) * 340 / 300); height: calc(var(--ring) * 340 / 300); transform: translate(-50%, -50%); }
+/* Parked: battery ring around the car; the wrap is sized so the car and tyre readings fit inside the ring.
+   The wrap is centred on the screen; slide it sideways onto --arc-x. Its vertical centre is already --arc-y. */
+#root.parked #tyresWrap { flex: none; align-self: center; margin: auto 0; width: calc(var(--ring) * 0.828); height: calc(var(--ring) * 1.134);
+                          transform: translateX(calc(var(--arc-x) - 50vw)); }
 #parkRing { display: none; position: absolute; left: 50%; top: 50%; width: calc(var(--ring) * 340 / 300); height: calc(var(--ring) * 340 / 300); transform: translate(-50%, -50%); pointer-events: none; z-index: 1; }
 #root.parked #parkRing { display: block; }
 #parkRing svg { width: 100%; height: 100%; display: block; }
 #parkRing .pct { position: absolute; left: 50%; top: calc(-14 * var(--u)); transform: translate(-50%, -100%); font-size: calc(64 * var(--u)); font-weight: 600; white-space: nowrap; text-align: center; }
 #parkRing .sub { font-size: calc(28 * var(--u)); font-weight: 400; color: #B4BAC4; }
 #parkRing .hint { color: #FFB020; }
-#cRingT { display: flex; flex-direction: column; align-items: center; z-index: 1; }
+#cRingT { position: fixed; left: var(--arc-x); top: var(--arc-y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 1; }
 #cCurve svg { flex: 1; width: 100%; min-height: 0; }
 /* Title and legend share one line. */
 #cCurve .cap, #cCurve .legend { white-space: nowrap; }

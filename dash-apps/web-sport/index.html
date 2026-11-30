@@ -98,6 +98,9 @@ html, body {
 #parkRing .pct { position: absolute; left: 50%; top: calc(-14 * var(--u)); transform: translate(-50%, -100%); font-size: calc(64 * var(--u)); font-weight: 600; white-space: nowrap; }
 #cRingT { display: flex; flex-direction: column; align-items: center; z-index: 1; }
 #cCurve svg { flex: 1; width: 100%; min-height: 0; }
+/* Title and legend share one line. */
+#cCurve .cap, #cCurve .legend { white-space: nowrap; }
+#charge #cCurve .legend { font-size: calc(24 * var(--u)); }
 .axis { display: flex; justify-content: space-between; font-size: calc(22 * var(--u)); color: #59606B; }
 #cStrip { grid-area: strip; flex-direction: row; justify-content: space-around; align-items: center; }
 /* Charging is read from a distance: larger, brighter text than the shared tile styles. */

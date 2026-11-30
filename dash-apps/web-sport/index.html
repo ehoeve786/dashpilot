@@ -11,13 +11,13 @@
 /* The layout is 1080 units tall at any screen size; 1 unit = --u. */
 :root {
   --u: calc(100vh / 1080);
-  --ring: calc(494 * var(--u)); /* centreline diameter of the charge, park and speed rings */
+  --ring: calc(640 * var(--u)); /* centreline diameter of the charge, park and speed rings */
   /* One centre for all three 270° arcs, so changing screen does not move the arc.
      X: centre of the drive speedo column (flex 0.95 / 1.9 / 1.15, gaps 28, padding 56).
-     Y: centre of the area under the top bar, which is where the parked ring already sits,
-     so the % and drain lines stay above the arc and clear of the top bar. */
+     Y: centre of the area under the top bar, dropped 42 units. The PRND row sits higher
+     in the dial's bottom opening so this larger arc still clears the trip strip. */
   --arc-x: calc(84 * var(--u) + 0.475 * (100vw - 168 * var(--u)));
-  --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2);
+  --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2 + 42 * var(--u));
 }
 html, body {
   margin: 0; height: 100%; overflow: hidden;
@@ -99,26 +99,27 @@ html, body {
 .bar > i { display: block; height: 100%; }
 #charge { display: none; flex: 1 1 0; min-width: 0; gap: calc(20 * var(--u)); grid-template-rows: calc(60 * var(--u)) 1fr auto calc(150 * var(--u)); }
 #root.charging #charge { display: grid; }
-#charge[data-view="2"] { grid-template-columns: 1.2fr 1fr 1.4fr; grid-template-rows: 1fr auto calc(150 * var(--u));
+#charge[data-view="2"] { grid-template-columns: 0.9fr 1.32fr 1.05fr; grid-template-rows: 1fr auto calc(150 * var(--u));
                          grid-template-areas: "split ring curve" "lim ring curve" "strip strip strip"; }
 #cRing { grid-area: ring; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
 /* The ring and its readout are pinned to the shared arc centre, not to the grid cell. */
 #cRing svg { position: fixed; left: var(--arc-x); top: var(--arc-y); margin: 0; width: calc(var(--ring) * 340 / 300); height: calc(var(--ring) * 340 / 300); transform: translate(-50%, -50%); }
 /* Parked: battery ring around the car; the wrap is sized so the car and tyre readings fit inside the ring.
-   The wrap is centred on the screen; slide it sideways onto --arc-x. Its vertical centre is already --arc-y. */
+   The wrap is centred in the column; slide it onto the shared arc centre. */
 #root.parked #tyresWrap { flex: none; align-self: center; margin: auto 0; width: calc(var(--ring) * 0.828); height: calc(var(--ring) * 1.134);
-                          transform: translateX(calc(var(--arc-x) - 50vw)); }
+                          transform: translate(calc(var(--arc-x) - 50vw), calc(var(--arc-y) - (172 * var(--u) + (100vh - 204 * var(--u)) / 2))); }
 #parkRing { display: none; position: absolute; left: 50%; top: 50%; width: calc(var(--ring) * 340 / 300); height: calc(var(--ring) * 340 / 300); transform: translate(-50%, -50%); pointer-events: none; z-index: 1; }
 #root.parked #parkRing { display: block; }
 #parkRing svg { width: 100%; height: 100%; display: block; }
-#parkRing .pct { position: absolute; left: 50%; top: calc(-14 * var(--u)); transform: translate(-50%, -100%); font-size: calc(64 * var(--u)); font-weight: 600; white-space: nowrap; text-align: center; }
-#parkRing .sub { font-size: calc(28 * var(--u)); font-weight: 400; color: #B4BAC4; }
+/* Label sits just above the stroke, growing upward, so a larger arc still clears the top bar. */
+#parkRing .pct { position: absolute; left: 50%; top: auto; bottom: calc((320 / 340) * 100% + 9 * var(--ring) / 300 + 8 * var(--u)); transform: translateX(-50%); font-size: calc(54 * var(--u)); font-weight: 600; white-space: nowrap; text-align: center; }
+#parkRing .sub { font-size: calc(22 * var(--u)); font-weight: 400; color: #B4BAC4; }
 #parkRing .hint { color: #FFB020; }
 #cRingT { position: fixed; left: var(--arc-x); top: var(--arc-y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 1; }
 #cCurve svg { flex: 1; width: 100%; min-height: 0; }
 /* Title and legend share one line. */
 #cCurve .cap, #cCurve .legend { white-space: nowrap; }
-#charge #cCurve .legend { font-size: calc(24 * var(--u)); }
+#charge #cCurve .legend { font-size: calc(20 * var(--u)); }
 .axis { display: flex; justify-content: space-between; font-size: calc(22 * var(--u)); color: #59606B; }
 #cStrip { grid-area: strip; flex-direction: row; justify-content: space-around; align-items: center; }
 /* Charging is read from a distance: larger, brighter text than the shared tile styles. */
@@ -130,7 +131,7 @@ html, body {
 /* The two left tiles carry the most text: larger again, white labels, and the split's rows spread over its height. */
 #cSplit, #cLim { justify-content: space-between; }
 #cSplit .cap, #cLim .cap { font-size: calc(30 * var(--u)); }
-#cSplit .row { font-size: calc(46 * var(--u)); color: #F2F4F7; }
+#cSplit .row { font-size: calc(42 * var(--u)); color: #F2F4F7; }
 #cSplit .bar { height: calc(22 * var(--u)); border-radius: calc(11 * var(--u)); }
 #cLim .val { font-size: calc(64 * var(--u)); }
 #charge #gLimSub { font-size: calc(36 * var(--u)); color: #F2F4F7; }
@@ -431,7 +432,7 @@ const speedAngle = (v) => -135 + clamp(v, 0, 200) / 200 * 270;
   S.badgeExp = badgeLabel.lastChild;
 
   S.gears = [];
-  S.gearRow = el(g, 'g', { transform: 'translate(0 285)' });
+  S.gearRow = el(g, 'g', { transform: 'translate(0 242)' });
   'PRND'.split('').forEach((letter, i) => {
     const gg = el(S.gearRow, 'g', { transform: `translate(${-111 + i * 74} 0)` });
     const pill = el(gg, 'rect', { x: -30, y: -30, width: 60, height: 60, rx: 16, fill: ACCENT, opacity: 0 });
@@ -630,9 +631,9 @@ function applyView() {
   $('leftWrap').classList.toggle('detail', View.leftDetail);
   // Speedometer: larger dial numbers, gear row, set speed, engagement badge, limit sign and stop distance.
   for (const t of S.dial) t.setAttribute('font-size', large ? 42 : 34);
-  S.gearRow.setAttribute('transform', `translate(0 285) scale(${large ? 1.35 : 1})`);
-  // The set-speed pill sits between the dial's 0 and 200, so it can only grow a little.
-  S.set.setAttribute('transform', large ? 'translate(0 168) scale(1.1)' : 'translate(0 170)');
+  S.gearRow.setAttribute('transform', `translate(0 242) scale(${large ? 1.35 : 1})`);
+  // The set-speed pill sits between the dial's 0 and 200, above the gear row.
+  S.set.setAttribute('transform', large ? 'translate(0 150) scale(1.05)' : 'translate(0 166)');
   S.limit.setAttribute('transform', large ? 'translate(751 90) scale(1.15)' : 'translate(740 84)');
   S.stop.setAttribute('x', large ? 64 : 52);
   S.stop.firstChild.setAttribute('font-size', large ? 40 : 32);

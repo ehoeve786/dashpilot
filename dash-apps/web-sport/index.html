@@ -22,9 +22,9 @@
      340/660 is the arc's outer top (centreline 330 plus half the 20-unit stroke) over the 660-unit diameter. */
   --ring-drive: min(760 * var(--u), calc((var(--drive-free) - 28 * var(--u)) * 33 / 34));
   --drive-y: calc(184 * var(--u) + var(--ring-drive) * 340 / 660);
-  /* Parked ring: out to the side panels, and no taller than the screen once the % and drain sit under the top bar.
-     The 1.06 allows the 18-unit stroke that hangs outside the 300-unit centreline. */
-  --ring-park: min(772 * var(--u), calc((var(--park-free) - 28 * var(--u)) / 1.06));
+  /* Parked ring: out to the side panels, and no taller than the gap under the % block down to the
+     parked strip. The 1.06 allows the 18-unit stroke outside the 300-unit centreline. */
+  --ring-park: min(660 * var(--u), calc((var(--park-free) - 28 * var(--u)) / 1.06));
   --ring-charge: calc(700 * var(--u));
   --arc-x: calc(84 * var(--u) + 0.475 * (100vw - 168 * var(--u))); /* drive column centre */
   --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2 + 42 * var(--u));
@@ -91,7 +91,9 @@ html, body {
 #climate { display: none; }
 #lead { flex: none; height: calc(200 * var(--u)); flex-direction: row; align-items: center; justify-content: space-between; gap: calc(20 * var(--u)); }
 #lead #lDist { font-size: calc(36 * var(--u)); }
-#dStrip { flex: none; height: calc(110 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
+#dStrip, #pStrip { flex: none; height: calc(110 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
+#pStrip { display: none; }
+#root.parked #pStrip { display: flex; }
 #root.parked #dStrip, #root.charging #dStrip, #root.parked #lead { display: none; }
 #car3dCanvas { position: absolute; pointer-events: none; }
 .edge { position: fixed; top: 0; bottom: 0; opacity: 0; pointer-events: none; }
@@ -102,6 +104,10 @@ html, body {
 #root.parked #leftWrap, #root.parked #speedoSlot, #root.parked #speedo, #root.parked #driveMarks, #root.parked #climate, #root.parked #sizeBtn,
 #root.charging #leftWrap, #root.charging #speedoSlot, #root.charging #speedo, #root.charging #driveMarks, #root.charging #right, #root.charging #sizeBtn { display: none; }
 #root.parked #right { flex: 1.5 1 0; }
+/* The parked strip shortens the column; keep the last-trip tile's text inside it. */
+#kTrip { flex: 1; justify-content: space-around; padding: calc(14 * var(--u)) calc(30 * var(--u)); gap: calc(4 * var(--u)); }
+#kTrip .xl { font-size: calc(56 * var(--u)); }
+#kTrip .row { font-size: calc(26 * var(--u)); }
 #root.parked #right > #tyresWrap, #root.parked #tyres, #root.parked #car3dCanvas { visibility: visible !important; }
 #root.parked #rightBig { display: none !important; }
 .tile { background: #121419; border-radius: calc(24 * var(--u)); padding: calc(24 * var(--u)) calc(30 * var(--u));
@@ -125,7 +131,7 @@ html, body {
 /* Parked: battery ring around the car. The wrap is centred on the screen (its column is), then
    dropped onto --park-y so the bigger ring still clears the top bar. */
 #root.parked #tyresWrap { flex: none; align-self: center; margin: auto 0; width: calc(var(--ring-park) * 0.828); height: calc(var(--ring-park) * 1.134);
-                          transform: translate(calc(var(--park-x) - 50vw), calc(var(--park-y) - (172 * var(--u) + (100vh - 204 * var(--u)) / 2))); }
+                          transform: translate(calc(var(--park-x) - 50vw), calc(var(--park-y) - (172 * var(--u) + (100vh - 334 * var(--u)) / 2))); }
 #parkRing { display: none; position: absolute; left: 50%; top: 50%; width: calc(var(--ring-park) * 340 / 300); height: calc(var(--ring-park) * 340 / 300); transform: translate(-50%, -50%); pointer-events: none; z-index: 1; }
 #root.parked #parkRing { display: block; }
 #parkRing svg { width: 100%; height: 100%; display: block; }
@@ -251,8 +257,8 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
     </div>
     <div class="mode park" id="parkR">
       <div class="tile"><div class="cap">CABIN · OUTSIDE</div><div class="xl"><span id="kCab">--</span><small id="kOut"></small></div><div class="row" id="kClim"></div></div>
-      <div class="tile" style="flex:1; justify-content:space-around"><div class="cap">LAST TRIP</div>
-        <div class="xl" style="font-size:calc(90 * var(--u))"><span id="tKm">--</span><small id="tKmU"> km</small></div>
+      <div class="tile" id="kTrip"><div class="cap">LAST TRIP</div>
+        <div class="xl"><span id="tKm">--</span><small id="tKmU"> km</small></div>
         <div class="row"><span>Time</span><b id="tTime">--</b></div><div class="row"><span>Energy used</span><b id="tKwh">--</b></div>
         <div class="row"><span>Efficiency</span><b id="tEff">--</b></div><div class="row"><span>Average speed</span><b id="tAvg">--</b></div></div>
       <div class="tile"><div class="row"><span class="cap">BATTERY HEALTH</span><b id="hState">--</b></div>
@@ -265,6 +271,13 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
     <div><div class="cap">EFFICIENCY</div><div class="val"><span id="dEff">--</span><small id="dEffU"> Wh/km</small><small id="dEffNow"></small></div></div>
     <div><div class="cap">AVERAGE</div><div class="val"><span id="dAvg">--</span><small id="dAvgU"> km/h</small></div></div>
     <div><div class="cap">CABIN · OUT</div><div class="val" id="dCab">--</div></div>
+  </div>
+  <div class="tile" id="pStrip">
+    <div><div class="cap">ODOMETER</div><div class="val"><span id="pOdo">--</span><small id="pOdoU"> km</small></div></div>
+    <div><div class="cap">DRAIN</div><div class="val"><span id="pRate">--</span><small> %/day</small></div></div>
+    <div><div class="cap">12V</div><div class="val"><span id="pLvW">--</span><small> W</small></div></div>
+    <div><div class="cap">PREHEAT</div><div class="val" id="pHeat">--</div></div>
+    <div><div class="cap">TIME</div><div class="val" id="pClock">--</div></div>
   </div>
 </div>
 
@@ -873,6 +886,19 @@ function renderParked(c, soc, rangeKm, imperial) {
   setText($('pDrainT'), Park ? drainText(drain) : '');
   setText($('pHintT'), drainCauses(c));
   setText($('kRange'), dist(rangeKm));
+  const odo = num(c.odometer, 0);
+  setText($('pOdo'), odo > 0 ? String(Math.round(imperial ? odo * 0.621371 : odo)) : '--');
+  setText($('pOdoU'), imperial ? ' mi' : ' km');
+  const parkedH = Park ? (Date.now() - Park.t0) / 3600000 : 0;
+  setText($('pRate'), parkedH >= 1 && drain >= 1 ? (drain / parkedH * 24).toFixed(1) : '--');
+  if (typeof c.lvPower === 'number' && isFinite(c.lvPower)) setText($('pLvW'), String(Math.round(c.lvPower * 1000)));
+  else setText($('pLvW'), '--');
+  const pre = num(c.dashkitPreheat, -1), packHeat = num(c.batteryHeatPower, -1);
+  const heatOn = pre > 0 || packHeat > 0;
+  setText($('pHeat'), pre < 0 && packHeat < 0 ? '--' : heatOn ? (pre > 0 ? 'On' : 'Heating') : 'Off');
+  $('pHeat').style.color = heatOn ? AMBER : TEXT;
+  const clock = new Date();
+  setText($('pClock'), String(clock.getHours()).padStart(2, '0') + ':' + String(clock.getMinutes()).padStart(2, '0'));
   if (Park) {
     setText($('kSince'), fmtDur(Date.now() - Park.t0));
     setText($('kLost'), Math.max(0, Math.round(Park.soc - soc)) + ' % · ' + dist(Math.max(0, Park.range - rangeKm)));

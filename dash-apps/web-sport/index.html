@@ -14,13 +14,23 @@
   /* Each screen's arc is as large as its own free space. They share --arc-x/--arc-y
      where that still fits; parked is centred in its wider column and sits lower, and
      the charge arc sits higher so it clears the session strip. */
-  --ring-drive: calc(660 * var(--u));
-  --ring-park: calc(720 * var(--u));
+  /* Centre gap between the drive side panels, including the two 28-unit gutters. */
+  --drive-free: calc((100vw - 168 * var(--u)) * 1.9 / 4 + 56 * var(--u));
+  /* Centre gap between the parked side panels. */
+  --park-free: calc((100vw - 168 * var(--u)) * 1.5 / 3.5 + 56 * var(--u));
+  /* Dial: as tall as the space under the top bar down to the trip strip, and no wider than that gap.
+     340/660 is the arc's outer top (centreline 330 plus half the 20-unit stroke) over the 660-unit diameter. */
+  --ring-drive: min(760 * var(--u), calc((var(--drive-free) - 28 * var(--u)) * 33 / 34));
+  --drive-y: calc(184 * var(--u) + var(--ring-drive) * 340 / 660);
+  /* Parked ring: out to the side panels, and no taller than the screen once the % and drain sit under the top bar.
+     The 1.06 allows the 18-unit stroke that hangs outside the 300-unit centreline. */
+  --ring-park: min(772 * var(--u), calc((var(--park-free) - 28 * var(--u)) / 1.06));
   --ring-charge: calc(700 * var(--u));
   --arc-x: calc(84 * var(--u) + 0.475 * (100vw - 168 * var(--u))); /* drive column centre */
   --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2 + 42 * var(--u));
   --park-x: 50vw;
-  --park-y: calc(var(--arc-y) + 46 * var(--u));
+  /* 132 units is the % , drain and hint block; the ring hangs below it. */
+  --park-y: calc(176 * var(--u) + 132 * var(--u) + 8 * var(--u) + var(--ring-park) * 0.53);
   --charge-y: calc(var(--arc-y) - 36 * var(--u));
 }
 html, body {
@@ -54,9 +64,11 @@ html, body {
 /* The slot keeps the drive column. The dial itself is fixed on the arc centre so it can
    be larger than that column, out to the side panels. Arc centre is viewBox (410, 390). */
 #speedoSlot { flex: 1.9 1 0; min-width: 0; align-self: stretch; }
-#speedo { position: fixed; margin: 0; left: var(--arc-x); top: var(--arc-y);
+#speedo { position: fixed; margin: 0; left: var(--arc-x); top: var(--drive-y); overflow: visible;
           width: calc(var(--ring-drive) * 820 / 660); height: calc(var(--ring-drive) * 760 / 660);
           transform: translate(-50%, calc(-390 / 760 * 100%)); }
+/* Speed-limit sign and traffic light, in screen pixels, only while driving. */
+#driveMarks { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; overflow: visible; pointer-events: none; }
 #right { flex: 1.15 1 0; min-width: 0; display: flex; flex-direction: column; gap: calc(16 * var(--u)); position: relative; }
 /* Large size (for a mounted phone): each side shows a few big values; tapping the left side opens its detailed
    panels. The right side is one panel. The detailed panels keep their layout underneath so the 3D car stays in place. */
@@ -87,8 +99,8 @@ html, body {
 [hidden] { display: none !important; }
 .mode { display: none; flex: 1 1 0; min-width: 0; flex-direction: column; gap: calc(20 * var(--u)); }
 #root.parked .mode.park { display: flex; }
-#root.parked #leftWrap, #root.parked #speedoSlot, #root.parked #speedo, #root.parked #climate, #root.parked #sizeBtn,
-#root.charging #leftWrap, #root.charging #speedoSlot, #root.charging #speedo, #root.charging #right, #root.charging #sizeBtn { display: none; }
+#root.parked #leftWrap, #root.parked #speedoSlot, #root.parked #speedo, #root.parked #driveMarks, #root.parked #climate, #root.parked #sizeBtn,
+#root.charging #leftWrap, #root.charging #speedoSlot, #root.charging #speedo, #root.charging #driveMarks, #root.charging #right, #root.charging #sizeBtn { display: none; }
 #root.parked #right { flex: 1.5 1 0; }
 #root.parked #right > #tyresWrap, #root.parked #tyres, #root.parked #car3dCanvas { visibility: visible !important; }
 #root.parked #rightBig { display: none !important; }
@@ -222,6 +234,7 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
       <svg class="big" id="leftBig" viewBox="0 0 500 880" preserveAspectRatio="xMinYMid meet"></svg>
     </div>
     <div id="speedoSlot"><svg id="speedo" viewBox="0 0 820 760" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <svg id="driveMarks"></svg>
     <div id="right">
       <div id="tyresWrap">
         <svg id="tyres" viewBox="0 -60 460 630" preserveAspectRatio="xMidYMid meet"></svg>
@@ -438,7 +451,7 @@ const speedAngle = (v) => -135 + clamp(v, 0, 200) / 200 * 270;
   S.badgeExp = badgeLabel.lastChild;
 
   S.gears = [];
-  S.gearRow = el(g, 'g', { transform: 'translate(0 232)' });
+  S.gearRow = el(g, 'g', { transform: 'translate(0 248)' });
   'PRND'.split('').forEach((letter, i) => {
     const gg = el(S.gearRow, 'g', { transform: `translate(${-111 + i * 74} 0)` });
     const pill = el(gg, 'rect', { x: -30, y: -30, width: 60, height: 60, rx: 16, fill: ACCENT, opacity: 0 });
@@ -446,22 +459,24 @@ const speedAngle = (v) => -135 + clamp(v, 0, 200) / 200 * 270;
     S.gears.push({ pill, t });
   });
 
-  // Traffic light and stop-line distance from Autopilot vision (top left, opposite the sign).
-  S.light = el(svg, 'g', { transform: 'translate(52 86)', opacity: 0 });
+  // Traffic light and the speed-limit sign live in screen space (#driveMarks), pushed out toward
+  // the side panels so the dial can grow until it meets them. Placed in placeDriveMarks.
+  const marks = $('driveMarks');
+  S.light = el(marks, 'g', { transform: 'translate(52 86)', opacity: 0 });
   el(S.light, 'rect', { x: -32, y: -78, width: 64, height: 156, rx: 20, fill: '#15181D', stroke: '#262A31', 'stroke-width': 2 });
   S.lamps = [-46, 0, 46].map((y) => el(S.light, 'circle', { cy: y, r: 18, fill: '#22262D' }));
   // Stop sign (red octagon) in the same place, for stop signs and all-way stops.
-  S.sign = el(svg, 'g', { transform: 'translate(52 86)', opacity: 0 });
+  S.sign = el(marks, 'g', { transform: 'translate(52 86)', opacity: 0 });
   const oct = []; for (let i = 0; i < 8; i++) { const a = (i + 0.5) * Math.PI / 4; oct.push([48 * Math.cos(a), 48 * Math.sin(a), 4]); }
   el(S.sign, 'path', { d: roundedPoly(oct), fill: '#D7261E', stroke: '#FFFFFF', 'stroke-width': 4 });
   label(S.sign, 0, 0, [['STOP', 23, '#FFFFFF', 600, 0.5]]);
   S.allWay = label(S.sign, 0, 70, [['ALL-WAY', 15, '#111111', 600, 1]]);
   S.allWayBg = el(S.sign, 'rect', { x: -40, y: 58, width: 80, height: 24, rx: 4, fill: '#FFFFFF' });
   S.sign.insertBefore(S.allWayBg, S.allWay);
-  S.stop = label(svg, 52, 200, [['', 32, TEXT, 600, 0], [' m', 20, SUB, 400, 0]]);
+  S.stop = label(marks, 52, 200, [['', 32, TEXT, 600, 0], [' m', 20, SUB, 400, 0]]);
 
   // Speed limit sign: round (Vienna convention), US "SPEED LIMIT" or Canada "MAXIMUM".
-  S.limit = el(svg, 'g', { transform: 'translate(740 84)', opacity: 0 });
+  S.limit = el(marks, 'g', { transform: 'translate(740 84)', opacity: 0 });
   S.signRound = el(S.limit, 'g');
   el(S.signRound, 'circle', { r: 57, fill: '#FFFFFF', stroke: '#E5251B', 'stroke-width': 13 });
   S.limitRound = label(S.signRound, 0, 0, [['80', 50, '#111111', 600, -2]]).firstChild;
@@ -626,6 +641,37 @@ function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 26, SUB, 600, 3
   B.fan = label(R, 260, 824, [['', 34, TEXT, 600, 1], ['', 34, SUB, 600, 1]]);
 })();
 
+/* Speed-limit sign to the right, traffic light to the left: just inside the side panels and
+   just under the top bar, still in the centre gap. Sized in screen units, not with the dial. */
+function placeDriveMarks() {
+  const marks = $('driveMarks');
+  const box = $('speedo').getBoundingClientRect();
+  if (!marks || box.width < 2) return;
+  const u = innerHeight / 1080;
+  const large = View.large;
+  marks.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
+  const left = $('leftWrap').getBoundingClientRect();
+  const right = $('right').getBoundingClientRect();
+  const top = $('top').getBoundingClientRect();
+  const gap = 10 * u;
+  const ks = u;
+  const signW = 116 * ks, signH = 150 * ks;
+  const sx = right.left - gap - signW / 2;
+  const sy = top.bottom + gap + signH / 2;
+  S.limit.setAttribute('transform', `translate(${sx.toFixed(1)} ${sy.toFixed(1)}) scale(${ks.toFixed(3)})`);
+  const kl = u;
+  const lightW = 72 * kl, lightH = 164 * kl;
+  const lx = left.right + gap + lightW / 2;
+  const ly = top.bottom + gap + lightH / 2;
+  const lt = `translate(${lx.toFixed(1)} ${ly.toFixed(1)}) scale(${kl.toFixed(3)})`;
+  S.light.setAttribute('transform', lt);
+  S.sign.setAttribute('transform', lt);
+  S.stop.setAttribute('x', lx.toFixed(1));
+  S.stop.setAttribute('y', (ly + lightH / 2 + 22 * u).toFixed(1));
+  S.stop.firstChild.setAttribute('font-size', (large ? 26 : 20) * u);
+  S.stop.lastChild.setAttribute('font-size', (large ? 18 : 15) * u);
+}
+
 /* ── Size. "Aa" switches between the detailed layout and the large one; the choice is kept.
       Large: tap the left side for its detail, tap again to return. The right side is one panel. ── */
 const View = { large: false, leftDetail: false };
@@ -637,13 +683,10 @@ function applyView() {
   $('leftWrap').classList.toggle('detail', View.leftDetail);
   // Speedometer: larger dial numbers, gear row, set speed, engagement badge, limit sign and stop distance.
   for (const t of S.dial) t.setAttribute('font-size', large ? 42 : 34);
-  S.gearRow.setAttribute('transform', `translate(0 232) scale(${large ? 1.35 : 1})`);
+  S.gearRow.setAttribute('transform', `translate(0 248) scale(${large ? 1.28 : 1})`);
   // The set-speed pill sits between the dial's 0 and 200, above the gear row.
-  S.set.setAttribute('transform', large ? 'translate(0 150) scale(1.05)' : 'translate(0 158)');
-  S.limit.setAttribute('transform', large ? 'translate(751 90) scale(1.15)' : 'translate(740 84)');
-  S.stop.setAttribute('x', large ? 64 : 52);
-  S.stop.firstChild.setAttribute('font-size', large ? 40 : 32);
-  S.stop.lastChild.setAttribute('font-size', large ? 26 : 20);
+  S.set.setAttribute('transform', large ? 'translate(0 158) scale(1.02)' : 'translate(0 164)');
+  placeDriveMarks();
 }
 (function initView() {
   const size = stored('sportSize');
@@ -658,6 +701,9 @@ function applyView() {
     store('sportLeft', 'big');
     applyView();
   });
+  window.addEventListener('resize', () => {
+    if (!$('root').classList.contains('parked') && !$('root').classList.contains('charging')) placeDriveMarks();
+  });
   $('leftWrap').addEventListener('click', () => {
     if (!View.large || Mode.now !== 'drive') return;
     View.leftDetail = !View.leftDetail;
@@ -671,6 +717,7 @@ const WHEELS = ['FL', 'FR', 'RL', 'RR'];
 const Mode = { now: '', ready: false, view: 2 };
 function json(key) { try { return JSON.parse(stored(key)); } catch (_) { return null; } }
 let Trip = json('sportTrip'), Park = json('sportPark'), Sess = json('sportCharge'), Last = json('sportLast');
+if (Trip && Trip.eng == null) Trip.eng = 0;
 const psi = (c, w) => num(c['tpmsPressure' + w], -1) * 14.5038;  // < 0: not reported
 const fmtDur = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
 const fmtClock = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
@@ -707,7 +754,7 @@ function updateMode(c, soc, rangeKm) {
       Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
   }
   if (mode === 'drive' && !Trip && num(c.odometer, 0) > 0 && num(c.fullPackEnergy, 0) > 0)
-    Trip = { t0: now, odo: c.odometer, nom: num(c.nominalEnergyRemaining, 0), p: null, last: 0 };
+    Trip = { t0: now, odo: c.odometer, nom: num(c.nominalEnergyRemaining, 0), p: null, last: 0, mov: 0, eng: 0 };
   if (mode === 'drive' && Trip) {  // seconds moving, and of those with openpilot driving
     const dt = Mode.at ? clamp((now - Mode.at) / 1000, 0, 1) : 0;
     if (num(c.egoSpeed, 0) > 1) { Trip.mov = (Trip.mov || 0) + dt; if (c.selfdriveActive) Trip.eng = (Trip.eng || 0) + dt; }
@@ -720,7 +767,7 @@ function updateMode(c, soc, rangeKm) {
   Mode.now = mode;
   $('root').classList.toggle('parked', mode === 'parked');
   $('root').classList.toggle('charging', mode === 'charging');
-  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));  // the 3D car refits its panel
+  requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); placeDriveMarks(); });  // the 3D car refits; the sign follows the panels
 }
 
 // Per wheel: change since the trip started (psi), a slow leak (lower than the others' change: warm-up raises all
@@ -782,7 +829,7 @@ function renderDrive(c, imperial) {
   const km = Trip && Trip.odo && odo > 0 ? Math.max(0, odo - Trip.odo) : 0, ms = Trip && Trip.t0 ? Date.now() - Trip.t0 : 0;
   setText($('dKm'), (km * mi).toFixed(1));
   setText($('dTime'), (imperial ? ' mi · ' : ' km · ') + fmtDur(ms));
-  setText($('dEng'), Trip && Trip.mov > 10 ? String(Math.round(Trip.eng / Trip.mov * 100)) : '--');
+  setText($('dEng'), Trip && Trip.mov > 10 ? String(Math.round((Trip.eng || 0) / Trip.mov * 100)) : '--');
   setText($('dEff'), km > 0.5 ? String(Math.round((Trip.nom - num(c.nominalEnergyRemaining, 0)) * 1000 / (km * mi))) : '--');
   setText($('dEffU'), imperial ? ' Wh/mi' : ' Wh/km');
   const pw = num(c.packCurrent, 0) * num(c.packVoltage, 0), spd = num(c.egoSpeed, 0);
@@ -1120,6 +1167,7 @@ function render(c) {
   S.signUs.setAttribute('display', sign === 1 ? 'inline' : 'none');
   S.signCa.setAttribute('display', sign === 2 ? 'inline' : 'none');
   setText(S.limitRound, lim); setText(S.limitUs, lim); setText(S.limitCa, lim);
+  placeDriveMarks();
 
   // Tyres (native values are bar / °C / V; pressure shows in psi). Driving: the change since the trip started, amber
   // or red for a tyre losing air against the others or running hot. Parked: the sensor batteries instead.

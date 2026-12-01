@@ -108,6 +108,8 @@ html, body {
 #dStrip, #pStrip { flex: none; height: calc(110 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
 #pStrip { display: none; height: calc(128 * var(--u)); }
 #root:not(.parked):not(.charging) #tyresWrap { overflow: hidden; }
+#tyres .tyreL text { text-anchor: end; }
+#tyres .tyreR text { text-anchor: start; }
 #root.parked #pStrip { display: flex; }
 #root.parked #dStrip, #root.charging #dStrip, #root.parked #lead { display: none; }
 #car3dCanvas { position: absolute; pointer-events: none; }
@@ -547,11 +549,12 @@ const T = { wheels: {} };
 
   // Readings: psi (always), temperature (°C / °F), sensor battery (V).
   [['FL', 80, 140], ['FR', 380, 140], ['RL', 80, 330], ['RR', 380, 330]].forEach(([w, x, y]) => {
-    const g = el(svg, 'g', { transform: `translate(${x} ${y})` });
+    const side = w[1] === 'L' ? 'tyreL' : 'tyreR';
+    const g = el(svg, 'g', { class: side, transform: `translate(${x} ${y})` });
     const p = label(g, 0, 0, [['--', 46, DIM, 600, -1], ['', 24, SUB, 400, 0]]);
     const t = label(g, 0, 48, [['--', 28, DIM, 400, 0], ['', 22, SUB, 400, 0]]);
     const b = label(g, 0, 84, [['', 22, SUB, 400, 0], [' V', 18, SUB, 400, 0]]);
-    T.wheels[w] = { p, t, b };
+    T.wheels[w] = { g, p, t, b, y };
   });
 
   const car = el(svg, 'g', { id: 'carSvg', transform: 'translate(230 255) scale(1.4)' });
@@ -703,15 +706,70 @@ function fitDrivePanels() {
 
 /* Speed-limit sign and traffic light start on the side-panel top line, beside the arc's
    upper corners and outside the ring. Sized in screen units. */
-// Parked typres viewBox matches the ring. Drive uses a tighter box so the car and
-// psi scale up to fill the space above the lead-car panel, without a per-label shrink.
+// Parked typres viewBox matches the ring. Drive frames the full car plus the psi
+// columns, centred in the space above the lead panel, as large as that frame allows.
 const TYRES_VB_PARK = '0 -60 460 630';
-const TYRES_VB_DRIVE = '0 85 460 340';
+const TYRES_CAR = { cx: 230, cy: 255, left: 110, right: 350, top: 48, bottom: 455 };
+function typresTextWidth(node) {
+  if (!node) return 0;
+  let w = 0;
+  const spans = node.querySelectorAll ? node.querySelectorAll('tspan') : [];
+  if (spans.length) {
+    for (const s of spans) w += s.getComputedTextLength ? s.getComputedTextLength() : 0;
+  }
+  if (!w && node.getComputedTextLength) w = node.getComputedTextLength();
+  return w;
+}
+function typresLabelWidth() {
+  let w = 0;
+  for (const r of Object.values(T.wheels)) {
+    if (!r) continue;
+    w = Math.max(w, typresTextWidth(r.p), typresTextWidth(r.t), typresTextWidth(r.b));
+  }
+  return w > 20 ? w + 6 : 96;
+}
 function fitTyres() {
-  const svg = $('tyres'), root = $('root');
+  const svg = $('tyres'), root = $('root'), wrap = $('tyresWrap');
   if (!svg || !root) return;
   const parked = root.classList.contains('parked') || root.classList.contains('charging');
-  svg.setAttribute('viewBox', parked ? TYRES_VB_PARK : TYRES_VB_DRIVE);
+  // End-anchor the left column and start-anchor the right so the text grows away
+  // from the body. Gap is typres units from the body/mirrors to the nearest glyph.
+  const textW = typresLabelWidth();
+  const want = parked ? 16 : 28;
+  let leftX = TYRES_CAR.left - want, rightX = TYRES_CAR.right + want;
+  if (parked) {
+    // The parked viewBox stays 0–460 so the ring typography does not shrink.
+    // Pull the columns in together if the full psi string would clip the SVG edge.
+    const inset = 6;
+    const minL = inset + textW, maxR = 460 - inset - textW;
+    leftX = Math.max(leftX, minL);
+    rightX = Math.min(rightX, maxR);
+    const g = Math.max(0, Math.min(TYRES_CAR.left - leftX, rightX - TYRES_CAR.right));
+    leftX = TYRES_CAR.left - g;
+    rightX = TYRES_CAR.right + g;
+  }
+  for (const w of Object.keys(T.wheels)) {
+    const r = T.wheels[w];
+    if (!r || !r.g) continue;
+    r.g.setAttribute('transform', `translate(${w[1] === 'L' ? leftX : rightX} ${r.y})`);
+  }
+  if (parked) {
+    svg.setAttribute('viewBox', TYRES_VB_PARK);
+  } else {
+    const box = wrap ? wrap.getBoundingClientRect() : { width: 0, height: 0 };
+    const contentL = leftX - textW, contentR = rightX + textW;
+    const contentT = TYRES_CAR.top - 18, contentB = TYRES_CAR.bottom + 18;
+    const contentW = contentR - contentL, contentH = contentB - contentT;
+    const ccx = (contentL + contentR) / 2, ccy = (contentT + contentB) / 2;
+    let vbW = contentW, vbH = contentH;
+    if (box.width > 2 && box.height > 2) {
+      const aspect = box.width / box.height;
+      if (aspect > contentW / contentH) vbW = contentH * aspect;
+      else vbH = contentW / aspect;
+    }
+    const vbX = ccx - vbW / 2, vbY = ccy - vbH / 2;
+    svg.setAttribute('viewBox', `${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}`);
+  }
   if (window.car3d && typeof window.car3d.refit === 'function') window.car3d.refit();
 }
 
@@ -1339,6 +1397,7 @@ function render(c) {
     if (st.low) warn.push([w + ' LOW', st.low]);
     if (st.hot) warn.push([w + ' HOT', st.hot]);
   }
+  fitTyres();
   $('chipTyre').classList.toggle('on', warn.length > 0);
   if (warn.length) {
     setText($('chipTyre'), 'TYRE ' + warn.map((x) => x[0]).join(' · '));

@@ -1030,6 +1030,21 @@ function placeDriveMarks() {
   fitTyres();
 }
 
+// placeDriveMarks measures the page (a forced layout), searches for the stop-distance spot and refits the tyres and the
+// 3D car. Run it only when something that moves those changed: the window, the mode or size, which mark shows, the
+// fonts, or the shape of a label. Digits are tabular, so a reading that keeps its shape keeps its width and ink.
+const shape = (s) => String(s || '').replace(/\d/g, '0');
+let layoutSig = '';
+function relayout(force) {
+  const sig = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', $('root').className, $('leftWrap').className,
+    S.sign.getAttribute('opacity'), S.light.getAttribute('opacity'), S.allWay.getAttribute('opacity'),
+    shape(S.stop.textContent), shape($('pKw').textContent), shape(P.regenMax.textContent), shape(P.driveMax.textContent),
+    shape(P.torque.textContent), ...Object.values(T.wheels).map((r) => shape(r.g.textContent))].join('|');
+  if (!force && sig === layoutSig) return;
+  layoutSig = sig;
+  placeDriveMarks();
+}
+
 /* ── Size. "Aa" switches between the detailed layout and the large one; the choice is kept.
       Large: tap the left side for its detail, tap again to return. The right side is one panel. ── */
 const View = { large: false, leftDetail: false };
@@ -1044,7 +1059,7 @@ function applyView() {
   S.gearRow.setAttribute('transform', `translate(0 248) scale(${large ? 1.28 : 1})`);
   // The set-speed pill sits between the dial's 0 and 200, above the gear row.
   S.set.setAttribute('transform', large ? 'translate(0 158) scale(1.02)' : 'translate(0 164)');
-  placeDriveMarks();
+  relayout(true);
 }
 (function initView() {
   const size = stored('sportSize');
@@ -1060,8 +1075,10 @@ function applyView() {
     applyView();
   });
   window.addEventListener('resize', () => {
-    if (!$('root').classList.contains('parked') && !$('root').classList.contains('charging')) placeDriveMarks();
+    if (!$('root').classList.contains('parked') && !$('root').classList.contains('charging')) relayout(true);
   });
+  // Inter arriving changes every measured width and ink.
+  if (document.fonts) document.fonts.ready.then(() => relayout(true));
   $('leftWrap').addEventListener('click', () => {
     if (!View.large || Mode.now !== 'drive') return;
     View.leftDetail = !View.leftDetail;
@@ -1125,7 +1142,7 @@ function updateMode(c, soc, rangeKm) {
   Mode.now = mode;
   $('root').classList.toggle('parked', mode === 'parked');
   $('root').classList.toggle('charging', mode === 'charging');
-  requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); placeDriveMarks(); });  // the 3D car refits; the sign follows the panels
+  requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); relayout(); });  // the 3D car refits; the sign follows the panels
 }
 
 // Per wheel: change since the trip started (psi), a slow leak (lower than the others' change: warm-up raises all
@@ -1547,9 +1564,11 @@ function render(c) {
     S.badgeRect.setAttribute('width', w);
     // Horizontally on the dial centre. Vertically halfway between the painted ink of
     // the 100 label and the speed digits, not their em boxes (those sit above the glyphs).
-    const hundred = glyphInk(S.dial[5], '100');
-    const digits = glyphInk(S.speed, S.speed.textContent || '0');
+    const badgeKey = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', $('root').className, shape(S.speed.textContent)].join('|');
+    const hundred = badgeKey !== S.badgeKey && glyphInk(S.dial[5], '100');
+    const digits = hundred && glyphInk(S.speed, S.speed.textContent || '0');
     if (hundred && digits) {
+      S.badgeKey = badgeKey;
       const mid = (hundred.bottom + digits.top) / 2;
       const speedo = $('speedo');
       const box = speedo.getBoundingClientRect();
@@ -1571,7 +1590,6 @@ function render(c) {
   S.sign.setAttribute('opacity', isSign ? 1 : 0);
   S.allWay.setAttribute('opacity', tc === 14 ? 1 : 0);
   S.allWayBg.setAttribute('opacity', tc === 14 ? 1 : 0);
-  S.stop.setAttribute('y', isSign ? (tc === 14 ? 186 : 166) : 200);
   const lit = { 1: [0, RED], 3: [1, AMBER], 2: [2, GREEN] }[light];
   S.lamps.forEach((l, i) => l.setAttribute('fill', lit && lit[0] === i ? lit[1] : '#22262D'));
   S.stop.setAttribute('opacity', hasStop ? 1 : 0);
@@ -1589,7 +1607,6 @@ function render(c) {
   S.signUs.setAttribute('display', sign === 1 ? 'inline' : 'none');
   S.signCa.setAttribute('display', sign === 2 ? 'inline' : 'none');
   setText(S.limitRound, lim); setText(S.limitUs, lim); setText(S.limitCa, lim);
-  placeDriveMarks();
 
   // Tyres (native values are bar / °C / V; pressure shows in psi). Driving: the change since the trip started, amber
   // or red for a tyre losing air against the others or running hot. Parked: the sensor batteries instead.
@@ -1614,7 +1631,7 @@ function render(c) {
     if (st.low) warn.push([w + ' LOW', st.low]);
     if (st.hot) warn.push([w + ' HOT', st.hot]);
   }
-  fitTyres();
+  relayout();
   $('chipTyre').classList.toggle('on', warn.length > 0);
   if (warn.length) {
     setText($('chipTyre'), 'TYRE ' + warn.map((x) => x[0]).join(' · '));

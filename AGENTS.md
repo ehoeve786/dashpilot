@@ -171,6 +171,10 @@ Speed-limit sign style follows `speedLimitSignType`: 0 round (Vienna), 1 US "SPE
 
 ## Major Sport changes on this fork
 
+On `ccr-42a70bfe-3hkk7o`, **not yet merged into daily** (newest first):
+
+- **Layout only on change** — `render()` no longer calls `placeDriveMarks()` every frame. `relayout()` runs it only when its signature changes: the window size, the fonts, the `#root` / `#leftWrap` classes, the opacity of the stop sign, light or ALL-WAY plate, and the *shape* of the stop distance, kW, regen / drive / torque row and tyre labels (digits mapped to `0`; Inter digits are tabular in this page, so the same shape means the same width and ink). The badge's glyph-ink centring is cached the same way (`S.badgeKey`). `car3d.js` `fit()` skips `renderer.setSize()` when the canvas box has not moved. A detailed-drive `render()` went from about 2.8 ms to 0.1 ms in headless Chromium, and a speed-only change no longer redraws the 3D car (940 → 0 draw calls over 20 frames). This also fixed a 1-unit badge jitter between frames.
+
 Landed on `ccr-42a70bfe-3hkk7o` and merged into `comma-via-dashkit` (daily tip `a32372c`, "Merge centered power bar"). Newest first from the ccr log:
 
 - **POWER bar** (`a1299ff`) — on the detailed tile, the regen/drive bar's vertical centre sits midway between the kW glyph ink and the torque / limit-row ink (same `glyphInk` method as the badge). The needle stays centred on the bar and must not hit either glyph. Large-view bar geometry was left as-is.
@@ -202,4 +206,5 @@ Earlier Sport work on the same daily line (parked/charge layouts, trip bar, DAS_
 - Detailed kW is **amps × volts / 1000**, not `powerLevel`. A demo of `powerLevel: 11` still shows "1 kW" if pack current is ~3 A at 359 V.
 - `getBoundingClientRect()` on the stop sign includes hidden ALL-WAY chrome, so the em box is loose; use ink or the octagon itself when measuring clearance.
 - `window.View` in Sport is a script `const` and is not visible to `page.evaluate` as `window.View`.
+- **Layout is cached.** Anything `placeDriveMarks()` (or `fitTyres`, `placePowerBar`, `fitDetailLeft`) positions must be written only there, never in `render()`, or it will stick at the per-frame value. If a new input moves that layout, add it to the signature in `relayout()`. Call `relayout(true)` after a mode, size or view change.
 - Do not invent typography shrinkage as a fix for crowding; adjust placement (bar, needle, labels, column width) instead.

@@ -89,6 +89,10 @@ void dashkit_mapper_subscribes_to_what_it_reads() {
                           "CP_dcChargeStatus", "PCS_dcdcRailStatus", "UI_vehicleControl2"}) {
         CHECK(rig.has(subs, 1, m));
     }
+    // 0x7F0 is not in the firmware used-message list. It is forwarded only
+    // because the mapper reads COMMA_status and this list is what the app writes.
+    CHECK(rig.ids.at("COMMA_status") == 0x7F0);
+    CHECK(rig.has(subs, 1, "COMMA_status"));
     // Nothing else: a message the mapper stops reading leaves the list too.
     CHECK(subs.size() == 39);
     // Messages only read once a frame has arrived are still found on an empty

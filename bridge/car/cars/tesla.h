@@ -281,24 +281,28 @@ public:
         if (cp.getRaw(1, "UI_range", "UI_ratedRange", &range) || cp.getRaw(1, "UI_rangeSOC", "UI_expectedRange", &range))
             cs.ratedRange = range * 1.609344;
 
-        // openpilot state from the comma 3X over its USB link to the DashKit, which forwards it as
-        // COMMA_status (0x7F0, bus 1; app-only, never on CAN). The DashKit publishes an all-zero
-        // frame once the C3X has been quiet for 1 s, so a live device is any non-zero bit: the
-        // explicit COMMA_connected flag (bit 4) or active / experimental / lane-change / MADS / vCruise.
-        uint64_t commaActive = 0, commaExp = 0, commaLane = 0, commaMads = 0, commaCruise = 0, commaLink = 0;
-        const bool commaSeen = cp.getRaw(1, "COMMA_status", "COMMA_active", &commaActive);
-        if (commaSeen) {
+        // openpilot state from the comma 3X. The DashKit relays its 0x7F0 frames as app-only
+        // frames (not in the firmware used-message list; the CAN filter subscribes because this
+        // read runs). After more than 2 s of comma silence it injects one all-zero 0x7F0 and stops.
+        // There is no connected bit. A comma is present while frames arrive: any nonzero payload
+        // in the last 2.5 s, or at least two frames in that window. One all-zero frame after a gap
+        // of more than 2 s is the timeout marker, and 2.5 s with no frame expires the link.
+        uint64_t commaActive = 0, commaExp = 0, commaLane = 0, commaMads = 0, commaCruise = 0;
+        if (cp.getRaw(1, "COMMA_status", "COMMA_active", &commaActive)) {
             cp.getRaw(1, "COMMA_status", "COMMA_experimental", &commaExp);
             cp.getRaw(1, "COMMA_status", "COMMA_laneChange", &commaLane);
             cp.getRaw(1, "COMMA_status", "COMMA_mads", &commaMads);
             cp.getRaw(1, "COMMA_status", "COMMA_vCruise", &commaCruise);
-            cp.getRaw(1, "COMMA_status", "COMMA_connected", &commaLink);
         }
+        const auto stream = cp.frameStream(1, 0x7F0, std::chrono::milliseconds(2500), std::chrono::milliseconds(2000));
+        const bool timeout = stream.any && !stream.lastNonzero && !stream.previousWithinGap;
+        const bool live = !timeout && (stream.nonzero > 0 || stream.count >= 2);
+        if (!live) commaActive = commaExp = commaLane = commaMads = 0;
         cs.selfdriveActive = static_cast<double>(commaActive);
         cs.experimentalMode = static_cast<double>(commaExp);
         cs.changingLane = static_cast<double>(commaLane);
         cs.madsActive = static_cast<double>(commaMads);  // fork lateral, not Tesla Autosteer
-        cs.commaConnected = (commaLink || commaActive || commaExp || commaLane || commaMads || commaCruise) ? 1.0 : 0.0;
+        cs.commaConnected = live ? 1.0 : 0.0;
         // openpilot's own set speed (km/h) while it drives: Tesla's DI_digitalSpeed doesn't carry it then
         if (commaActive > 0 && commaCruise > 0)
             cs.accSetSpeed = static_cast<double>(commaCruise);

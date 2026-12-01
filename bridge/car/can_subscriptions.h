@@ -23,6 +23,10 @@
 // only happens once ANOTHER message has some value would be missed: keep reads
 // unconditional, or condition them on the message they belong to.
 //
+// 0x7F0 COMMA_status is not in the DashKit firmware's used-message list, so the
+// firmware drops it unless this filter asks for it. The mapper reads it on bus 1
+// on every update, which is what puts it on the list.
+//
 // DashKit firmware that receives the whole bus delivers any listed id; older
 // firmware delivers the listed ids its hardware filters accept, which is what it
 // sent before.

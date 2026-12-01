@@ -44,7 +44,7 @@ struct CarState {
     double madsActive = 0;
     double selfdriveActive = 0;
     double experimentalMode = 0;
-    // A comma 3X is on the DashKit link: COMMA_status (0x7F0) is not the all-zero quiet frame.
+    // A comma 3X is on the DashKit link: 0x7F0 frames are still arriving (see TeslaDashKitMapper).
     double commaConnected = 0;
     double changingLane = 0;
     // Tesla Autosteer actually controlling (DAS_autopilotState ACTIVE_*), separate from

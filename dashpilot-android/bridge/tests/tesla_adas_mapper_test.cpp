@@ -61,17 +61,14 @@ enum Acc { ACC_CANCEL_GENERIC = 0, ACC_HOLD = 3, ACC_ON = 4, ACC_CANCEL_GENERIC_
 enum Ap { UNAVAILABLE = 1, AVAILABLE = 2, ACTIVE_NOMINAL = 3, ACTIVE_RESTRICTED = 4, ACTIVE_NAV = 5, ACTIVE_FSD = 6, ABORTING = 8 };
 enum Lss { LKA = 2, ELK = 3, OFF = 7 };
 
-void tacc_alone_counts_as_assist(const std::string& dbc) {
-    // ACC_ON / ACC_HOLD with no set speed is the controller idling (stopped at a light,
-    // cruise not stalked on). A set speed is what makes it TACC the driver engaged.
+void acc_on_is_not_tacc(const std::string& dbc) {
+    // ACC_ON / ACC_HOLD is "Autopilot ready": on a Nov 30 drive it was ACC_ON 90% of the time with the stalk on
+    // STANDBY. It does not count, with or without a set speed.
     Harness h(dbc);
     h.autopilotState(AVAILABLE);
     CHECK(h.accState(ACC_ON) == 0);
-    CHECK(h.accState(ACC_HOLD) == 0);
-    CHECK(h.accWithSpeed(ACC_ON, 500) == 1);
-    CHECK(h.accWithSpeed(ACC_HOLD, 500) == 1);
-    CHECK(h.accWithSpeed(ACC_CANCEL_GENERIC_SILENT, 500) == 0);
-    CHECK(h.accWithSpeed(ACC_CANCEL_GENERIC, 500) == 0);
+    CHECK(h.accWithSpeed(ACC_ON, 500) == 0);
+    CHECK(h.accWithSpeed(ACC_HOLD, 500) == 0);
 }
 
 void autosteer_counts_as_assist(const std::string& dbc) {
@@ -252,7 +249,7 @@ void putBus(VehicleDecoder& dec, int bus, uint32_t id, std::initializer_list<std
 
 // The comma was connected (party bus said STANDBY), then unplugged: the party bus goes silent and the car
 // engages cruise, which only DAS_control shows. The stale STANDBY must not block that.
-void stale_cruise_falls_back_to_das(const std::string& vehicle, const std::string& partyPath) {
+void stale_stalk_uses_lane_keep(const std::string& vehicle, const std::string& partyPath) {
     std::ifstream in(partyPath);
     if (!in) {
         std::printf("stale_cruise_falls_back_to_das: no party DBC at %s\n", partyPath.c_str());
@@ -266,7 +263,10 @@ void stale_cruise_falls_back_to_das(const std::string& vehicle, const std::strin
     dec.updateMapper();
     CHECK(dec.state().adasOn == 0);
     std::this_thread::sleep_for(std::chrono::milliseconds(2600));  // the party bus goes quiet
-    putBus(dec, 0, 0x2B9, {{0, 12, 500}, {12, 4, 4}});  // ACC_ON and 50 km/h, with no comma
+    putBus(dec, 0, 0x2B9, {{0, 12, 500}, {12, 4, 4}});  // ACC_ON and 50 km/h: "ready", not engaged
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 0);
+    putBus(dec, 0, 0x389, {{31, 3, 2}});                // DAS_lssState LKA: lane keeping on with cruise
     dec.updateMapper();
     CHECK(dec.state().adasOn == 1);
 }
@@ -326,13 +326,14 @@ void comma_present_di_standby_hidden(const std::string& dbc) {
     CHECK(std::strcmp(teslaAssistLabel(dec.state()), "") == 0);
 }
 
-void lane_safety_does_not_count(const std::string& dbc) {
+// With no stalk frame (comma unplugged), lane keeping on (LKA or ELK, DAS_lssState) is the cruise signal.
+void lane_keep_is_tacc_without_the_stalk(const std::string& dbc) {
     Harness h(dbc);
     h.accState(ACC_CANCEL_GENERIC);
     h.autopilotState(UNAVAILABLE);
     CHECK(h.lssState(OFF) == 0);
-    CHECK(h.lssState(ELK) == 0);
-    CHECK(h.lssState(LKA) == 0);
+    CHECK(h.lssState(ELK) == 1);
+    CHECK(h.lssState(LKA) == 1);
 }
 
 }  // namespace
@@ -346,9 +347,9 @@ int main(int argc, char** argv) {
     }
     const std::string dbc{std::istreambuf_iterator<char>(in), {}};
 
-    tacc_alone_counts_as_assist(dbc);
+    acc_on_is_not_tacc(dbc);
     autosteer_counts_as_assist(dbc);
-    lane_safety_does_not_count(dbc);
+    lane_keep_is_tacc_without_the_stalk(dbc);
     comma_presence_follows_the_frame_stream(dbc);
     ap_ready_not_engaged_stays_off(dbc);
     acc_on_with_standby_hides_badge(dbc);
@@ -362,7 +363,7 @@ int main(int argc, char** argv) {
     const auto slash = party.find_last_of('/');
     if (slash != std::string::npos) party = party.substr(0, slash) + "/tesla_legacy_model_y_party.dbc";
     di_standby_is_not_engaged(dbc, party);
-    stale_cruise_falls_back_to_das(dbc, party);
+    stale_stalk_uses_lane_keep(dbc, party);
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

@@ -195,6 +195,7 @@ html, body {
 #charge #rSoc { font-size: calc(64 * var(--u)); }
 
 svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; white-space: pre; }
+#left text.packCells { text-anchor: start; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 </style>
 </head>
 <body>
@@ -444,12 +445,15 @@ function caption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2]])
   // stay on a wide two-column lower row so they do not run together.
   caption(g, 80, 602, 'VOLTAGE');
   caption(g, 234, 602, 'CURRENT');
-  caption(g, 365, 602, 'CELLS');
+  caption(g, 318, 602, 'CELLS').classList.add('packCells');
   P.volt = label(g, 80, 664, [['0', 52, TEXT, 600, 0], [' V', 32, SUB, 400, 0]]);
   P.amp = label(g, 234, 664, [['0', 52, TEXT, 600, 0], [' A', 32, SUB, 400, 0]]);
-  P.cellsHi = label(g, 365, 664, [['--', 52, TEXT, 600, 0]]);
-  P.cellsLo = label(g, 365, 712, [['', 52, TEXT, 600, 0], ['', 32, SUB, 400, 0]]);
-  P.cellsDelta = label(g, 365, 752, [['', 32, SUB, 400, 0]]);
+  P.cellsHi = label(g, 318, 664, [['--', 52, TEXT, 600, 0]]);
+  P.cellsHi.classList.add('packCells');
+  P.cellsLo = label(g, 318, 712, [['', 52, TEXT, 600, 0]]);
+  P.cellsLo.classList.add('packCells');
+  P.cellsDelta = label(g, 318, 752, [['', 32, SUB, 400, 0]]);
+  P.cellsDelta.classList.add('packCells');
   caption(g, 105, 802, 'PACK TEMP');
   caption(g, 335, 802, 'COOLANT IN');
   P.temp = label(g, 105, 854, [['0', 52, TEXT, 600, 0], ['–', 40, SUB, 400, 0], ['0', 52, TEXT, 600, 0], ['°', 40, SUB, 400, 0]]);
@@ -1348,9 +1352,8 @@ function render(c) {
   const vMin = num(c.cellVoltMin, 0), vMax = num(c.cellVoltMax, 0);
   const hasCells = vMin > 0 && vMax > 0;
   setText(P.cellsHi.firstChild, hasCells ? vMin.toFixed(3) : '--');
-  setText(P.cellsLo.childNodes[0], hasCells ? vMax.toFixed(3) : '');
-  setText(P.cellsLo.childNodes[1], hasCells ? ' V' : '');
-  setText(P.cellsDelta.firstChild, hasCells ? `Δ${Math.round((vMax - vMin) * 1000)} mV` : '');
+  setText(P.cellsLo.firstChild, hasCells ? vMax.toFixed(3) : '');
+  setText(P.cellsDelta.firstChild, hasCells ? `V · Δ${Math.round((vMax - vMin) * 1000)} mV` : '');
   // Large size, left side
   setText(B.powerCaption, charging ? 'CHARGING' : 'POWER');
   setText(B.kw, $('pKw').textContent);

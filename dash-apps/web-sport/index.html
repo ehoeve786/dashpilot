@@ -898,19 +898,70 @@ function placeDriveMarks() {
   const stopR = (48 * Math.cos(Math.PI / 8) + 2) * ks;
   const signY = panelTop + stopR;
   S.sign.setAttribute('transform', `translate(${lx.toFixed(1)} ${signY.toFixed(1)}) scale(${ks.toFixed(3)})`);
-  S.stop.setAttribute('x', lx.toFixed(1));
+  // Same val / unit pair as parked: 52u number, 30u unit. Clear the mark by 10u.
+  const numSize = 52 * u, unitSize = 30 * u, gap = 10 * u;
+  S.stop.firstChild.setAttribute('font-size', numSize);
+  S.stop.lastChild.setAttribute('font-size', unitSize);
   // Sit the distance under the visible mark (the octagon is shorter than the light).
   const signOn = Number(S.sign.getAttribute('opacity') || 0) > 0;
   const lightOn = Number(S.light.getAttribute('opacity') || 0) > 0;
   const markBottom = (lightOn || signOn)
     ? Math.max(lightOn ? ly + lightH / 2 : -Infinity, signOn ? signY + stopR : -Infinity)
     : ly + lightH / 2;
-  // Same val / unit pair as parked: 52u number, 30u unit. Clear the mark by 10u.
-  const numSize = 52 * u, unitSize = 30 * u, gap = 10 * u;
-  S.stop.firstChild.setAttribute('font-size', numSize);
-  S.stop.lastChild.setAttribute('font-size', unitSize);
-  S.stop.setAttribute('y', (markBottom + numSize / 2 + gap).toFixed(1));
+  const yUnder = markBottom + numSize / 2 + gap;
+  // Settle the left column before measuring the gutter for the label.
   layoutDetailLeft();
+  // The stop-sign label already clears the ring when centered underneath. The
+  // light is taller, so that same placement hits the ring; keep the size and
+  // sit the text in the gutter between the light and the dial, as low as it
+  // can stay with a visible gap.
+  if (lightOn) {
+    // 6 CSS px to the ring outer edge is a visible gap (the stop-sign case is ~4).
+    // Sit as close to the light as needed to earn that gap.
+    const minRing = Math.max(6, 18 * u);
+    const minSide = Math.max(2, 6 * u);
+    const bb = S.stop.getBBox();
+    const lw = bb.width || (80 * u), lh = bb.height || numSize;
+    const leftPanel = $('leftWrap').getBoundingClientRect().right;
+    const lightBox = S.light.getBoundingClientRect();
+    const clears = (cx, cy) => {
+      const l = cx - lw / 2, rgt = cx + lw / 2, t = cy - lh / 2, b = cy + lh / 2;
+      if (l < leftPanel + minSide - 0.5) return false;
+      if (t < lightBox.bottom && b > lightBox.top &&
+          !(rgt <= lightBox.left - minSide + 0.5 || l >= lightBox.right + minSide - 0.5)) return false;
+      const px = Math.max(l, Math.min(rgt, c.x));
+      const py = Math.max(t, Math.min(b, c.y));
+      return Math.hypot(px - c.x, py - c.y) - R >= minRing - 0.5;
+    };
+    let x = lx, y = yUnder;
+    if (!clears(x, y)) {
+      const maxShift = (lx - lw / 2) - (leftPanel + minSide);
+      let placed = false;
+      for (let sh = 0.5; sh <= maxShift + 0.1; sh += 0.5) {
+        if (clears(lx - sh, yUnder)) { x = lx - sh; placed = true; break; }
+      }
+      if (!placed) {
+        const xRight = lightBox.right + minSide + lw / 2;
+        const yMin = panelTop + lh / 2;
+        for (let cy = yUnder; cy >= yMin - 0.1; cy -= 0.5) {
+          if (clears(xRight, cy)) { x = xRight; y = cy; placed = true; break; }
+        }
+        if (!placed) {
+          // Pull closer to the light (down to a 1 u sliver) to win ring gap.
+          for (let g = minSide; g >= 1; g -= 0.5) {
+            const cx = lightBox.right + g + lw / 2;
+            if (clears(cx, yMin)) { x = cx; y = yMin; placed = true; break; }
+          }
+        }
+        if (!placed) { x = xRight; y = yMin; }
+      }
+    }
+    S.stop.setAttribute('x', x.toFixed(1));
+    S.stop.setAttribute('y', y.toFixed(1));
+  } else {
+    S.stop.setAttribute('x', lx.toFixed(1));
+    S.stop.setAttribute('y', yUnder.toFixed(1));
+  }
   fitTyres();
 }
 

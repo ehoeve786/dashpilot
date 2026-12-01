@@ -420,37 +420,40 @@ function tile(svg, y, h) { return el(svg, 'rect', { x: 0, y, width: 440, height:
 function caption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2]]); }
 (function buildLeft() {
   const svg = $('left');
-  P.tiles = [tile(svg, 0, 280), tile(svg, 300, 280), tile(svg, 600, 280)];
+  P.tiles = [tile(svg, 0, 280), tile(svg, 300, 255), tile(svg, 575, 305)];
   const g = P.body = el(svg, 'g');
   // Power: kW, and a bar from full regen (left) to full drive power (right).
   // Type is sized to match the parked cap / ring-% / val scale in this column.
-  P.caption = caption(g, 220, 46, 'POWER').firstChild;
-  label(g, 220, 148, [['0', 108, TEXT, 600, -3, 'pKw'], [' kW', 36, SUB, 400, 0]]);
-  el(g, 'rect', { x: 40, y: 204, width: 360, height: 18, rx: 9, fill: TRACK });
-  P.regen = el(g, 'rect', { y: 204, height: 18, rx: 9, fill: GREEN, width: 0, x: 220 });
-  P.drive = el(g, 'rect', { x: 220, y: 204, height: 18, rx: 9, fill: ACCENT, width: 0 });
-  el(g, 'rect', { x: 218, y: 196, width: 4, height: 34, rx: 2, fill: TEXT });
-  P.regenMax = label(g, 70, 256, [['', 32, GREEN, 600, 0]]).firstChild;
-  P.driveMax = label(g, 370, 256, [['', 32, ACCENT, 600, 0]]).firstChild;
-  P.torque = label(g, 220, 256, [['', 28, SUB, 600, 2], ['', 32, TEXT, 600, 0], ['', 26, SUB, 400, 0]]);
-  // Battery: state of charge, estimated range, energy left.
-  caption(g, 220, 346, 'BATTERY');
-  label(g, 220, 448, [['0', 108, TEXT, 600, -2, 'pSoc'], ['%', 40, SUB, 400, 0]]);
-  el(g, 'rect', { x: 40, y: 508, width: 360, height: 16, rx: 8, fill: TRACK });
-  P.socFill = el(g, 'rect', { x: 40, y: 508, width: 0, height: 16, rx: 8, fill: GREEN });
-  P.range = label(g, 105, 560, [['≈ ', 36, SUB, 400, 0], ['0', 52, TEXT, 600, 0], [' km', 32, SUB, 400, 0]]);
-  P.kwh = label(g, 335, 560, [['0', 52, TEXT, 600, 0], [' kWh', 32, SUB, 400, 0]]);
-  // Pack: voltage, current, temperature range, battery coolant inlet, cell voltage spread.
-  caption(g, 105, 632, 'VOLTAGE');
-  caption(g, 335, 632, 'CURRENT');
-  caption(g, 105, 722, 'PACK TEMP');
-  caption(g, 335, 722, 'COOLANT IN');
-  caption(g, 220, 812, 'CELLS');
-  P.volt = label(g, 105, 680, [['0', 52, TEXT, 600, 0], [' V', 32, SUB, 400, 0]]);
-  P.amp = label(g, 335, 680, [['0', 52, TEXT, 600, 0], [' A', 32, SUB, 400, 0]]);
-  P.temp = label(g, 105, 770, [['0', 52, TEXT, 600, 0], ['–', 40, SUB, 400, 0], ['0', 52, TEXT, 600, 0], ['°', 40, SUB, 400, 0]]);
-  P.coolant = label(g, 335, 770, [['--', 52, TEXT, 600, 0], ['°', 40, SUB, 400, 0]]);
-  P.cells = label(g, 220, 858, [['--', 40, TEXT, 600, 0], ['', 28, SUB, 400, 0], ['', 40, TEXT, 600, 0], ['', 28, SUB, 400, 0]]);
+  P.caption = caption(g, 220, 44, 'POWER').firstChild;
+  label(g, 220, 128, [['0', 108, TEXT, 600, -3, 'pKw'], [' kW', 36, SUB, 400, 0]]);
+  el(g, 'rect', { x: 40, y: 226, width: 360, height: 18, rx: 9, fill: TRACK });
+  P.regen = el(g, 'rect', { y: 226, height: 18, rx: 9, fill: GREEN, width: 0, x: 220 });
+  P.drive = el(g, 'rect', { x: 220, y: 226, height: 18, rx: 9, fill: ACCENT, width: 0 });
+  el(g, 'rect', { x: 218, y: 218, width: 4, height: 34, rx: 2, fill: TEXT });
+  P.regenMax = label(g, 70, 264, [['', 32, GREEN, 600, 0]]).firstChild;
+  P.driveMax = label(g, 370, 264, [['', 32, ACCENT, 600, 0]]).firstChild;
+  P.torque = label(g, 220, 264, [['', 28, SUB, 600, 2], ['', 32, TEXT, 600, 0], ['', 26, SUB, 400, 0]]);
+  // Battery: slightly tightened so the pack tile can hold a two-row layout.
+  caption(g, 220, 334, 'BATTERY');
+  label(g, 220, 418, [['0', 108, TEXT, 600, -2, 'pSoc'], ['%', 40, SUB, 400, 0]]);
+  el(g, 'rect', { x: 40, y: 478, width: 360, height: 16, rx: 8, fill: TRACK });
+  P.socFill = el(g, 'rect', { x: 40, y: 478, width: 0, height: 16, rx: 8, fill: GREEN });
+  P.range = label(g, 105, 532, [['≈ ', 36, SUB, 400, 0], ['0', 52, TEXT, 600, 0], [' km', 32, SUB, 400, 0]]);
+  P.kwh = label(g, 335, 532, [['0', 52, TEXT, 600, 0], [' kWh', 32, SUB, 400, 0]]);
+  // Pack: VOLTAGE / CURRENT / CELLS on one row; long PACK TEMP / COOLANT IN captions
+  // stay on a wide two-column lower row so they do not run together.
+  caption(g, 80, 602, 'VOLTAGE');
+  caption(g, 234, 602, 'CURRENT');
+  caption(g, 365, 602, 'CELLS');
+  P.volt = label(g, 80, 664, [['0', 52, TEXT, 600, 0], [' V', 32, SUB, 400, 0]]);
+  P.amp = label(g, 234, 664, [['0', 52, TEXT, 600, 0], [' A', 32, SUB, 400, 0]]);
+  P.cellsHi = label(g, 365, 664, [['--', 52, TEXT, 600, 0]]);
+  P.cellsLo = label(g, 365, 712, [['', 52, TEXT, 600, 0], ['', 32, SUB, 400, 0]]);
+  P.cellsDelta = label(g, 365, 752, [['', 32, SUB, 400, 0]]);
+  caption(g, 105, 802, 'PACK TEMP');
+  caption(g, 335, 802, 'COOLANT IN');
+  P.temp = label(g, 105, 854, [['0', 52, TEXT, 600, 0], ['–', 40, SUB, 400, 0], ['0', 52, TEXT, 600, 0], ['°', 40, SUB, 400, 0]]);
+  P.coolant = label(g, 335, 854, [['--', 52, TEXT, 600, 0], ['°', 40, SUB, 400, 0]]);
 })();
 
 /* ── Speedometer ── */
@@ -1343,8 +1346,11 @@ function render(c) {
   const coolant = num(c.coolantBatIn, 0);
   setText(P.coolant.firstChild, coolant !== 0 ? String(Math.round(coolant)) : '--');
   const vMin = num(c.cellVoltMin, 0), vMax = num(c.cellVoltMax, 0);
-  const cells = vMin > 0 && vMax > 0 ? [vMin.toFixed(3), '–', vMax.toFixed(3), ` V · Δ${Math.round((vMax - vMin) * 1000)} mV`] : ['--', '', '', ''];
-  cells.forEach((t, i) => setText(P.cells.childNodes[i], t));
+  const hasCells = vMin > 0 && vMax > 0;
+  setText(P.cellsHi.firstChild, hasCells ? vMin.toFixed(3) : '--');
+  setText(P.cellsLo.childNodes[0], hasCells ? vMax.toFixed(3) : '');
+  setText(P.cellsLo.childNodes[1], hasCells ? ' V' : '');
+  setText(P.cellsDelta.firstChild, hasCells ? `Δ${Math.round((vMax - vMin) * 1000)} mV` : '');
   // Large size, left side
   setText(B.powerCaption, charging ? 'CHARGING' : 'POWER');
   setText(B.kw, $('pKw').textContent);

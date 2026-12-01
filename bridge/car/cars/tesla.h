@@ -231,6 +231,26 @@ struct BlinkerHold {
     }
 };
 
+// Drive-arc badge. iqpilot Chill/Experimental replaces stock TACC whenever a comma is present.
+// 1. AUTOPILOT — DAS_autopilotState ACTIVE_* (not AVAILABLE).
+// 2. CHILL / EXPERIMENTAL — comma present and cruise engaged. Cruise is DI_cruiseState
+//    ENABLED, STANDSTILL, or OVERRIDE, or COMMA_active with a real vCruise (1..254).
+//    Bit 1 picks the name. This beats MADS, and it is never TACC.
+// 3. LATERAL — COMMA_mads with no engaged cruise.
+// 4. TACC — that same cruise with no comma present.
+// 5. hidden — comma present and DI_cruiseState STANDBY is this, unless COMMA_active has a real vCruise.
+inline const char* teslaAssistLabel(const CarState& cs) {
+    const bool realSet = cs.accSetSpeed > 0.5 && cs.accSetSpeed < 255.0;
+    const bool stockCruise = cs.adasOn > 0.0 && cs.autosteerActive == 0.0;
+    const bool commaCruise = cs.selfdriveActive > 0.0 && realSet;
+    const bool cruise = stockCruise || commaCruise;
+    if (cs.autosteerActive > 0.0) return "AUTOPILOT";
+    if (cs.commaConnected > 0.0 && cruise) return cs.experimentalMode > 0.0 ? "EXPERIMENTAL" : "CHILL";
+    if (cs.madsActive > 0.0) return "LATERAL";
+    if (cruise) return "TACC";
+    return "";
+}
+
 class TeslaDashKitMapper : public CarStateMapper {
 public:
     void update(const CANParsers &cp, CarState &cs) override {

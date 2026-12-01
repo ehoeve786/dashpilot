@@ -1101,6 +1101,21 @@ const psi = (c, w) => num(c['tpmsPressure' + w], -1) * 14.5038;  // < 0: not rep
 const odoKm = (c) => num(c.odometer, 0) / (c.isImperial ? 0.621371 : 1);
 const toC = (t, imperial) => (imperial ? (t - 32) / 1.8 : t);
 const fmtDur = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+// Clock: the phone's own local time. The app sends localSeconds (seconds since midnight on the phone's clock) with the
+// epoch currentTime; their difference is the phone's zone offset, so the dash does not depend on the WebView's zone.
+let phoneOffset = null;  // ms to add to an epoch time to get the phone's local time, or null until the app sends it
+const pad2 = (n) => String(n).padStart(2, '0');
+function syncPhoneClock(c) {
+  const ls = num(c.localSeconds, -1), now = num(c.currentTime, 0);
+  if (ls < 0 || !(now > 0)) return;
+  const d = ls * 1000 - (now % 86400000);
+  phoneOffset = ((d + 43200000) % 86400000 + 86400000) % 86400000 - 43200000;  // the nearest offset, within 12 h
+}
+function hhmm(ms) {
+  if (phoneOffset == null) { const t = new Date(ms); return pad2(t.getHours()) + ':' + pad2(t.getMinutes()); }
+  const t = new Date(ms + phoneOffset);
+  return pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes());
+}
 const fmtClock = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 
@@ -1231,7 +1246,7 @@ function renderDrive(c, imperial) {
 
 // "−2% since 14:05 · ≈1.5%/day"; the rate only after an hour, as the level moves in coarse steps.
 function drainText(drain) {
-  const t = new Date(Park.t0), hm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+  const hm = hhmm(Park.t0);
   const h = (Date.now() - Park.t0) / 3600000;
   const s = (drain >= 0.5 ? '−' + Math.round(drain) + '%' : 'No drain') + ' since ' + hm;
   return h >= 1 && drain >= 1 ? s + ' · ≈' + (drain / h * 24).toFixed(1) + '%/day' : s;
@@ -1273,8 +1288,7 @@ function renderParked(c, soc, rangeKm, imperial) {
   const heatOn = pre > 0 || packHeat > 0;
   setText($('pHeat'), pre < 0 && packHeat < 0 ? '--' : heatOn ? (pre > 0 ? 'On' : 'Heating') : 'Off');
   $('pHeat').style.color = heatOn ? AMBER : TEXT;
-  const clock = new Date();
-  setText($('pClock'), String(clock.getHours()).padStart(2, '0') + ':' + String(clock.getMinutes()).padStart(2, '0'));
+  setText($('pClock'), hhmm(Date.now()));
   if (Park) {
     setText($('kSince'), fmtDur(Date.now() - Park.t0));
     setText($('kLost'), Math.max(0, Math.round(Park.soc - soc)) + ' % · ' + dist(Math.max(0, Park.range - rangeKm)));
@@ -1443,6 +1457,7 @@ function glideStep(now) {
   if (moving) glideFrame = requestAnimationFrame(glideStep);
 }
 function render(c) {
+  syncPhoneClock(c);
   const imperial = !!c.isImperial;
   const speed = num(c.egoSpeed, 0), limit = num(c.fusedSpeedLimit, 0);
 
@@ -1738,7 +1753,8 @@ NATIVE_KEYS.push('mirrorFoldedL', 'mirrorFoldedR');
 for (const s of ['FL', 'FR', 'RL', 'RC', 'RR']) NATIVE_KEYS.push('seatHeat' + s, 'seatBelt' + s);
 NATIVE_KEYS.push('cellVoltMin', 'cellVoltMax', 'coolantBatIn', 'outsideTemp', 'cabinTemp', 'cabinHumidity', 'wheelTorque',
   'accelLong', 'accelLat', 'accelPedal', 'chargeStatus', 'chargeLimit', 'trafficControlType', 'batteryHeatPower', 'dashkitKickdown', 'ratedRange',
-  'chargerPower', 'lvVoltage', 'lvPower', 'userPresent', 'dashkitPreheat', 'leadDist', 'leadRelSpeed', 'leadLeftDist', 'leadRightDist');
+  'chargerPower', 'lvVoltage', 'lvPower', 'userPresent', 'dashkitPreheat', 'leadDist', 'leadRelSpeed', 'leadLeftDist', 'leadRightDist',
+  'currentTime', 'localSeconds');
 window.onCarStateUpdate = function () {
   // One call for every value; an app without it gets them a getter at a time.
   const json = readNative('getStateJson', null);

@@ -448,10 +448,10 @@ function caption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2]])
   caption(g, 318, 602, 'CELLS').classList.add('packCells');
   P.volt = label(g, 80, 664, [['0', 52, TEXT, 600, 0], [' V', 32, SUB, 400, 0]]);
   P.amp = label(g, 234, 664, [['0', 52, TEXT, 600, 0], [' A', 32, SUB, 400, 0]]);
-  P.cellsHi = label(g, 318, 664, [['--', 52, TEXT, 600, 0]]);
-  P.cellsHi.classList.add('packCells');
-  P.cellsLo = label(g, 318, 712, [['', 52, TEXT, 600, 0]]);
-  P.cellsLo.classList.add('packCells');
+  P.cellsMin = label(g, 318, 664, [['--', 52, TEXT, 600, 0]]);
+  P.cellsMin.classList.add('packCells');
+  P.cellsMax = label(g, 318, 712, [['', 52, TEXT, 600, 0]]);
+  P.cellsMax.classList.add('packCells');
   P.cellsDelta = label(g, 318, 752, [['', 32, SUB, 400, 0]]);
   P.cellsDelta.classList.add('packCells');
   caption(g, 105, 802, 'PACK TEMP');
@@ -1502,8 +1502,8 @@ function render(c) {
   setText(P.coolant.firstChild, coolant !== 0 ? String(Math.round(coolant)) : '--');
   const vMin = num(c.cellVoltMin, 0), vMax = num(c.cellVoltMax, 0);
   const hasCells = vMin > 0 && vMax > 0;
-  setText(P.cellsHi.firstChild, hasCells ? vMin.toFixed(3) : '--');
-  setText(P.cellsLo.firstChild, hasCells ? vMax.toFixed(3) : '');
+  setText(P.cellsMin.firstChild, hasCells ? vMin.toFixed(3) : '--');
+  setText(P.cellsMax.firstChild, hasCells ? vMax.toFixed(3) : '');
   setText(P.cellsDelta.firstChild, hasCells ? `V · Δ${Math.round((vMax - vMin) * 1000)} mV` : '');
   // Large size, left side
   setText(B.powerCaption, charging ? 'CHARGING' : 'POWER');
@@ -1738,7 +1738,7 @@ NATIVE_KEYS.push('mirrorFoldedL', 'mirrorFoldedR');
 for (const s of ['FL', 'FR', 'RL', 'RC', 'RR']) NATIVE_KEYS.push('seatHeat' + s, 'seatBelt' + s);
 NATIVE_KEYS.push('cellVoltMin', 'cellVoltMax', 'coolantBatIn', 'outsideTemp', 'cabinTemp', 'cabinHumidity', 'wheelTorque',
   'accelLong', 'accelLat', 'accelPedal', 'chargeStatus', 'chargeLimit', 'trafficControlType', 'batteryHeatPower', 'dashkitKickdown', 'ratedRange',
-  'chargerPower', 'lvVoltage', 'lvPower', 'userPresent', 'dashkitPreheat', 'leadDist', 'leadRelSpeed');
+  'chargerPower', 'lvVoltage', 'lvPower', 'userPresent', 'dashkitPreheat', 'leadDist', 'leadRelSpeed', 'leadLeftDist', 'leadRightDist');
 window.onCarStateUpdate = function () {
   // One call for every value; an app without it gets them a getter at a time.
   const json = readNative('getStateJson', null);

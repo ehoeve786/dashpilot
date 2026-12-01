@@ -45,6 +45,8 @@ struct CarState: Codable {
     var madsActive: Bool = false
     var selfdriveActive: Bool = false
     var experimentalMode: Bool = false
+    var commaConnected: Bool = false
+    var autosteerActive: Bool = false
     var changingLane: Bool = false
 
     // Tyre pressure (bar, -1 = none), temperature (degC, -100 = none) and sensor battery (V, -1 = none) per wheel.
@@ -152,6 +154,8 @@ struct CarState: Codable {
         madsActive = bridge.madsActive > 0
         selfdriveActive = bridge.selfdriveActive > 0
         experimentalMode = bridge.experimentalMode > 0
+        commaConnected = bridge.commaConnected > 0
+        autosteerActive = bridge.autosteerActive > 0
         changingLane = bridge.changingLane > 0
         tpmsPressureFL = Float(bridge.tpmsPressureFL)
         tpmsPressureFR = Float(bridge.tpmsPressureFR)
@@ -276,6 +280,8 @@ struct CarState: Codable {
         madsActive           = try c.decodeIfPresent(Bool.self,  forKey: .madsActive)           ?? false
         selfdriveActive      = try c.decodeIfPresent(Bool.self,  forKey: .selfdriveActive)      ?? false
         experimentalMode     = try c.decodeIfPresent(Bool.self,  forKey: .experimentalMode)     ?? false
+        commaConnected       = try c.decodeIfPresent(Bool.self,  forKey: .commaConnected)       ?? false
+        autosteerActive      = try c.decodeIfPresent(Bool.self,  forKey: .autosteerActive)      ?? false
         changingLane         = try c.decodeIfPresent(Bool.self,  forKey: .changingLane)         ?? false
         tpmsPressureFL       = try c.decodeIfPresent(Float.self, forKey: .tpmsPressureFL)       ?? -1
         tpmsPressureFR       = try c.decodeIfPresent(Float.self, forKey: .tpmsPressureFR)       ?? -1

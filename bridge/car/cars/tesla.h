@@ -237,13 +237,21 @@ public:
         cs.egoSteeringAngle = cp.get(0, "SCCM_steeringAngleSensor", "SCCM_steeringAngle");
         cs.gear = cp.get(0, "DI_systemStatus", "DI_gear");
         cs.egoSpeed = cp.get(0, "DI_speed", "DI_uiSpeed");
-        // Assist on: TACC engaged (ACC_HOLD / ACC_ON) or Autosteer active (ACTIVE_*).
+        // Assist the driver actually engaged. DAS_accState sits at ACC_ON (4) or ACC_HOLD (3)
+        // whenever the Autopilot computer is up, including held in Drive at a light, so that
+        // alone is only "controller ready". A real TACC engagement also has a set speed
+        // (DAS_setSpeed, kph; 409.5 is SNA). Autosteer is DAS_autopilotState ACTIVE_* (3–6),
+        // not AVAILABLE (2). DI_cruiseState, the stalk state openpilot uses, is not on this bus.
         double acc = cp.get(0, "DAS_control", "DAS_accState");
         double ap = cp.get(0, "DAS_status", "DAS_autopilotState");
-        cs.adasOn = (acc == 3.0 || acc == 4.0 || (ap >= 3.0 && ap <= 5.0)) ? 1.0 : 0.0;
-
-        // TODO: Invalid in case of DashKit. Look for an equivalent.
-        cs.accSetSpeed = cp.get(0, "DI_state", "DI_digitalSpeed");
+        double set = cp.get(0, "DAS_control", "DAS_setSpeed");
+        bool tacc = (acc == 3.0 || acc == 4.0) && set > 0.5 && set < 300.0;
+        bool autosteer = ap >= 3.0 && ap <= 6.0;
+        cs.adasOn = (tacc || autosteer) ? 1.0 : 0.0;
+        cs.autosteerActive = autosteer ? 1.0 : 0.0;
+        // DI_digitalSpeed is not in the chassis DBC the DashKit reads. The set speed lives
+        // next to DAS_accState, and only while cruise is actually engaged.
+        if (tacc) cs.accSetSpeed = set;
 
         cs.leftBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearLeft");
         cs.rightBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearRight");
@@ -273,15 +281,31 @@ public:
         if (cp.getRaw(1, "UI_range", "UI_ratedRange", &range) || cp.getRaw(1, "UI_rangeSOC", "UI_expectedRange", &range))
             cs.ratedRange = range * 1.609344;
 
-        // openpilot state from the comma 3X over its USB link to the DashKit, which forwards it as
-        // COMMA_status (0x7F0, bus 1; app-only, never on CAN). All zero once the C3X goes quiet for 1 s.
-        cs.selfdriveActive = cp.get(1, "COMMA_status", "COMMA_active");
-        cs.experimentalMode = cp.get(1, "COMMA_status", "COMMA_experimental");
-        cs.changingLane = cp.get(1, "COMMA_status", "COMMA_laneChange");
-        cs.madsActive = cp.get(1, "COMMA_status", "COMMA_mads");  // IQ.Pilot Always-On Lateral
+        // openpilot state from the comma 3X. The DashKit relays its 0x7F0 frames as app-only
+        // frames (not in the firmware used-message list; the CAN filter subscribes because this
+        // read runs). After more than 2 s of comma silence it injects one all-zero 0x7F0 and stops.
+        // There is no connected bit. A comma is present while frames arrive: any nonzero payload
+        // in the last 2.5 s, or at least two frames in that window. One all-zero frame after a gap
+        // of more than 2 s is the timeout marker, and 2.5 s with no frame expires the link.
+        uint64_t commaActive = 0, commaExp = 0, commaLane = 0, commaMads = 0, commaCruise = 0;
+        if (cp.getRaw(1, "COMMA_status", "COMMA_active", &commaActive)) {
+            cp.getRaw(1, "COMMA_status", "COMMA_experimental", &commaExp);
+            cp.getRaw(1, "COMMA_status", "COMMA_laneChange", &commaLane);
+            cp.getRaw(1, "COMMA_status", "COMMA_mads", &commaMads);
+            cp.getRaw(1, "COMMA_status", "COMMA_vCruise", &commaCruise);
+        }
+        const auto stream = cp.frameStream(1, 0x7F0, std::chrono::milliseconds(2500), std::chrono::milliseconds(2000));
+        const bool timeout = stream.any && !stream.lastNonzero && !stream.previousWithinGap;
+        const bool live = !timeout && (stream.nonzero > 0 || stream.count >= 2);
+        if (!live) commaActive = commaExp = commaLane = commaMads = 0;
+        cs.selfdriveActive = static_cast<double>(commaActive);
+        cs.experimentalMode = static_cast<double>(commaExp);
+        cs.changingLane = static_cast<double>(commaLane);
+        cs.madsActive = static_cast<double>(commaMads);  // fork lateral, not Tesla Autosteer
+        cs.commaConnected = live ? 1.0 : 0.0;
         // openpilot's own set speed (km/h) while it drives: Tesla's DI_digitalSpeed doesn't carry it then
-        if (cs.selfdriveActive > 0 && cp.get(1, "COMMA_status", "COMMA_vCruise") > 0)
-            cs.accSetSpeed = cp.get(1, "COMMA_status", "COMMA_vCruise");
+        if (commaActive > 0 && commaCruise > 0)
+            cs.accSetSpeed = static_cast<double>(commaCruise);
 
         cs.leftBlinker = leftBlinkerHold_.update(
             cp.get(1, "VCLEFT_lightStatus", "VCLEFT_turnSignalStatus"));
@@ -354,7 +378,12 @@ public:
         cs.egoSteeringAngle = cp.get(1, "SCCM_steeringAngleSensor", "SCCM_steeringAngle");
         cs.gear = cp.get(0, "DI_systemStatus", "DI_gear");
         cs.egoSpeed = cp.get(0, "DI_speed", "DI_uiSpeed");
-        cs.adasOn = cp.get(1, "DI_state", "DI_cruiseState") == 2.0 ? 1.0 : 0.0;
+        // DI_cruiseState: 1 STANDBY is available but not controlling. Engaged is 2 ENABLED,
+        // 3 STANDSTILL (held at a light), 4 OVERRIDE, 6 PRE_FAULT, 7 PRE_CANCEL.
+        double cruise = cp.get(1, "DI_state", "DI_cruiseState");
+        cs.adasOn = (cruise == 2.0 || cruise == 3.0 || cruise == 4.0 || cruise == 6.0 || cruise == 7.0) ? 1.0 : 0.0;
+        double ap = cp.get(0, "DAS_status", "DAS_autopilotState");
+        cs.autosteerActive = (ap >= 3.0 && ap <= 6.0) ? 1.0 : 0.0;
         cs.accSetSpeed = cp.get(1, "DI_state", "DI_digitalSpeed");
 
         cs.leftBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearLeft");

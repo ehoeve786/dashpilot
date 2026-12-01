@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+#include <deque>
 #include <map>
 #include <set>
 #include <unordered_map>
@@ -42,6 +44,50 @@ public:
         auto& stored = latestFrames_[key];
         stored.resize(len);
         std::memcpy(stored.data(), data, len);
+        // COMMA_status (0x7F0) is not in the DashKit's used-message list. The
+        // badge tells a live comma from the timeout zero by how these frames arrive.
+        if ((bus & 3) == 1 && address == 0x7F0) {
+            bool nonzero = false;
+            for (size_t i = 0; i < len; i++) if (data[i]) { nonzero = true; break; }
+            auto now = std::chrono::steady_clock::now();
+            auto& q = commaArrivals_;
+            q.push_back({now, nonzero});
+            auto cutoff = now - std::chrono::seconds(6);
+            while (!q.empty() && q.front().at < cutoff) q.pop_front();
+        }
+    }
+
+    // 0x7F0 arrivals inside `window`. previousWithinGap is set when another
+    // frame landed within `gap` before the latest one (the latest may be the
+    // only event, in which case it is false).
+    struct FrameStream {
+        int count = 0;
+        int nonzero = 0;
+        bool any = false;
+        bool lastNonzero = false;
+        bool previousWithinGap = false;
+    };
+    FrameStream frameStream(int bus, uint32_t address, std::chrono::milliseconds window,
+                            std::chrono::milliseconds gap) const {
+        FrameStream out;
+        if ((bus & 3) != 1 || address != 0x7F0 || commaArrivals_.empty()) return out;
+        const auto now = std::chrono::steady_clock::now();
+        const auto start = now - window;
+        const FrameEvent* prev = nullptr;
+        const FrameEvent* last = nullptr;
+        for (const auto& e : commaArrivals_) {
+            if (e.at >= start) {
+                out.count++;
+                if (e.nonzero) out.nonzero++;
+                out.any = true;
+            }
+            prev = last;
+            last = &e;
+        }
+        if (!last || last->at < start) return {};
+        out.lastNonzero = last->nonzero;
+        if (prev && last->at - prev->at <= gap) out.previousWithinGap = true;
+        return out;
     }
 
     double get(int bus, std::string_view msgName, std::string_view sigName) const {
@@ -121,8 +167,14 @@ private:
         return (static_cast<uint64_t>(bus & 3) << 32) | address;
     }
 
+    struct FrameEvent {
+        std::chrono::steady_clock::time_point at;
+        bool nonzero = false;
+    };
+
     std::map<int, DBCFile*> busDbcFiles_;
     std::map<uint64_t, std::vector<uint8_t>> latestFrames_;
+    std::deque<FrameEvent> commaArrivals_;
     std::map<int, std::unordered_map<std::string, CachedSignal>> busSignalCache_;
     mutable bool recording_ = false;
     mutable std::set<uint64_t> used_;

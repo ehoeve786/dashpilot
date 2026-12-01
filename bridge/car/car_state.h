@@ -44,7 +44,12 @@ struct CarState {
     double madsActive = 0;
     double selfdriveActive = 0;
     double experimentalMode = 0;
+    // A comma 3X is on the DashKit link: 0x7F0 frames are still arriving (see TeslaDashKitMapper).
+    double commaConnected = 0;
     double changingLane = 0;
+    // Tesla Autosteer actually controlling (DAS_autopilotState ACTIVE_*), separate from
+    // adasOn, which is also true for TACC / cruise alone.
+    double autosteerActive = 0;
 
     // Tyre pressure (bar), temperature (degC) and sensor battery (V) per wheel from
     // VCSEC_TPMSData; pressure -1, temperature -100 and battery -1 = no reading.
@@ -155,7 +160,7 @@ struct CarState {
     static constexpr size_t CABIN_OFFSET = AMBIENT_OFFSET + 3;
     static constexpr size_t CABIN_COUNT = 12;
     static constexpr size_t DRIVE_OFFSET = CABIN_OFFSET + CABIN_COUNT;
-    static constexpr size_t DRIVE_COUNT = 25;
+    static constexpr size_t DRIVE_COUNT = 27;
     static constexpr size_t FIELD_COUNT = DRIVE_OFFSET + DRIVE_COUNT;
 
     void toArray(double* out) const {
@@ -254,7 +259,7 @@ struct CarState {
                                            wheelTorque, accelLong, accelLat, accelPedal, chargeStatus, chargeLimit,
                                            trafficControlType, batteryHeatPower, dashkitPreheat, dashkitKickdown,
                                            ratedRange, chargerPower, lvVoltage, lvPower, userPresent,
-                                           leadDist, leadRelSpeed, leadLeftDist, leadRightDist};
+                                           leadDist, leadRelSpeed, leadLeftDist, leadRightDist, autosteerActive, commaConnected};
         for (size_t i = 0; i < DRIVE_COUNT; i++) out[DRIVE_OFFSET + i] = drive[i];
     }
 };

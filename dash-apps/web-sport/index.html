@@ -1093,6 +1093,7 @@ const Mode = { now: '', ready: false, view: 2 };
 function json(key) { try { return JSON.parse(stored(key)); } catch (_) { return null; } }
 let Trip = json('sportTrip'), Park = json('sportPark'), Sess = json('sportCharge'), Last = json('sportLast');
 if (Trip && Trip.eng == null) Trip.eng = 0;
+if (Park && Park.odo === undefined) Park = null;  // an older record without its odometer cannot be checked for a drive since
 const psi = (c, w) => num(c['tpmsPressure' + w], -1) * 14.5038;  // < 0: not reported
 // Units: the app sends the odometer in miles and pack / coolant / cabin / outside temperatures in °F when isImperial;
 // egoSpeed, accSetSpeed and the speed limit are in the display unit. Rated range, tyre temperatures and distances
@@ -1129,9 +1130,15 @@ function updateMode(c, soc, rangeKm) {
     }
     // A new trip, park or charge starts on a change; on page load the stored one goes on (a swipe rebuilds the page).
     if (mode === 'drive' && (!load || !Trip || now - Trip.last > 600000)) Trip = null;
-    if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm }; store('sportPark', JSON.stringify(Park)); }
+    if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
     if (mode === 'charging' && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues the session
       Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
+  }
+  // The stored park goes on across a page load only if the car has not moved since: the dash may have been closed (or
+  // another dashboard shown) for a whole drive. The odometer can arrive after the first frame; take it then.
+  if (mode === 'parked' && Park && Mode.ready && odoKm(c) > 0) {
+    if (!Park.odo) { Park.odo = odoKm(c); store('sportPark', JSON.stringify(Park)); }
+    else if (Math.abs(odoKm(c) - Park.odo) > 0.5) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
   }
   if (mode === 'drive' && !Trip && odoKm(c) > 0 && num(c.fullPackEnergy, 0) > 0)
     Trip = { t0: now, odo: odoKm(c), nom: num(c.nominalEnergyRemaining, 0), p: null, last: 0, mov: 0, eng: 0 };

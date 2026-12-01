@@ -16,9 +16,10 @@
   /* Centre gap between the parked side panels. */
   --park-free: calc((100vw - 168 * var(--u)) * 1.5 / 3.5 + 56 * var(--u));
   /* Dial: as tall as the space under the top bar down to the trip strip, and no wider than the
-     screen minus the two side gutters. 680 is the arc's outer diameter (centreline 330 plus
-     half the 20-unit stroke, times two); 660 is the diameter this length is measured in. */
-  --drive-room: calc(100vw - 224 * var(--u));
+     screen minus a tight gutter each side. 680 is the arc's outer diameter (centreline 330
+     plus half the 20-unit stroke, times two); 660 is the diameter this length is measured in. */
+  --drive-gap: calc(24 * var(--u));
+  --drive-room: calc(100vw - 112 * var(--u) - 2 * var(--drive-gap));
   --ring-drive: min(760 * var(--u), calc(var(--drive-room) * 660 / 680));
   --drive-span: calc(var(--ring-drive) * 680 / 660);
   --drive-x: 50vw;
@@ -66,9 +67,9 @@ html, body {
 }
 .chip.on { display: flex; }
 #main { flex: 1 1 0; min-height: 0; display: flex; gap: calc(28 * var(--u)); }
-/* Drive only: equal side columns, and the same 56-unit gutter the trip row keeps from the screen edge.
-   Parked and charging keep the gap above. */
-#root:not(.parked):not(.charging) #main { gap: calc(56 * var(--u)); }
+/* Drive only: equal side columns, with a tight gutter up to the painted arc.
+   Parked and charging keep the wider gap above. */
+#root:not(.parked):not(.charging) #main { gap: var(--drive-gap); }
 #leftWrap { flex: 0.95 1 0; min-width: 0; height: 100%; position: relative; }
 #root:not(.parked):not(.charging) #leftWrap,
 #root:not(.parked):not(.charging) #right { flex: 1 1 0; }

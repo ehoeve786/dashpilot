@@ -133,7 +133,7 @@ html, body {
 #charge[data-view="2"] { grid-template-columns: minmax(0, 1fr) var(--charge-span) minmax(0, 1fr); grid-template-rows: 1fr auto calc(150 * var(--u));
                          grid-template-areas: "split ring curve" "lim ring curve" "strip strip strip"; }
 #cRing { grid-area: ring; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
-/* The ring and its readout are pinned to the shared arc centre, not to the grid cell. */
+/* The ring and its readout are pinned to the screen centre, not to the grid cell. */
 #cRing svg { position: fixed; left: var(--charge-x); top: var(--charge-y); margin: 0; width: calc(var(--ring-charge) * 340 / 300); height: calc(var(--ring-charge) * 340 / 300); transform: translate(-50%, -50%); }
 /* Parked: battery ring around the car. The wrap is centred on the screen (its column is), then
    dropped onto --park-y so the bigger ring still clears the top bar. */

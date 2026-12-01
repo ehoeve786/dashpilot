@@ -15,15 +15,16 @@
      column and sits lower, and the charge arc sits higher so it clears the session strip. */
   /* Centre gap between the parked side panels. */
   --park-free: calc((100vw - 168 * var(--u)) * 1.5 / 3.5 + 56 * var(--u));
-  /* Dial: as tall as the space under the top bar down to the trip strip, and no wider than the
-     screen minus a tight gutter each side. 680 is the arc's outer diameter (centreline 330
-     plus half the 20-unit stroke, times two); 660 is the diameter this length is measured in. */
+  /* Dial: its outer top sits on the side-panel top (below the pills). 680 is the arc's outer
+     diameter; 660 is the diameter this length is measured in. The centre column is wider than
+     the arc so the speed-limit sign and the traffic light fit beside the upper corners. */
   --drive-gap: calc(28 * var(--u));
-  --drive-room: calc(100vw - 112 * var(--u) - 2 * var(--drive-gap));
+  --drive-sign: calc(42 * var(--u));
+  --drive-room: calc(100vw - 112 * var(--u) - 2 * var(--drive-gap) - 2 * var(--drive-sign));
   --ring-drive: min(760 * var(--u), calc(var(--drive-room) * 660 / 680));
-  --drive-span: calc(var(--ring-drive) * 680 / 660);
+  --drive-span: calc(var(--ring-drive) * 680 / 660 + 2 * var(--drive-sign));
   --drive-x: 50vw;
-  --drive-y: calc(184 * var(--u) + var(--ring-drive) * 340 / 660);
+  --drive-y: calc(172 * var(--u) + var(--ring-drive) * 340 / 660);
   /* Parked ring: the % / drain / hint block sits under the top bar, the 270° arc fills what is
      left down to the strip, and neither may cross the side panels. 0.914 is the painted arc
      (centreline top to the round end caps) over the diameter; 1.06 is the stroke past the centreline. */
@@ -37,8 +38,8 @@
   --charge-x: 50vw;
   --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2 + 42 * var(--u));
   --park-x: 50vw;
-  /* Text block is bottom-anchored on the arc, so its top lands just under the top bar. */
-  --park-y: calc(172 * var(--u) + 8 * var(--u) + var(--park-text) + 6 * var(--u) + var(--ring-park) * 0.53);
+  /* The % readout's top lines up with the side panels, not above them. */
+  --park-y: calc(161 * var(--u) + var(--park-text) + var(--ring-park) * 0.53);
   --charge-y: calc(var(--arc-y) - 36 * var(--u));
 }
 html, body {
@@ -687,8 +688,8 @@ function fitDrivePanels() {
   fit($('rightBig'), [B.rightTile], B.rightBody, 520);
 }
 
-/* Speed-limit sign sits in the dial's upper-right corner, just outside the ring.
-   The traffic light mirrors it on the upper left. Sized in screen units. */
+/* Speed-limit sign and traffic light start on the side-panel top line, beside the arc's
+   upper corners and outside the ring. Sized in screen units. */
 function placeDriveMarks() {
   const marks = $('driveMarks');
   const speedo = $('speedo');
@@ -703,19 +704,24 @@ function placeDriveMarks() {
   const c = pt.matrixTransform(speedo.getScreenCTM());
   const R = 340 * box.width / 820;
   const ks = u;
-  const signR = 63.5 * ks;
-  const ang = 40 * Math.PI / 180;
-  const dist = R + signR + 8;
-  const sx = c.x + Math.sin(ang) * dist;
-  const sy = c.y - Math.cos(ang) * dist;
+  const panelTop = $('leftWrap').getBoundingClientRect().top || (36 + 136) * u;
+  const signW = 116 * ks, signH = 150 * ks;
+  const sy = panelTop + signH / 2;
+  let ringX = c.x;
+  for (let y = panelTop; y <= panelTop + signH; y += 2) {
+    const dy = y - c.y;
+    if (Math.abs(dy) < R) ringX = Math.max(ringX, c.x + Math.sqrt(R * R - dy * dy));
+  }
+  const sx = ringX + 6 + signW / 2;
   S.limit.setAttribute('transform', `translate(${sx.toFixed(1)} ${sy.toFixed(1)}) scale(${ks.toFixed(3)})`);
-  const lx = c.x - Math.sin(ang) * dist;
-  const ly = sy;
+  const lightH = 156 * ks;
+  const ly = panelTop + lightH / 2;
+  const lx = c.x - (sx - c.x);
   const lt = `translate(${lx.toFixed(1)} ${ly.toFixed(1)}) scale(${ks.toFixed(3)})`;
   S.light.setAttribute('transform', lt);
   S.sign.setAttribute('transform', lt);
   S.stop.setAttribute('x', lx.toFixed(1));
-  S.stop.setAttribute('y', (ly + 82 * u + 22 * u).toFixed(1));
+  S.stop.setAttribute('y', (ly + lightH / 2 + 18 * u).toFixed(1));
   S.stop.firstChild.setAttribute('font-size', (large ? 26 : 20) * u);
   S.stop.lastChild.setAttribute('font-size', (large ? 18 : 15) * u);
 }
@@ -1195,8 +1201,11 @@ function render(c) {
   S.speed.setAttribute('fill', over >= 0.5 ? RED : TEXT);
   setText(S.unit, imperial ? 'mph' : 'km/h');
   const setSpeed = num(c.accSetSpeed, 0);
-  S.set.setAttribute('opacity', clamp(setSpeed, 0, 1));
-  S.marker.setAttribute('opacity', clamp(setSpeed, 0, 1));
+  // LATERAL is MADS without cruise, and a hidden badge is disengaged. A remembered
+  // set speed is not a cruise setting in either case, so the pill and dial marker stay off.
+  const showSet = engaged && engaged[0] !== 'LATERAL' && setSpeed > 0.5 && setSpeed < 255;
+  S.set.setAttribute('opacity', showSet ? 1 : 0);
+  S.marker.setAttribute('opacity', showSet ? 1 : 0);
   S.marker.setAttribute('transform', `rotate(${speedAngle(setSpeed).toFixed(2)})`);
   S.setPill.setAttribute('fill', engaged ? engaged[1] : '#262A31');
   setText(S.setValue, String(Math.round(setSpeed)));

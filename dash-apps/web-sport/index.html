@@ -411,42 +411,41 @@ const blinkLeft = buildBlinker($('blinkLeft'), false);
 const blinkRight = buildBlinker($('blinkRight'), true);
 
 /* ── Left column: power, battery, pack ── */
-const P = {};
-function tile(svg, y, h) { el(svg, 'rect', { x: 0, y, width: 440, height: h, rx: 24, fill: TILE }); }
+const P = { leftSx: 1 };
+function tile(svg, y, h) { return el(svg, 'rect', { x: 0, y, width: 440, height: h, rx: 24, fill: TILE }); }
 function caption(svg, x, y, s) { return label(svg, x, y, [[s, 18, SUB, 600, 3]]); }
 (function buildLeft() {
   const svg = $('left');
+  P.tiles = [tile(svg, 0, 280), tile(svg, 300, 280), tile(svg, 600, 280)];
+  const g = P.body = el(svg, 'g');
   // Power: kW, and a bar from full regen (left) to full drive power (right).
-  tile(svg, 0, 280);
-  P.caption = caption(svg, 220, 42, 'POWER').firstChild;
-  label(svg, 220, 122, [['0', 92, TEXT, 600, -3, 'pKw'], [' kW', 30, SUB, 400, 0]]);
-  el(svg, 'rect', { x: 40, y: 192, width: 360, height: 16, rx: 8, fill: TRACK });
-  P.regen = el(svg, 'rect', { y: 192, height: 16, rx: 8, fill: GREEN, width: 0, x: 220 });
-  P.drive = el(svg, 'rect', { x: 220, y: 192, height: 16, rx: 8, fill: ACCENT, width: 0 });
-  el(svg, 'rect', { x: 218, y: 184, width: 4, height: 32, rx: 2, fill: TEXT });
-  P.regenMax = label(svg, 70, 244, [['', 22, GREEN, 600, 0]]).firstChild;
-  P.driveMax = label(svg, 370, 244, [['', 22, ACCENT, 600, 0]]).firstChild;
-  P.torque = label(svg, 220, 244, [['', 20, SUB, 600, 2], ['', 22, TEXT, 600, 0], ['', 18, SUB, 400, 0]]);
+  P.caption = caption(g, 220, 42, 'POWER').firstChild;
+  label(g, 220, 122, [['0', 92, TEXT, 600, -3, 'pKw'], [' kW', 30, SUB, 400, 0]]);
+  el(g, 'rect', { x: 40, y: 192, width: 360, height: 16, rx: 8, fill: TRACK });
+  P.regen = el(g, 'rect', { y: 192, height: 16, rx: 8, fill: GREEN, width: 0, x: 220 });
+  P.drive = el(g, 'rect', { x: 220, y: 192, height: 16, rx: 8, fill: ACCENT, width: 0 });
+  el(g, 'rect', { x: 218, y: 184, width: 4, height: 32, rx: 2, fill: TEXT });
+  P.regenMax = label(g, 70, 244, [['', 22, GREEN, 600, 0]]).firstChild;
+  P.driveMax = label(g, 370, 244, [['', 22, ACCENT, 600, 0]]).firstChild;
+  P.torque = label(g, 220, 244, [['', 20, SUB, 600, 2], ['', 22, TEXT, 600, 0], ['', 18, SUB, 400, 0]]);
   // Battery: state of charge, estimated range, energy left.
-  tile(svg, 300, 280);
-  caption(svg, 220, 342, 'BATTERY');
-  label(svg, 220, 418, [['0', 80, TEXT, 600, -2, 'pSoc'], ['%', 34, SUB, 400, 0]]);
-  el(svg, 'rect', { x: 40, y: 470, width: 360, height: 14, rx: 7, fill: TRACK });
-  P.socFill = el(svg, 'rect', { x: 40, y: 470, width: 0, height: 14, rx: 7, fill: GREEN });
-  P.range = label(svg, 130, 532, [['≈ ', 24, SUB, 400, 0], ['0', 34, TEXT, 600, 0], [' km', 22, SUB, 400, 0]]);
-  P.kwh = label(svg, 310, 532, [['0', 34, TEXT, 600, 0], [' kWh', 22, SUB, 400, 0]]);
+  caption(g, 220, 342, 'BATTERY');
+  label(g, 220, 418, [['0', 80, TEXT, 600, -2, 'pSoc'], ['%', 34, SUB, 400, 0]]);
+  el(g, 'rect', { x: 40, y: 470, width: 360, height: 14, rx: 7, fill: TRACK });
+  P.socFill = el(g, 'rect', { x: 40, y: 470, width: 0, height: 14, rx: 7, fill: GREEN });
+  P.range = label(g, 130, 532, [['≈ ', 24, SUB, 400, 0], ['0', 34, TEXT, 600, 0], [' km', 22, SUB, 400, 0]]);
+  P.kwh = label(g, 310, 532, [['0', 34, TEXT, 600, 0], [' kWh', 22, SUB, 400, 0]]);
   // Pack: voltage, current, temperature range, battery coolant inlet, cell voltage spread.
-  tile(svg, 600, 280);
-  caption(svg, 130, 636, 'VOLTAGE');
-  caption(svg, 310, 636, 'CURRENT');
-  caption(svg, 130, 724, 'PACK TEMP');
-  caption(svg, 310, 724, 'COOLANT IN');
-  caption(svg, 220, 812, 'CELLS');
-  P.volt = label(svg, 130, 674, [['0', 36, TEXT, 600, 0], [' V', 22, SUB, 400, 0]]);
-  P.amp = label(svg, 310, 674, [['0', 36, TEXT, 600, 0], [' A', 22, SUB, 400, 0]]);
-  P.temp = label(svg, 130, 762, [['0', 36, TEXT, 600, 0], ['–', 30, SUB, 400, 0], ['0', 36, TEXT, 600, 0], ['°', 30, SUB, 400, 0]]);
-  P.coolant = label(svg, 310, 762, [['--', 36, TEXT, 600, 0], ['°', 30, SUB, 400, 0]]);
-  P.cells = label(svg, 220, 848, [['--', 30, TEXT, 600, 0], ['', 20, SUB, 400, 0], ['', 30, TEXT, 600, 0], ['', 20, SUB, 400, 0]]);
+  caption(g, 130, 636, 'VOLTAGE');
+  caption(g, 310, 636, 'CURRENT');
+  caption(g, 130, 724, 'PACK TEMP');
+  caption(g, 310, 724, 'COOLANT IN');
+  caption(g, 220, 812, 'CELLS');
+  P.volt = label(g, 130, 674, [['0', 36, TEXT, 600, 0], [' V', 22, SUB, 400, 0]]);
+  P.amp = label(g, 310, 674, [['0', 36, TEXT, 600, 0], [' A', 22, SUB, 400, 0]]);
+  P.temp = label(g, 130, 762, [['0', 36, TEXT, 600, 0], ['–', 30, SUB, 400, 0], ['0', 36, TEXT, 600, 0], ['°', 30, SUB, 400, 0]]);
+  P.coolant = label(g, 310, 762, [['--', 36, TEXT, 600, 0], ['°', 30, SUB, 400, 0]]);
+  P.cells = label(g, 220, 848, [['--', 30, TEXT, 600, 0], ['', 20, SUB, 400, 0], ['', 30, TEXT, 600, 0], ['', 20, SUB, 400, 0]]);
 })();
 
 /* ── Speedometer ── */
@@ -757,28 +756,110 @@ function fitTyres() {
     svg.setAttribute('viewBox', TYRES_VB_PARK);
   } else {
     const box = wrap ? wrap.getBoundingClientRect() : { width: 0, height: 0 };
+    // Roof sits on the typresWrap top (same line as the left panel and signs).
+    // Extra room hangs below so the car can stay as large as the width allows.
     const contentL = leftX - textW, contentR = rightX + textW;
-    const contentT = TYRES_CAR.top - 18, contentB = TYRES_CAR.bottom + 18;
+    const contentT = TYRES_CAR.top, contentB = TYRES_CAR.bottom + 16;
     const contentW = contentR - contentL, contentH = contentB - contentT;
-    const ccx = (contentL + contentR) / 2, ccy = (contentT + contentB) / 2;
+    const ccx = (contentL + contentR) / 2;
     let vbW = contentW, vbH = contentH;
     if (box.width > 2 && box.height > 2) {
       const aspect = box.width / box.height;
       if (aspect > contentW / contentH) vbW = contentH * aspect;
       else vbH = contentW / aspect;
     }
-    const vbX = ccx - vbW / 2, vbY = ccy - vbH / 2;
+    const vbX = ccx - vbW / 2, vbY = contentT;
     svg.setAttribute('viewBox', `${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}`);
   }
   if (window.car3d && typeof window.car3d.refit === 'function') window.car3d.refit();
 }
 
+function clearDetailLeftLayout() {
+  const left = $('leftWrap'), slot = $('speedoSlot'), main = $('main');
+  if (main) main.style.gap = '';
+  if (left) { left.style.flex = ''; left.style.marginRight = ''; left.style.width = ''; }
+  if (slot) { slot.style.flex = ''; slot.style.marginRight = ''; }
+}
+
+// Stretch the detailed left tiles and their contents across the column width.
+function fitDetailLeft() {
+  const svg = $('left');
+  if (!svg || !P.tiles || !P.body) return;
+  const box = svg.getBoundingClientRect();
+  if (box.width < 2 || box.height < 2) return;
+  const vbW = 880 * box.width / box.height;
+  const sx = vbW / 440;
+  svg.setAttribute('viewBox', `0 0 ${vbW.toFixed(2)} 880`);
+  svg.setAttribute('preserveAspectRatio', 'xMinYMin meet');
+  for (const t of P.tiles) t.setAttribute('width', vbW.toFixed(2));
+  P.leftSx = sx;
+  const skip = new Set([P.regen, P.drive, P.socFill]);
+  const walk = (el) => {
+    for (const n of el.children) {
+      if (skip.has(n)) continue;
+      const tag = n.tagName;
+      if (tag === 'rect') {
+        if (n.dataset.ox == null) {
+          n.dataset.ox = n.getAttribute('x') || 0;
+          n.dataset.ow = n.getAttribute('width') || 0;
+        }
+        n.setAttribute('x', (Number(n.dataset.ox) * sx).toFixed(2));
+        n.setAttribute('width', (Number(n.dataset.ow) * sx).toFixed(2));
+      } else if (tag === 'text') {
+        if (n.dataset.ox == null) n.dataset.ox = n.getAttribute('x') || 0;
+        n.setAttribute('x', (Number(n.dataset.ox) * sx).toFixed(2));
+      }
+      if (n.children.length) walk(n);
+    }
+  };
+  walk(P.body);
+  if (P.soc != null) {
+    P.socFill.setAttribute('x', (40 * sx).toFixed(1));
+    P.socFill.setAttribute('width', (P.soc * 3.6 * sx).toFixed(1));
+  }
+  if (P.powerV != null) {
+    const regenW = Math.max(0, -P.powerV) * 1.8;
+    P.drive.setAttribute('x', (220 * sx).toFixed(1));
+    P.drive.setAttribute('width', (Math.max(0, P.powerV) * 1.8 * sx).toFixed(1));
+    P.regen.setAttribute('x', ((220 - regenW) * sx).toFixed(1));
+    P.regen.setAttribute('width', (regenW * sx).toFixed(1));
+  }
+}
+
+// Grow the detailed left column until it meets the stop / traffic-light mark,
+// leaving the same gap as the speed-limit sign has to the typres column.
+function layoutDetailLeft() {
+  const root = $('root'), left = $('leftWrap'), right = $('right');
+  clearDetailLeftLayout();
+  if (!root || !left || !right) return;
+  if (root.classList.contains('parked') || root.classList.contains('charging') || View.large) return;
+  if (!S.limit || !S.sign || !S.light) { fitDetailLeft(); return; }
+  const limitBox = S.limit.getBoundingClientRect();
+  const rightBox = right.getBoundingClientRect();
+  const leftBox = left.getBoundingClientRect();
+  const signBox = S.sign.getBoundingClientRect();
+  const lightBox = S.light.getBoundingClientRect();
+  if (limitBox.width < 2 || rightBox.width < 2 || leftBox.width < 2) { fitDetailLeft(); return; }
+  const gap = rightBox.left - limitBox.right;
+  if (!(gap >= 0)) { fitDetailLeft(); return; }
+  const markLeft = Math.min(
+    signBox.width > 1 ? signBox.left : Infinity,
+    lightBox.width > 1 ? lightBox.left : Infinity
+  );
+  if (!isFinite(markLeft)) { fitDetailLeft(); return; }
+  const extra = markLeft - gap - leftBox.right;
+  if (Math.abs(extra) > 0.5) {
+    left.style.flex = `0 0 ${(leftBox.width + extra).toFixed(2)}px`;
+    left.style.marginRight = `${(-extra).toFixed(2)}px`;
+  }
+  fitDetailLeft();
+}
+
 function placeDriveMarks() {
-  fitTyres();
   const marks = $('driveMarks');
   const speedo = $('speedo');
   const box = speedo.getBoundingClientRect();
-  if (!marks || box.width < 2) return;
+  if (!marks || box.width < 2) { fitTyres(); return; }
   fitDrivePanels();
   const u = innerHeight / 1080;
   const large = View.large;
@@ -801,13 +882,18 @@ function placeDriveMarks() {
   const lightH = 156 * ks;
   const ly = panelTop + lightH / 2;
   const lx = c.x - (sx - c.x);
-  const lt = `translate(${lx.toFixed(1)} ${ly.toFixed(1)}) scale(${ks.toFixed(3)})`;
-  S.light.setAttribute('transform', lt);
-  S.sign.setAttribute('transform', lt);
+  S.light.setAttribute('transform', `translate(${lx.toFixed(1)} ${ly.toFixed(1)}) scale(${ks.toFixed(3)})`);
+  // Stop octagon vertices sit at 22.5°, so the top flat is 48·cos(π/8) plus the stroke.
+  const stopR = (48 * Math.cos(Math.PI / 8) + 2) * ks;
+  const signY = panelTop + stopR;
+  S.sign.setAttribute('transform', `translate(${lx.toFixed(1)} ${signY.toFixed(1)}) scale(${ks.toFixed(3)})`);
   S.stop.setAttribute('x', lx.toFixed(1));
-  S.stop.setAttribute('y', (ly + lightH / 2 + 18 * u).toFixed(1));
+  const markBottom = Math.max(ly + lightH / 2, signY + stopR);
+  S.stop.setAttribute('y', (markBottom + 18 * u).toFixed(1));
   S.stop.firstChild.setAttribute('font-size', (large ? 26 : 20) * u);
   S.stop.lastChild.setAttribute('font-size', (large ? 18 : 15) * u);
+  layoutDetailLeft();
+  fitTyres();
 }
 
 /* ── Size. "Aa" switches between the detailed layout and the large one; the choice is kept.
@@ -1162,10 +1248,13 @@ const glide = {
     setText(S.speed, String(Math.round(v)));
   } },
   power: { to: 0, shown: NaN, draw(v) {
+    P.powerV = v;
     const regenW = Math.max(0, -v) * 1.8;
-    P.drive.setAttribute('width', (Math.max(0, v) * 1.8).toFixed(1));
-    P.regen.setAttribute('x', (220 - regenW).toFixed(1));
-    P.regen.setAttribute('width', regenW.toFixed(1));
+    const sx = P.leftSx || 1;
+    P.drive.setAttribute('x', (220 * sx).toFixed(1));
+    P.drive.setAttribute('width', (Math.max(0, v) * 1.8 * sx).toFixed(1));
+    P.regen.setAttribute('x', ((220 - regenW) * sx).toFixed(1));
+    P.regen.setAttribute('width', (regenW * sx).toFixed(1));
     B.drive.setAttribute('width', (Math.max(0, v) * 2.1).toFixed(1));
     B.regen.setAttribute('x', (250 - regenW / 1.8 * 2.1).toFixed(1));
     B.regen.setAttribute('width', (regenW / 1.8 * 2.1).toFixed(1));
@@ -1230,7 +1319,10 @@ function render(c) {
   const usable = Math.max(0, num(c.nominalEnergyRemaining, 0) - buffer);
   const soc = clamp(usable / Math.max(0.01, num(c.fullPackEnergy, 0) - buffer) * 100, 0, 100);
   setText($('pSoc'), String(Math.round(soc)));
-  P.socFill.setAttribute('width', (soc * 3.6).toFixed(1));
+  P.soc = soc;
+  const leftSx = P.leftSx || 1;
+  P.socFill.setAttribute('x', (40 * leftSx).toFixed(1));
+  P.socFill.setAttribute('width', (soc * 3.6 * leftSx).toFixed(1));
   P.socFill.setAttribute('fill', soc < 19 ? RED : GREEN);
   // The car's own rated range when it sends one (matches the Tesla screen), else an estimate from the usable energy.
   const rangeKm = num(c.ratedRange, 0) > 0 ? c.ratedRange : usable * 1000 / RANGE_WH_PER_KM;

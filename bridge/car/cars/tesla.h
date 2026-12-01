@@ -292,7 +292,9 @@ public:
         bool autosteer = ap >= 3.0 && ap <= 6.0;  // ACTIVE_*, not AVAILABLE (2)
         cs.adasOn = (tacc || autosteer) ? 1.0 : 0.0;
         cs.autosteerActive = autosteer ? 1.0 : 0.0;
-        if (tacc && realSet) cs.accSetSpeed = set;
+        // DAS_setSpeed follows the car's speed, not the stalk's set point (on a legacy Model Y it reads about the speed
+        // while cruising, and 2 km/h at a stop). Only the stalk frame, with the comma's party bus, is a set speed here.
+        cs.accSetSpeed = (tacc && realSet && gotDi) ? set : 0.0;
 
         cs.leftBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearLeft");
         cs.rightBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearRight");

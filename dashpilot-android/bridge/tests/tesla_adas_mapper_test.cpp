@@ -326,6 +326,15 @@ void comma_present_di_standby_hidden(const std::string& dbc) {
     CHECK(std::strcmp(teslaAssistLabel(dec.state()), "") == 0);
 }
 
+// Without the stalk frame, TACC comes from lane keeping but DAS_setSpeed is not the driver's set speed, so no SET.
+void lane_keep_tacc_has_no_set_speed(const std::string& dbc) {
+    Harness h(dbc);
+    h.accWithSpeed(ACC_ON, 500);
+    h.lssState(LKA);
+    CHECK(h.decoder.state().adasOn == 1);
+    CHECK(h.decoder.state().accSetSpeed == 0);
+}
+
 // With no stalk frame (comma unplugged), lane keeping on (LKA or ELK, DAS_lssState) is the cruise signal.
 void lane_keep_is_tacc_without_the_stalk(const std::string& dbc) {
     Harness h(dbc);
@@ -350,6 +359,7 @@ int main(int argc, char** argv) {
     acc_on_is_not_tacc(dbc);
     autosteer_counts_as_assist(dbc);
     lane_keep_is_tacc_without_the_stalk(dbc);
+    lane_keep_tacc_has_no_set_speed(dbc);
     comma_presence_follows_the_frame_stream(dbc);
     ap_ready_not_engaged_stays_off(dbc);
     acc_on_with_standby_hides_badge(dbc);

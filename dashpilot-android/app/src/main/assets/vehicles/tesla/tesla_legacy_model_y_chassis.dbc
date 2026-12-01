@@ -3673,5 +3673,10 @@ VAL_ 1497 DAS_closestInLaneTargetDx 0 "NO_TARGET" ;
 VAL_ 1497 DAS_radarTarget5_dx 0 "NO_TARGET" ;
 VAL_ 1497 DAS_carLogMultiplexer 0 "FEATURE_STATE" 1 "RADAR" 2 "FCM" 3 "PROFILER" ;
 
+BO_ 646 DI_locStatus: 8 CH
+ SG_ DI_cruiseState : 12|3@1+ (1,0) [0|0] "" CH
+
+VAL_ 646 DI_cruiseState 0 "UNAVAILABLE" 1 "STANDBY" 2 "ENABLED" 3 "STANDSTILL" 4 "OVERRIDE" 5 "FAULT" 6 "PRE_FAULT" 7 "PRE_CANCEL" ;
+
 
 

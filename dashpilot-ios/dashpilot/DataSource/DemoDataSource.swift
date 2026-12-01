@@ -83,6 +83,9 @@ final class DemoDataSource: IDataSource {
         s.adasOn = false
         s.selfdriveActive = false
         s.madsActive = false
+        s.experimentalMode = false
+        s.commaConnected = false
+        s.autosteerActive = false
         s.leftBlindSpot = 0
         s.rightBlindSpot = 0
         s.powerLevel = 0
@@ -119,11 +122,14 @@ final class DemoDataSource: IDataSource {
         let turningLeft = cycleIndex % 2 == 0
 
         s.gear = 4 // Drive
-        s.adasOn = true
-        s.madsActive = true
-        s.selfdriveActive = true
-        s.experimentalMode = false
         s.changingLane = false
+        let a = Self.assist(at: phase)
+        s.adasOn = a.adasOn
+        s.commaConnected = a.comma
+        s.experimentalMode = a.experimental
+        s.madsActive = a.mads
+        s.selfdriveActive = a.selfdrive
+        s.autosteerActive = a.autosteer
         s.anyDoorOpen = 0
         s.buckleStatus = 1
 
@@ -195,7 +201,7 @@ final class DemoDataSource: IDataSource {
             s.stopLineDist = 0
         }
 
-        s.accSetSpeed = cruiseSpeed(at: t) + 5
+        s.accSetSpeed = a.set
 
         // Autopilot's lead car: follows through the cruise, gone in the turn, stops ahead of us at the light.
         let lead: Double
@@ -276,5 +282,29 @@ final class DemoDataSource: IDataSource {
         s.coolantBatIn = 24
 
         return s
+    }
+
+    // Four seconds each, repeating through the drive. Same steps as DemoDataSource.kt.
+    // STANDBY is adasOn false: the stalk is not engaged, so ACC ready stays hidden.
+    private struct Assist {
+        var adasOn = false
+        var comma = false
+        var experimental = false
+        var mads = false
+        var selfdrive = false
+        var autosteer = false
+        var set: Float = 0
+    }
+
+    private static func assist(at phase: TimeInterval) -> Assist {
+        switch Int(phase / 4) % 7 {
+        case 0: return Assist(adasOn: true, set: 90) // no comma, stalk ENABLED -> TACC
+        case 1: return Assist(adasOn: true, comma: true, selfdrive: true, set: 90) // bit1 off -> CHILL
+        case 2: return Assist(adasOn: true, comma: true, selfdrive: true, experimental: true, set: 90)
+        case 3: return Assist(adasOn: true, comma: true, selfdrive: true, mads: true, set: 90) // cruise beats MADS
+        case 4: return Assist(comma: true, mads: true) // MADS alone -> LATERAL
+        case 5: return Assist(adasOn: true, autosteer: true, set: 90) // ACTIVE_*
+        default: return Assist(comma: true, experimental: true, set: 90) // comma up, STANDBY -> hidden
+        }
     }
 }

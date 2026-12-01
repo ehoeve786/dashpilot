@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -179,6 +180,31 @@ void mads_plus_comma_cruise_shows_personality(const std::string& dbc) {
     CHECK(lateral.state().accSetSpeed == 0);
 }
 
+// Slice of the Nov 30 drive: DAS_accState stays ACC_ON and Autopilot is only AVAILABLE
+// while DI_cruiseState is STANDBY. The badge must stay hidden. ENABLED turns TACC on;
+// dropping back to STANDBY hides it again even though ACC_ON never left.
+void acc_on_with_standby_hides_badge(const std::string& dbc) {
+    VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
+    auto put = [&](uint32_t id, std::initializer_list<std::tuple<int, int, uint64_t>> fields) {
+        uint8_t f[8] = {};
+        for (const auto& field : fields) setBits(f, std::get<0>(field), std::get<1>(field), std::get<2>(field));
+        dec.updateFrame(0, id, f, 8);
+    };
+    put(0x399, {{0, 4, 2}});               // DAS_autopilotState AVAILABLE
+    put(0x2B9, {{0, 12, 500}, {12, 4, 4}}); // DAS_setSpeed 50 km/h, DAS_accState ACC_ON
+    put(0x286, {{12, 3, 1}});               // DI_cruiseState STANDBY
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 0);
+    CHECK(dec.state().autosteerActive == 0);
+    put(0x286, {{12, 3, 2}});               // ENABLED
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 1);
+    put(0x286, {{12, 3, 1}});               // STANDBY again, ACC_ON unchanged
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 0);
+    CHECK(dec.state().autosteerActive == 0);
+}
+
 void comma_engaged_needs_a_real_set_speed(const std::string& dbc) {
     VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
     uint8_t comma[8] = {0x03, 80, 0, 0, 0, 0, 0, 0};  // active + experimental, 80 km/h
@@ -218,6 +244,67 @@ void di_standby_is_not_engaged(const std::string& vehicle, const std::string& pa
     CHECK(dec.state().adasOn == 1);
 }
 
+void putBus(VehicleDecoder& dec, int bus, uint32_t id, std::initializer_list<std::tuple<int, int, uint64_t>> fields) {
+    uint8_t f[8] = {};
+    for (const auto& field : fields) setBits(f, std::get<0>(field), std::get<1>(field), std::get<2>(field));
+    dec.updateFrame(bus, id, f, 8);
+}
+
+// iqpilot long: DI_cruiseState ENABLED on bus 0, and 0x7F0 with bit0 and a real vCruise.
+// Bit 1 is the personality. A comma must not leave this as TACC.
+void comma_present_di_enabled_shows_personality(const std::string& dbc) {
+    VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
+    putBus(dec, 0, 0x399, {{0, 4, 2}});                 // AVAILABLE, not Autosteer
+    putBus(dec, 0, 0x2B9, {{0, 12, 900}, {12, 4, 4}});  // ACC_ON, which is only "ready"
+    putBus(dec, 0, 0x286, {{12, 3, 2}});                // ENABLED
+    putBus(dec, 1, 0x7F0, {{0, 1, 1}, {8, 8, 90}});     // bit0, bit1 off, vCruise 90
+    dec.updateMapper();
+    CHECK(std::strcmp(teslaAssistLabel(dec.state()), "CHILL") == 0);
+
+    putBus(dec, 1, 0x7F0, {{0, 1, 1}, {1, 1, 1}, {8, 8, 90}});  // bit1 on
+    dec.updateMapper();
+    CHECK(std::strcmp(teslaAssistLabel(dec.state()), "EXPERIMENTAL") == 0);
+}
+
+// MADS stays set during iqpilot long. The personality still wins over LATERAL.
+void comma_present_di_enabled_with_mads_shows_personality(const std::string& dbc) {
+    VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
+    putBus(dec, 0, 0x399, {{0, 4, 2}});
+    putBus(dec, 0, 0x286, {{12, 3, 2}});
+    putBus(dec, 1, 0x7F0, {{0, 1, 1}, {3, 1, 1}, {8, 8, 90}});  // active + MADS, Chill
+    dec.updateMapper();
+    CHECK(dec.state().madsActive == 1);
+    CHECK(std::strcmp(teslaAssistLabel(dec.state()), "CHILL") == 0);
+
+    putBus(dec, 1, 0x7F0, {{0, 1, 1}, {1, 1, 1}, {3, 1, 1}, {8, 8, 90}});
+    dec.updateMapper();
+    CHECK(std::strcmp(teslaAssistLabel(dec.state()), "EXPERIMENTAL") == 0);
+}
+
+void no_comma_di_enabled_shows_tacc(const std::string& dbc) {
+    VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
+    putBus(dec, 0, 0x399, {{0, 4, 2}});
+    putBus(dec, 0, 0x286, {{12, 3, 2}});
+    dec.updateMapper();
+    CHECK(dec.state().commaConnected == 0);
+    CHECK(dec.state().adasOn == 1);
+    CHECK(std::strcmp(teslaAssistLabel(dec.state()), "TACC") == 0);
+}
+
+// Comma frames arriving, stalk in STANDBY, COMMA_active off. ACC_ON must not light the badge.
+void comma_present_di_standby_hidden(const std::string& dbc) {
+    VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
+    putBus(dec, 0, 0x399, {{0, 4, 2}});
+    putBus(dec, 0, 0x2B9, {{0, 12, 900}, {12, 4, 4}});  // ACC_ON plus a set speed
+    putBus(dec, 0, 0x286, {{12, 3, 1}});                // STANDBY
+    putBus(dec, 1, 0x7F0, {{1, 1, 1}});                 // bit1 only: present, not controlling
+    dec.updateMapper();
+    CHECK(dec.state().commaConnected == 1);
+    CHECK(dec.state().adasOn == 0);
+    CHECK(dec.state().selfdriveActive == 0);
+    CHECK(std::strcmp(teslaAssistLabel(dec.state()), "") == 0);
+}
+
 void lane_safety_does_not_count(const std::string& dbc) {
     Harness h(dbc);
     h.accState(ACC_CANCEL_GENERIC);
@@ -243,8 +330,13 @@ int main(int argc, char** argv) {
     lane_safety_does_not_count(dbc);
     comma_presence_follows_the_frame_stream(dbc);
     ap_ready_not_engaged_stays_off(dbc);
+    acc_on_with_standby_hides_badge(dbc);
     comma_engaged_needs_a_real_set_speed(dbc);
     mads_plus_comma_cruise_shows_personality(dbc);
+    comma_present_di_enabled_shows_personality(dbc);
+    comma_present_di_enabled_with_mads_shows_personality(dbc);
+    no_comma_di_enabled_shows_tacc(dbc);
+    comma_present_di_standby_hidden(dbc);
     std::string party = argv[1];
     const auto slash = party.find_last_of('/');
     if (slash != std::string::npos) party = party.substr(0, slash) + "/tesla_legacy_model_y_party.dbc";

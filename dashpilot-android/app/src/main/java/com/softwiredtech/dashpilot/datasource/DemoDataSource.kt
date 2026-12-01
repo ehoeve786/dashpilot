@@ -66,6 +66,28 @@ class DemoDataSource : IDataSource {
 
         fun cruise(t: Double): Float = (70 + 20 * sin(t * 0.02)).toFloat()
 
+        // Four seconds each, repeating through the drive. These are the flags the sport badge reads.
+        // STANDBY is not a separate field: adasOn stays false, which is DI_cruiseState not engaged.
+        private data class Assist(
+            val adasOn: Boolean = false,
+            val comma: Boolean = false,
+            val experimental: Boolean = false,
+            val mads: Boolean = false,
+            val selfdrive: Boolean = false,
+            val autosteer: Boolean = false,
+            val set: Float = 0f,
+        )
+
+        private fun assist(phase: Double): Assist = when ((phase / 4.0).toInt() % 7) {
+            0 -> Assist(adasOn = true, set = 90f) // no comma, stalk ENABLED -> TACC
+            1 -> Assist(adasOn = true, comma = true, selfdrive = true, set = 90f) // bit1 off -> CHILL
+            2 -> Assist(adasOn = true, comma = true, selfdrive = true, experimental = true, set = 90f) // bit1 on
+            3 -> Assist(adasOn = true, comma = true, selfdrive = true, mads = true, set = 90f) // MADS plus cruise -> CHILL
+            4 -> Assist(comma = true, mads = true) // MADS alone -> LATERAL
+            5 -> Assist(adasOn = true, autosteer = true, set = 90f) // DAS_autopilotState ACTIVE_*
+            else -> Assist(comma = true, experimental = true, set = 90f) // comma up, stalk STANDBY, ACC ready -> hidden
+        }
+
         fun frame(t: Double): CarState {
             val lap = (t / FULL).toInt()
             val cyc = t % FULL
@@ -78,7 +100,8 @@ class DemoDataSource : IDataSource {
                 val door = if (s > 4 && s < 10) 1f else 0f
                 return base.copy(
                     gear = 1f, egoSpeed = 0f, egoSteeringAngle = 0f, leftBlinker = 0f, rightBlinker = 0f,
-                    adasOn = false, selfdriveActive = false, madsActive = false, leftBlindSpot = 0f, rightBlindSpot = 0f,
+                    adasOn = false, selfdriveActive = false, madsActive = false, experimentalMode = false,
+                    commaConnected = false, autosteerActive = false, leftBlindSpot = 0f, rightBlindSpot = 0f,
                     doorOpenRL = door, anyDoorOpen = door, packCurrent = 0.8f, powerLevel = 0f,
                     nominalEnergyRemaining = 30f, ratedRange = rangeKm(30f), lvPower = 0.3f,
                     userPresent = if (s < 10) 1f else 0f, hvacPowerState = if (s < 10) 1f else 0f,
@@ -91,7 +114,8 @@ class DemoDataSource : IDataSource {
             val nominal = (30 + 21.3 * u).toFloat()
             return base.copy(
                 gear = 1f, egoSpeed = 0f, egoSteeringAngle = 0f, leftBlinker = 0f, rightBlinker = 0f,
-                adasOn = false, selfdriveActive = false, madsActive = false, leftBlindSpot = 0f, rightBlindSpot = 0f,
+                adasOn = false, selfdriveActive = false, madsActive = false, experimentalMode = false,
+                commaConnected = false, autosteerActive = false, leftBlindSpot = 0f, rightBlindSpot = 0f,
                 chargeStatus = 3f, chargerPower = kw + heat + 2.2f, batteryHeatPower = heat, chargeLimit = kw + 1.5f,
                 packVoltage = volts, packCurrent = -kw * 1000 / volts, powerLevel = 0f, packTMin = (6 + 24 * u).toFloat(),
                 nominalEnergyRemaining = nominal, ratedRange = rangeKm(nominal),
@@ -164,6 +188,7 @@ class DemoDataSource : IDataSource {
 
             val hot = max(0.0, (warm - 0.6) / 0.4)
             val packVoltage = (380 + sin(t * 0.2) * 5).toFloat()
+            val a = assist(phase)
             val packCurrent = if (braking) -speed * 1.2f else speed * 0.4f
             val kw = packVoltage * packCurrent / 1000
             val maxRegen = 60f
@@ -175,7 +200,7 @@ class DemoDataSource : IDataSource {
                 leftBlinker = left,
                 rightBlinker = right,
                 gear = 4f,
-                adasOn = true,
+                adasOn = a.adasOn,
                 leftBlindSpot = if (t % 23 < 3) 1f else 0f,
                 rightBlindSpot = if (t % 29 < 3) 1f else 0f,
                 fusedSpeedLimit = LIMITS[lap % LIMITS.size],
@@ -197,7 +222,7 @@ class DemoDataSource : IDataSource {
                 seatBeltFL = 2f,
                 seatBeltFR = if (opening == 1) 1f else 2f,
                 buckleStatus = 1f,
-                accSetSpeed = cruise(t) + 5,
+                accSetSpeed = a.set,
                 fullPackEnergy = 75f,
                 // A 2 km drive at about 160 Wh/km ends at 30 kWh, where the charge starts.
                 nominalEnergyRemaining = (30.32 - 0.32 * phase / CYCLE).toFloat(),
@@ -239,8 +264,11 @@ class DemoDataSource : IDataSource {
                 hvacFanLevel = 11f,
                 hvacPowerState = 1f,
                 powerLevel = max(-1f, min(1f, kw / if (kw >= 0) maxDischarge else maxRegen)) * 100,
-                selfdriveActive = true,
-                madsActive = true,
+                selfdriveActive = a.selfdrive,
+                experimentalMode = a.experimental,
+                commaConnected = a.comma,
+                madsActive = a.mads,
+                autosteerActive = a.autosteer,
             )
         }
     }

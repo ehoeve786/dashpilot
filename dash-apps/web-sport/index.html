@@ -526,7 +526,7 @@ const speedAngle = (v) => -135 + clamp(v, 0, 200) / 200 * 270;
   S.allWay = label(S.sign, 0, 70, [['ALL-WAY', 15, '#111111', 600, 1]]);
   S.allWayBg = el(S.sign, 'rect', { x: -40, y: 58, width: 80, height: 24, rx: 4, fill: '#FFFFFF' });
   S.sign.insertBefore(S.allWayBg, S.allWay);
-  S.stop = label(marks, 52, 200, [['', 32, TEXT, 600, 0], [' m', 20, SUB, 400, 0]]);
+  S.stop = label(marks, 52, 200, [['', 52, TEXT, 600, 0], [' m', 30, SUB, 400, 0]]);
 
   // Speed limit sign: round (Vienna convention), US "SPEED LIMIT" or Canada "MAXIMUM".
   S.limit = el(marks, 'g', { transform: 'translate(740 84)', opacity: 0 });
@@ -874,7 +874,6 @@ function placeDriveMarks() {
   if (!marks || box.width < 2) { fitTyres(); return; }
   fitDrivePanels();
   const u = innerHeight / 1080;
-  const large = View.large;
   marks.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
   const pt = speedo.createSVGPoint();
   pt.x = 410; pt.y = 390;
@@ -900,10 +899,17 @@ function placeDriveMarks() {
   const signY = panelTop + stopR;
   S.sign.setAttribute('transform', `translate(${lx.toFixed(1)} ${signY.toFixed(1)}) scale(${ks.toFixed(3)})`);
   S.stop.setAttribute('x', lx.toFixed(1));
-  const markBottom = Math.max(ly + lightH / 2, signY + stopR);
-  S.stop.setAttribute('y', (markBottom + 18 * u).toFixed(1));
-  S.stop.firstChild.setAttribute('font-size', (large ? 26 : 20) * u);
-  S.stop.lastChild.setAttribute('font-size', (large ? 18 : 15) * u);
+  // Sit the distance under the visible mark (the octagon is shorter than the light).
+  const signOn = Number(S.sign.getAttribute('opacity') || 0) > 0;
+  const lightOn = Number(S.light.getAttribute('opacity') || 0) > 0;
+  const markBottom = (lightOn || signOn)
+    ? Math.max(lightOn ? ly + lightH / 2 : -Infinity, signOn ? signY + stopR : -Infinity)
+    : ly + lightH / 2;
+  // Same val / unit pair as parked: 52u number, 30u unit. Clear the mark by 10u.
+  const numSize = 52 * u, unitSize = 30 * u, gap = 10 * u;
+  S.stop.firstChild.setAttribute('font-size', numSize);
+  S.stop.lastChild.setAttribute('font-size', unitSize);
+  S.stop.setAttribute('y', (markBottom + numSize / 2 + gap).toFixed(1));
   layoutDetailLeft();
   fitTyres();
 }

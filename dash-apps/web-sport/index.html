@@ -103,10 +103,13 @@ html, body {
 #tyresWrap { flex: 1 1 0; min-height: 0; position: relative; }
 #tyresWrap > svg { width: 100%; height: 100%; }
 #climate { display: none; }
-#lead { flex: none; height: calc(200 * var(--u)); flex-direction: row; align-items: center; justify-content: space-between; gap: calc(20 * var(--u)); }
-#lead #lDist { font-size: calc(36 * var(--u)); }
-#dStrip, #pStrip { flex: none; height: calc(110 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
-#pStrip { display: none; height: calc(128 * var(--u)); }
+#lead { flex: none; height: calc(200 * var(--u)); flex-direction: row; align-items: center; justify-content: space-between; gap: calc(16 * var(--u));
+        padding: calc(16 * var(--u)) calc(24 * var(--u)); min-width: 0; overflow: hidden; }
+#lead > div { min-width: 0; }
+#lead .xl { font-size: calc(64 * var(--u)); line-height: 1; white-space: nowrap; }
+#lead #lDist { font-size: calc(52 * var(--u)); line-height: 1.1; white-space: normal; }
+#dStrip, #pStrip { flex: none; height: calc(128 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
+#pStrip { display: none; }
 #root:not(.parked):not(.charging) #tyresWrap { overflow: hidden; }
 #tyres .tyreL text { text-anchor: end; }
 #tyres .tyreR text { text-anchor: start; }
@@ -141,13 +144,13 @@ html, body {
 #root.parked #rightBig { display: none !important; }
 .tile { background: #121419; border-radius: calc(24 * var(--u)); padding: calc(24 * var(--u)) calc(30 * var(--u));
         box-sizing: border-box; display: flex; flex-direction: column; gap: calc(12 * var(--u)); min-height: 0; }
-.cap { font-size: calc(24 * var(--u)); letter-spacing: calc(3 * var(--u)); color: #8B919A; font-weight: 600; }
-.row { display: flex; justify-content: space-between; font-size: calc(30 * var(--u)); color: #8B919A; }
+.cap { font-size: calc(30 * var(--u)); letter-spacing: calc(2 * var(--u)); color: #8B919A; font-weight: 600; line-height: 1.15; }
+.row { display: flex; justify-content: space-between; font-size: calc(34 * var(--u)); color: #8B919A; line-height: 1.15; }
 .row b, .val { color: #F2F4F7; font-weight: 600; }
-.val { font-size: calc(44 * var(--u)); white-space: nowrap; }
-.val small, .xl small { font-size: calc(26 * var(--u)); color: #8B919A; font-weight: 400; }
-.xl { font-size: calc(120 * var(--u)); font-weight: 600; line-height: 1.05; }
-.xl small { font-size: calc(46 * var(--u)); }
+.val { font-size: calc(52 * var(--u)); white-space: nowrap; line-height: 1.1; }
+.val small, .xl small { font-size: calc(30 * var(--u)); color: #8B919A; font-weight: 400; }
+.xl { font-size: calc(120 * var(--u)); font-weight: 600; line-height: 1; }
+.xl small { font-size: calc(30 * var(--u)); }
 .bar { height: calc(16 * var(--u)); background: #1B1E24; border-radius: calc(8 * var(--u)); overflow: hidden; display: flex; gap: calc(3 * var(--u)); }
 .bar > i { display: block; height: 100%; }
 #charge { display: none; flex: 1 1 0; min-width: 0; row-gap: calc(20 * var(--u)); column-gap: calc(56 * var(--u)); grid-template-rows: calc(60 * var(--u)) 1fr auto calc(150 * var(--u)); }
@@ -172,12 +175,13 @@ html, body {
 #cCurve svg { flex: 1; width: 100%; min-height: 0; }
 /* Title and legend share one line. */
 #cCurve .cap, #cCurve .legend { white-space: nowrap; }
-#charge #cCurve .legend { font-size: calc(18 * var(--u)); }
-.axis { display: flex; justify-content: space-between; font-size: calc(22 * var(--u)); color: #59606B; }
+#cCurve > .row { flex-wrap: wrap; align-items: baseline; gap: calc(6 * var(--u)) calc(16 * var(--u)); }
+#charge #cCurve .legend { font-size: calc(26 * var(--u)); }
+.axis { display: flex; justify-content: space-between; font-size: calc(28 * var(--u)); color: #59606B; }
 #cStrip { grid-area: strip; flex-direction: row; justify-content: space-around; align-items: center; }
 /* Charging is read from a distance: larger, brighter text than the shared tile styles. */
-#charge .cap { font-size: calc(28 * var(--u)); color: #B4BAC4; }
-#charge .row { font-size: calc(36 * var(--u)); color: #D0D5DC; align-items: baseline; }
+#charge .cap { font-size: calc(30 * var(--u)); color: #B4BAC4; }
+#charge .row { font-size: calc(36 * var(--u)); color: #D0D5DC; align-items: baseline; line-height: 1.1; }
 #charge .val { font-size: calc(54 * var(--u)); }
 #charge .val small { font-size: calc(32 * var(--u)); color: #B4BAC4; }
 #charge .axis, #charge .legend { font-size: calc(28 * var(--u)); color: #B4BAC4; }
@@ -280,7 +284,7 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
           <div class="pct"><div id="pRingSoc">--%</div><div class="sub"><span id="pDrainT"></span><span class="hint" id="pHintT"></span></div></div></div>
       </div>
       <svg id="climate" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet"></svg>
-      <div class="tile" id="lead"><div><div class="cap">LEAD CAR</div><div class="xl" style="font-size:calc(64 * var(--u)); white-space:nowrap"><span id="lGap">--</span><small> s gap</small></div></div>
+      <div class="tile" id="lead"><div><div class="cap">LEAD CAR</div><div class="xl"><span id="lGap">--</span><small> s gap</small></div></div>
         <div style="text-align:right"><div class="val" id="lDist">--</div><div class="row" id="lRel"></div><div class="row" id="lLanes"></div></div></div>
       <svg class="big" id="rightBig" viewBox="0 0 520 880" preserveAspectRatio="xMaxYMid meet"></svg>
     </div>
@@ -413,39 +417,40 @@ const blinkRight = buildBlinker($('blinkRight'), true);
 /* ── Left column: power, battery, pack ── */
 const P = { leftSx: 1 };
 function tile(svg, y, h) { return el(svg, 'rect', { x: 0, y, width: 440, height: h, rx: 24, fill: TILE }); }
-function caption(svg, x, y, s) { return label(svg, x, y, [[s, 18, SUB, 600, 3]]); }
+function caption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2]]); }
 (function buildLeft() {
   const svg = $('left');
   P.tiles = [tile(svg, 0, 280), tile(svg, 300, 280), tile(svg, 600, 280)];
   const g = P.body = el(svg, 'g');
   // Power: kW, and a bar from full regen (left) to full drive power (right).
-  P.caption = caption(g, 220, 42, 'POWER').firstChild;
-  label(g, 220, 122, [['0', 92, TEXT, 600, -3, 'pKw'], [' kW', 30, SUB, 400, 0]]);
-  el(g, 'rect', { x: 40, y: 192, width: 360, height: 16, rx: 8, fill: TRACK });
-  P.regen = el(g, 'rect', { y: 192, height: 16, rx: 8, fill: GREEN, width: 0, x: 220 });
-  P.drive = el(g, 'rect', { x: 220, y: 192, height: 16, rx: 8, fill: ACCENT, width: 0 });
-  el(g, 'rect', { x: 218, y: 184, width: 4, height: 32, rx: 2, fill: TEXT });
-  P.regenMax = label(g, 70, 244, [['', 22, GREEN, 600, 0]]).firstChild;
-  P.driveMax = label(g, 370, 244, [['', 22, ACCENT, 600, 0]]).firstChild;
-  P.torque = label(g, 220, 244, [['', 20, SUB, 600, 2], ['', 22, TEXT, 600, 0], ['', 18, SUB, 400, 0]]);
+  // Type is sized to match the parked cap / ring-% / val scale in this column.
+  P.caption = caption(g, 220, 46, 'POWER').firstChild;
+  label(g, 220, 148, [['0', 108, TEXT, 600, -3, 'pKw'], [' kW', 36, SUB, 400, 0]]);
+  el(g, 'rect', { x: 40, y: 204, width: 360, height: 18, rx: 9, fill: TRACK });
+  P.regen = el(g, 'rect', { y: 204, height: 18, rx: 9, fill: GREEN, width: 0, x: 220 });
+  P.drive = el(g, 'rect', { x: 220, y: 204, height: 18, rx: 9, fill: ACCENT, width: 0 });
+  el(g, 'rect', { x: 218, y: 196, width: 4, height: 34, rx: 2, fill: TEXT });
+  P.regenMax = label(g, 70, 256, [['', 32, GREEN, 600, 0]]).firstChild;
+  P.driveMax = label(g, 370, 256, [['', 32, ACCENT, 600, 0]]).firstChild;
+  P.torque = label(g, 220, 256, [['', 28, SUB, 600, 2], ['', 32, TEXT, 600, 0], ['', 26, SUB, 400, 0]]);
   // Battery: state of charge, estimated range, energy left.
-  caption(g, 220, 342, 'BATTERY');
-  label(g, 220, 418, [['0', 80, TEXT, 600, -2, 'pSoc'], ['%', 34, SUB, 400, 0]]);
-  el(g, 'rect', { x: 40, y: 470, width: 360, height: 14, rx: 7, fill: TRACK });
-  P.socFill = el(g, 'rect', { x: 40, y: 470, width: 0, height: 14, rx: 7, fill: GREEN });
-  P.range = label(g, 130, 532, [['≈ ', 24, SUB, 400, 0], ['0', 34, TEXT, 600, 0], [' km', 22, SUB, 400, 0]]);
-  P.kwh = label(g, 310, 532, [['0', 34, TEXT, 600, 0], [' kWh', 22, SUB, 400, 0]]);
+  caption(g, 220, 346, 'BATTERY');
+  label(g, 220, 448, [['0', 108, TEXT, 600, -2, 'pSoc'], ['%', 40, SUB, 400, 0]]);
+  el(g, 'rect', { x: 40, y: 508, width: 360, height: 16, rx: 8, fill: TRACK });
+  P.socFill = el(g, 'rect', { x: 40, y: 508, width: 0, height: 16, rx: 8, fill: GREEN });
+  P.range = label(g, 105, 560, [['≈ ', 36, SUB, 400, 0], ['0', 52, TEXT, 600, 0], [' km', 32, SUB, 400, 0]]);
+  P.kwh = label(g, 335, 560, [['0', 52, TEXT, 600, 0], [' kWh', 32, SUB, 400, 0]]);
   // Pack: voltage, current, temperature range, battery coolant inlet, cell voltage spread.
-  caption(g, 130, 636, 'VOLTAGE');
-  caption(g, 310, 636, 'CURRENT');
-  caption(g, 130, 724, 'PACK TEMP');
-  caption(g, 310, 724, 'COOLANT IN');
+  caption(g, 105, 632, 'VOLTAGE');
+  caption(g, 335, 632, 'CURRENT');
+  caption(g, 105, 722, 'PACK TEMP');
+  caption(g, 335, 722, 'COOLANT IN');
   caption(g, 220, 812, 'CELLS');
-  P.volt = label(g, 130, 674, [['0', 36, TEXT, 600, 0], [' V', 22, SUB, 400, 0]]);
-  P.amp = label(g, 310, 674, [['0', 36, TEXT, 600, 0], [' A', 22, SUB, 400, 0]]);
-  P.temp = label(g, 130, 762, [['0', 36, TEXT, 600, 0], ['–', 30, SUB, 400, 0], ['0', 36, TEXT, 600, 0], ['°', 30, SUB, 400, 0]]);
-  P.coolant = label(g, 310, 762, [['--', 36, TEXT, 600, 0], ['°', 30, SUB, 400, 0]]);
-  P.cells = label(g, 220, 848, [['--', 30, TEXT, 600, 0], ['', 20, SUB, 400, 0], ['', 30, TEXT, 600, 0], ['', 20, SUB, 400, 0]]);
+  P.volt = label(g, 105, 680, [['0', 52, TEXT, 600, 0], [' V', 32, SUB, 400, 0]]);
+  P.amp = label(g, 335, 680, [['0', 52, TEXT, 600, 0], [' A', 32, SUB, 400, 0]]);
+  P.temp = label(g, 105, 770, [['0', 52, TEXT, 600, 0], ['–', 40, SUB, 400, 0], ['0', 52, TEXT, 600, 0], ['°', 40, SUB, 400, 0]]);
+  P.coolant = label(g, 335, 770, [['--', 52, TEXT, 600, 0], ['°', 40, SUB, 400, 0]]);
+  P.cells = label(g, 220, 858, [['--', 40, TEXT, 600, 0], ['', 28, SUB, 400, 0], ['', 40, TEXT, 600, 0], ['', 28, SUB, 400, 0]]);
 })();
 
 /* ── Speedometer ── */
@@ -639,7 +644,7 @@ const C = {};
 
 /* ── Large size: a few values per side, sized to read from a mounted phone ── */
 const B = { tyres: {} };
-function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 26, SUB, 600, 3]]); }
+function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2]]); }
 (function buildBig() {
   const L = $('leftBig');
   const tileL = (y, h) => el(L, 'rect', { x: 0, y, width: 500, height: h, rx: 28, fill: TILE });
@@ -677,10 +682,10 @@ function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 26, SUB, 600, 3
     B.tyres[w] = label(Rg, x, y, [['--', 80, DIM, 600, -2]]).firstChild;
   });
   rule(586);
-  B.climateCaption = label(Rg, 260, 630, [['CLIMATE', 24, SUB, 600, 2]]).firstChild;
+  B.climateCaption = label(Rg, 260, 630, [['CLIMATE', 36, SUB, 600, 2]]).firstChild;
   B.tempL = label(Rg, 134, 722, [['--', 80, TEXT, 600, -2], ['', 48, SUB, 400, 0]]);
   B.tempR = label(Rg, 386, 722, [['--', 80, TEXT, 600, -2], ['', 48, SUB, 400, 0]]);
-  B.fan = label(Rg, 260, 824, [['', 34, TEXT, 600, 1], ['', 34, SUB, 600, 1]]);
+  B.fan = label(Rg, 260, 824, [['', 36, TEXT, 600, 1], ['', 36, SUB, 600, 1]]);
 })();
 
 // The large cards are drawn for a narrow viewBox. Stretch the tiles to the column and keep the

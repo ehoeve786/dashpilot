@@ -1201,8 +1201,11 @@ function render(c) {
   S.speed.setAttribute('fill', over >= 0.5 ? RED : TEXT);
   setText(S.unit, imperial ? 'mph' : 'km/h');
   const setSpeed = num(c.accSetSpeed, 0);
-  S.set.setAttribute('opacity', clamp(setSpeed, 0, 1));
-  S.marker.setAttribute('opacity', clamp(setSpeed, 0, 1));
+  // LATERAL is MADS without cruise, and a hidden badge is disengaged. A remembered
+  // set speed is not a cruise setting in either case, so the pill and dial marker stay off.
+  const showSet = engaged && engaged[0] !== 'LATERAL' && setSpeed > 0.5 && setSpeed < 255;
+  S.set.setAttribute('opacity', showSet ? 1 : 0);
+  S.marker.setAttribute('opacity', showSet ? 1 : 0);
   S.marker.setAttribute('transform', `rotate(${speedAngle(setSpeed).toFixed(2)})`);
   S.setPill.setAttribute('fill', engaged ? engaged[1] : '#262A31');
   setText(S.setValue, String(Math.round(setSpeed)));

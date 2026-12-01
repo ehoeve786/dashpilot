@@ -28,8 +28,8 @@
   /* Parked ring: the % / drain / hint block sits under the top bar, the 270° arc fills what is
      left down to the strip, and neither may cross the side panels. 0.914 is the painted arc
      (centreline top to the round end caps) over the diameter; 1.06 is the stroke past the centreline. */
-  --park-text: calc(108 * var(--u));
-  --ring-park-v: calc((100vh - 172 * var(--u) - 142 * var(--u) - var(--park-text) - 38 * var(--u)) / 0.914);
+  --park-text: calc(128 * var(--u));
+  --ring-park-v: calc((100vh - 172 * var(--u) - 150 * var(--u) - var(--park-text) - 38 * var(--u)) / 0.914);
   --ring-park-h: calc((var(--park-free) - 24 * var(--u)) / 1.06);
   --ring-park: min(var(--ring-park-v), var(--ring-park-h));
   --ring-charge: calc(700 * var(--u));
@@ -106,7 +106,8 @@ html, body {
 #lead { flex: none; height: calc(200 * var(--u)); flex-direction: row; align-items: center; justify-content: space-between; gap: calc(20 * var(--u)); }
 #lead #lDist { font-size: calc(36 * var(--u)); }
 #dStrip, #pStrip { flex: none; height: calc(110 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
-#pStrip { display: none; }
+#pStrip { display: none; height: calc(128 * var(--u)); }
+#root:not(.parked):not(.charging) #tyresWrap { overflow: hidden; }
 #root.parked #pStrip { display: flex; }
 #root.parked #dStrip, #root.charging #dStrip, #root.parked #lead { display: none; }
 #car3dCanvas { position: absolute; pointer-events: none; }
@@ -122,6 +123,18 @@ html, body {
 #kTrip { flex: 1; justify-content: space-around; padding: calc(14 * var(--u)) calc(30 * var(--u)); gap: calc(4 * var(--u)); }
 #kTrip .xl { font-size: calc(56 * var(--u)); }
 #kTrip .row { font-size: calc(26 * var(--u)); }
+/* Parked: larger type so the phone-sized panels fill and stay readable, without clipping. */
+#root.parked .tile { padding: calc(14 * var(--u)) calc(24 * var(--u)); gap: calc(8 * var(--u)); }
+#root.parked .cap { font-size: calc(30 * var(--u)); letter-spacing: calc(2 * var(--u)); line-height: 1.15; }
+#root.parked .row { font-size: calc(34 * var(--u)); line-height: 1.15; }
+#root.parked .val { font-size: calc(52 * var(--u)); line-height: 1.1; }
+#root.parked .val small, #root.parked .xl small { font-size: calc(30 * var(--u)); }
+#root.parked .xl { font-size: calc(120 * var(--u)); line-height: 1; }
+#root.parked #kTrip { flex: 1 1 auto; min-height: min-content; padding: calc(10 * var(--u)) calc(24 * var(--u)); gap: calc(3 * var(--u)); }
+#root.parked #kTrip .xl { font-size: calc(56 * var(--u)); }
+#root.parked #kTrip .row { font-size: calc(32 * var(--u)); }
+#root.parked #parkRing .pct { font-size: calc(86 * var(--u)); }
+#root.parked #parkRing .sub { font-size: calc(32 * var(--u)); }
 #root.parked #right > #tyresWrap, #root.parked #tyres, #root.parked #car3dCanvas { visibility: visible !important; }
 #root.parked #rightBig { display: none !important; }
 .tile { background: #121419; border-radius: calc(24 * var(--u)); padding: calc(24 * var(--u)) calc(30 * var(--u));
@@ -690,7 +703,20 @@ function fitDrivePanels() {
 
 /* Speed-limit sign and traffic light start on the side-panel top line, beside the arc's
    upper corners and outside the ring. Sized in screen units. */
+// Parked typres viewBox matches the ring. Drive uses a tighter box so the car and
+// psi scale up to fill the space above the lead-car panel, without a per-label shrink.
+const TYRES_VB_PARK = '0 -60 460 630';
+const TYRES_VB_DRIVE = '0 85 460 340';
+function fitTyres() {
+  const svg = $('tyres'), root = $('root');
+  if (!svg || !root) return;
+  const parked = root.classList.contains('parked') || root.classList.contains('charging');
+  svg.setAttribute('viewBox', parked ? TYRES_VB_PARK : TYRES_VB_DRIVE);
+  if (window.car3d && typeof window.car3d.refit === 'function') window.car3d.refit();
+}
+
 function placeDriveMarks() {
+  fitTyres();
   const marks = $('driveMarks');
   const speedo = $('speedo');
   const box = speedo.getBoundingClientRect();

@@ -292,6 +292,7 @@
     }
   }
 
+  let fitKey = '';
   function fit() {
     const r = wrap.getBoundingClientRect();
     const vb = panel.viewBox.baseVal;
@@ -301,6 +302,10 @@
     // Keep the car (viewBox 230, 255) at the centre of the canvas, lined up with the SVG.
     const svgLeft = (r.width - vbW * s) / 2, svgTop = (r.height - vbH * s) / 2;
     const carX = svgLeft + (230 - vbX) * s, carY = svgTop + (255 - vbY) * s;
+    // setSize reallocates the canvas and forces a WebGL frame: skip it when nothing moved.
+    const key = [carX - w / 2, carY - h / 2, w, h].map((v) => v.toFixed(1)).join(',');
+    if (key === fitKey) return;
+    fitKey = key;
     canvas.style.left = (carX - w / 2) + 'px';
     canvas.style.top = (carY - h / 2) + 'px';
     canvas.style.width = w + 'px';

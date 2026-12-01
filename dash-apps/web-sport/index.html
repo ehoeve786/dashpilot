@@ -448,10 +448,10 @@ function caption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2]])
   caption(g, 318, 602, 'CELLS').classList.add('packCells');
   P.volt = label(g, 80, 664, [['0', 52, TEXT, 600, 0], [' V', 32, SUB, 400, 0]]);
   P.amp = label(g, 234, 664, [['0', 52, TEXT, 600, 0], [' A', 32, SUB, 400, 0]]);
-  P.cellsHi = label(g, 318, 664, [['--', 52, TEXT, 600, 0]]);
-  P.cellsHi.classList.add('packCells');
-  P.cellsLo = label(g, 318, 712, [['', 52, TEXT, 600, 0]]);
-  P.cellsLo.classList.add('packCells');
+  P.cellsMin = label(g, 318, 664, [['--', 52, TEXT, 600, 0]]);
+  P.cellsMin.classList.add('packCells');
+  P.cellsMax = label(g, 318, 712, [['', 52, TEXT, 600, 0]]);
+  P.cellsMax.classList.add('packCells');
   P.cellsDelta = label(g, 318, 752, [['', 32, SUB, 400, 0]]);
   P.cellsDelta.classList.add('packCells');
   caption(g, 105, 802, 'PACK TEMP');
@@ -1030,6 +1030,21 @@ function placeDriveMarks() {
   fitTyres();
 }
 
+// placeDriveMarks measures the page (a forced layout), searches for the stop-distance spot and refits the tyres and the
+// 3D car. Run it only when something that moves those changed: the window, the mode or size, which mark shows, the
+// fonts, or the shape of a label. Digits are tabular, so a reading that keeps its shape keeps its width and ink.
+const shape = (s) => String(s || '').replace(/\d/g, '0');
+let layoutSig = '';
+function relayout(force) {
+  const sig = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', $('root').className, $('leftWrap').className,
+    S.sign.getAttribute('opacity'), S.light.getAttribute('opacity'), S.allWay.getAttribute('opacity'),
+    shape(S.stop.textContent), shape($('pKw').textContent), shape(P.regenMax.textContent), shape(P.driveMax.textContent),
+    shape(P.torque.textContent), ...Object.values(T.wheels).map((r) => shape(r.g.textContent))].join('|');
+  if (!force && sig === layoutSig) return;
+  layoutSig = sig;
+  placeDriveMarks();
+}
+
 /* ── Size. "Aa" switches between the detailed layout and the large one; the choice is kept.
       Large: tap the left side for its detail, tap again to return. The right side is one panel. ── */
 const View = { large: false, leftDetail: false };
@@ -1044,7 +1059,7 @@ function applyView() {
   S.gearRow.setAttribute('transform', `translate(0 248) scale(${large ? 1.28 : 1})`);
   // The set-speed pill sits between the dial's 0 and 200, above the gear row.
   S.set.setAttribute('transform', large ? 'translate(0 158) scale(1.02)' : 'translate(0 164)');
-  placeDriveMarks();
+  relayout(true);
 }
 (function initView() {
   const size = stored('sportSize');
@@ -1060,8 +1075,10 @@ function applyView() {
     applyView();
   });
   window.addEventListener('resize', () => {
-    if (!$('root').classList.contains('parked') && !$('root').classList.contains('charging')) placeDriveMarks();
+    if (!$('root').classList.contains('parked') && !$('root').classList.contains('charging')) relayout(true);
   });
+  // Inter arriving changes every measured width and ink.
+  if (document.fonts) document.fonts.ready.then(() => relayout(true));
   $('leftWrap').addEventListener('click', () => {
     if (!View.large || Mode.now !== 'drive') return;
     View.leftDetail = !View.leftDetail;
@@ -1076,7 +1093,13 @@ const Mode = { now: '', ready: false, view: 2 };
 function json(key) { try { return JSON.parse(stored(key)); } catch (_) { return null; } }
 let Trip = json('sportTrip'), Park = json('sportPark'), Sess = json('sportCharge'), Last = json('sportLast');
 if (Trip && Trip.eng == null) Trip.eng = 0;
+if (Park && Park.odo === undefined) Park = null;  // an older record without its odometer cannot be checked for a drive since
 const psi = (c, w) => num(c['tpmsPressure' + w], -1) * 14.5038;  // < 0: not reported
+// Units: the app sends the odometer in miles and pack / coolant / cabin / outside temperatures in °F when isImperial;
+// egoSpeed, accSetSpeed and the speed limit are in the display unit. Rated range, tyre temperatures and distances
+// (lead, stop line) stay metric. Trip, park and last-trip records keep kilometres so a unit switch does not skew them.
+const odoKm = (c) => num(c.odometer, 0) / (c.isImperial ? 0.621371 : 1);
+const toC = (t, imperial) => (imperial ? (t - 32) / 1.8 : t);
 const fmtDur = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
 const fmtClock = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
@@ -1092,8 +1115,8 @@ function updateMode(c, soc, rangeKm) {
   const now = Date.now();
   // A trip whose odometer went backwards, or further than 300 km/h since it started, began on another car's
   // odometer (the demo's, kept in storage or still on screen when the DashKit connected): start a new one.
-  if (Trip && Trip.odo && num(c.odometer, 0) > 0) {
-    const km = c.odometer - Trip.odo;
+  if (Trip && Trip.odo && odoKm(c) > 0) {
+    const km = odoKm(c) - Trip.odo;
     if (km < -0.5 || km > (now - Trip.t0) / 3600000 * 300 + 1) Trip = null;
   }
   // A real frame with the pack's energy in it: page load or a change.
@@ -1102,17 +1125,23 @@ function updateMode(c, soc, rangeKm) {
     Mode.ready = true;
     // The trip that just ended: distance and energy from the odometer and the pack's own count.
     if (Mode.now === 'drive' && Trip && Trip.odo) {
-      const km = num(c.odometer, 0) - Trip.odo;
+      const km = odoKm(c) - Trip.odo;
       if (km > 0.1) { Last = { km, ms: now - Trip.t0, kwh: Trip.nom - num(c.nominalEnergyRemaining, 0) }; store('sportLast', JSON.stringify(Last)); }
     }
     // A new trip, park or charge starts on a change; on page load the stored one goes on (a swipe rebuilds the page).
     if (mode === 'drive' && (!load || !Trip || now - Trip.last > 600000)) Trip = null;
-    if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm }; store('sportPark', JSON.stringify(Park)); }
+    if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
     if (mode === 'charging' && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues the session
       Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
   }
-  if (mode === 'drive' && !Trip && num(c.odometer, 0) > 0 && num(c.fullPackEnergy, 0) > 0)
-    Trip = { t0: now, odo: c.odometer, nom: num(c.nominalEnergyRemaining, 0), p: null, last: 0, mov: 0, eng: 0 };
+  // The stored park goes on across a page load only if the car has not moved since: the dash may have been closed (or
+  // another dashboard shown) for a whole drive. The odometer can arrive after the first frame; take it then.
+  if (mode === 'parked' && Park && Mode.ready && odoKm(c) > 0) {
+    if (!Park.odo) { Park.odo = odoKm(c); store('sportPark', JSON.stringify(Park)); }
+    else if (Math.abs(odoKm(c) - Park.odo) > 0.5) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
+  }
+  if (mode === 'drive' && !Trip && odoKm(c) > 0 && num(c.fullPackEnergy, 0) > 0)
+    Trip = { t0: now, odo: odoKm(c), nom: num(c.nominalEnergyRemaining, 0), p: null, last: 0, mov: 0, eng: 0 };
   if (mode === 'drive' && Trip) {  // seconds moving, and of those with openpilot driving
     const dt = Mode.at ? clamp((now - Mode.at) / 1000, 0, 1) : 0;
     if (num(c.egoSpeed, 0) > 1) { Trip.mov = (Trip.mov || 0) + dt; if (c.selfdriveActive) Trip.eng = (Trip.eng || 0) + dt; }
@@ -1125,7 +1154,7 @@ function updateMode(c, soc, rangeKm) {
   Mode.now = mode;
   $('root').classList.toggle('parked', mode === 'parked');
   $('root').classList.toggle('charging', mode === 'charging');
-  requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); placeDriveMarks(); });  // the 3D car refits; the sign follows the panels
+  requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); relayout(); });  // the 3D car refits; the sign follows the panels
 }
 
 // Per wheel: change since the trip started (psi), a slow leak (lower than the others' change: warm-up raises all
@@ -1158,7 +1187,7 @@ function blindSpot(side, v) {
 // and the trip so far.
 let effNow = NaN;  // instant Wh per km (or mi), smoothed over about a second
 function renderDrive(c, imperial) {
-  const d = num(c.leadDist, 0), v = num(c.egoSpeed, 0) / 3.6, rel = num(c.leadRelSpeed, 0) * 3.6;
+  const d = num(c.leadDist, 0), v = num(c.egoSpeed, 0) / (imperial ? 2.236936 : 3.6), rel = num(c.leadRelSpeed, 0) * 3.6;
   const gap = d > 0 && v > 1 ? d / v : 0, mi = imperial ? 0.621371 : 1;
   setText($('lGap'), gap ? gap.toFixed(1) : '--');
   const gapColor = !gap ? DIM : gap < 1 ? RED : gap < 1.5 ? AMBER : GREEN;
@@ -1183,7 +1212,7 @@ function renderDrive(c, imperial) {
   B.leadSub.firstChild.setAttribute('fill', d > 0 ? TEXT : DIM);
   setText(B.leadSub.lastChild, $('lRel').textContent ? (gap ? '  ·  ' : '') + $('lRel').textContent : '');
   // Trip: the odometer reads 0 until its frame arrives; ignore that instead of counting back to 0.
-  const odo = num(c.odometer, 0);
+  const odo = odoKm(c);
   const km = Trip && Trip.odo && odo > 0 ? Math.max(0, odo - Trip.odo) : 0, ms = Trip && Trip.t0 ? Date.now() - Trip.t0 : 0;
   setText($('dKm'), (km * mi).toFixed(1));
   setText($('dTime'), (imperial ? ' mi · ' : ' km · ') + fmtDur(ms));
@@ -1234,7 +1263,7 @@ function renderParked(c, soc, rangeKm, imperial) {
   setText($('pHintT'), cause ? ' · ' + cause : '');
   setText($('kRange'), dist(rangeKm));
   const odo = num(c.odometer, 0);
-  setText($('pOdo'), odo > 0 ? String(Math.round(imperial ? odo * 0.621371 : odo)) : '--');
+  setText($('pOdo'), odo > 0 ? String(Math.round(odo)) : '--');  // already in the display unit
   setText($('pOdoU'), imperial ? ' mi' : ' km');
   const parkedH = Park ? (Date.now() - Park.t0) / 3600000 : 0;
   setText($('pRate'), parkedH >= 1 && drain >= 1 ? (drain / parkedH * 24).toFixed(1) : '--');
@@ -1327,11 +1356,11 @@ function renderCharge(c, soc, rangeKm, imperial) {
     setText($(t), kw(x));
     $(bar).style.flex = x.toFixed(2);
   });
-  const lim = num(c.chargeLimit, 0), cold = heat > 0 && num(c.packTMin, 99) < 20;
+  const lim = num(c.chargeLimit, 0), cold = heat > 0 && toC(num(c.packTMin, 99), imperial) < 20;
   setText($('gLim'), cold ? 'Cold battery' : lim > 0 && b >= lim - 2 ? 'Battery' : ch > 0 ? 'Charger' : '--');
   // What the battery takes, and the pack temperature that sets it.
-  const pT0 = num(c.packTMin, 0), pT1 = num(c.packTMax, 0);
-  setText($('gLimSub'), [lim > 0 ? 'Up to ' + Math.round(lim) + ' kW' : '', pT1 ? 'pack ' + Math.round(pT0) + '–' + Math.round(pT1) + '°C' : ''].filter(Boolean).join(' · '));
+  const pT0 = num(c.packTMin, 0), pT1 = num(c.packTMax, 0), deg = imperial ? '°F' : '°C';
+  setText($('gLimSub'), [lim > 0 ? 'Up to ' + Math.round(lim) + ' kW' : '', pT1 ? 'pack ' + Math.round(pT0) + '–' + Math.round(pT1) + deg : ''].filter(Boolean).join(' · '));
   // Arc: dim green is where the session started, bright green what it added.
   const buf = num(c.energyBuffer, 0);
   const soc0 = clamp(Math.max(0, S2.nom - buf) / Math.max(0.01, num(c.fullPackEnergy, 0) - buf) * 100, 0, soc), add = soc - soc0;
@@ -1350,7 +1379,7 @@ function renderCharge(c, soc, rangeKm, imperial) {
   $('bSocBar').style.width = soc.toFixed(1) + '%';
   setText($('hKw'), kw(heat));
   const tmin = num(c.packTMin, 0), tmax = num(c.packTMax, 0), vmin = num(c.cellVoltMin, 0), vmax = num(c.cellVoltMax, 0);
-  setText($('hPack'), tmax ? Math.round(tmin) + '–' + Math.round(tmax) + '°C' : '--');
+  setText($('hPack'), tmax ? Math.round(tmin) + '–' + Math.round(tmax) + deg : '--');
   setText($('hCells'), vmax ? vmin.toFixed(2) + '–' + vmax.toFixed(2) + ' V' : '--');
   setText($('hTake'), lim > 0 ? Math.round(lim) + ' kW' : '--');
   // Session: energy from the change in the pack's own count, range from the car's rated range; the charger's share
@@ -1473,8 +1502,8 @@ function render(c) {
   setText(P.coolant.firstChild, coolant !== 0 ? String(Math.round(coolant)) : '--');
   const vMin = num(c.cellVoltMin, 0), vMax = num(c.cellVoltMax, 0);
   const hasCells = vMin > 0 && vMax > 0;
-  setText(P.cellsHi.firstChild, hasCells ? vMin.toFixed(3) : '--');
-  setText(P.cellsLo.firstChild, hasCells ? vMax.toFixed(3) : '');
+  setText(P.cellsMin.firstChild, hasCells ? vMin.toFixed(3) : '--');
+  setText(P.cellsMax.firstChild, hasCells ? vMax.toFixed(3) : '');
   setText(P.cellsDelta.firstChild, hasCells ? `V · Δ${Math.round((vMax - vMin) * 1000)} mV` : '');
   // Large size, left side
   setText(B.powerCaption, charging ? 'CHARGING' : 'POWER');
@@ -1547,9 +1576,11 @@ function render(c) {
     S.badgeRect.setAttribute('width', w);
     // Horizontally on the dial centre. Vertically halfway between the painted ink of
     // the 100 label and the speed digits, not their em boxes (those sit above the glyphs).
-    const hundred = glyphInk(S.dial[5], '100');
-    const digits = glyphInk(S.speed, S.speed.textContent || '0');
+    const badgeKey = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', $('root').className, shape(S.speed.textContent)].join('|');
+    const hundred = badgeKey !== S.badgeKey && glyphInk(S.dial[5], '100');
+    const digits = hundred && glyphInk(S.speed, S.speed.textContent || '0');
     if (hundred && digits) {
+      S.badgeKey = badgeKey;
       const mid = (hundred.bottom + digits.top) / 2;
       const speedo = $('speedo');
       const box = speedo.getBoundingClientRect();
@@ -1571,7 +1602,6 @@ function render(c) {
   S.sign.setAttribute('opacity', isSign ? 1 : 0);
   S.allWay.setAttribute('opacity', tc === 14 ? 1 : 0);
   S.allWayBg.setAttribute('opacity', tc === 14 ? 1 : 0);
-  S.stop.setAttribute('y', isSign ? (tc === 14 ? 186 : 166) : 200);
   const lit = { 1: [0, RED], 3: [1, AMBER], 2: [2, GREEN] }[light];
   S.lamps.forEach((l, i) => l.setAttribute('fill', lit && lit[0] === i ? lit[1] : '#22262D'));
   S.stop.setAttribute('opacity', hasStop ? 1 : 0);
@@ -1589,7 +1619,6 @@ function render(c) {
   S.signUs.setAttribute('display', sign === 1 ? 'inline' : 'none');
   S.signCa.setAttribute('display', sign === 2 ? 'inline' : 'none');
   setText(S.limitRound, lim); setText(S.limitUs, lim); setText(S.limitCa, lim);
-  placeDriveMarks();
 
   // Tyres (native values are bar / °C / V; pressure shows in psi). Driving: the change since the trip started, amber
   // or red for a tyre losing air against the others or running hot. Parked: the sensor batteries instead.
@@ -1614,7 +1643,7 @@ function render(c) {
     if (st.low) warn.push([w + ' LOW', st.low]);
     if (st.hot) warn.push([w + ' HOT', st.hot]);
   }
-  fitTyres();
+  relayout();
   $('chipTyre').classList.toggle('on', warn.length > 0);
   if (warn.length) {
     setText($('chipTyre'), 'TYRE ' + warn.map((x) => x[0]).join(' · '));
@@ -1709,7 +1738,7 @@ NATIVE_KEYS.push('mirrorFoldedL', 'mirrorFoldedR');
 for (const s of ['FL', 'FR', 'RL', 'RC', 'RR']) NATIVE_KEYS.push('seatHeat' + s, 'seatBelt' + s);
 NATIVE_KEYS.push('cellVoltMin', 'cellVoltMax', 'coolantBatIn', 'outsideTemp', 'cabinTemp', 'cabinHumidity', 'wheelTorque',
   'accelLong', 'accelLat', 'accelPedal', 'chargeStatus', 'chargeLimit', 'trafficControlType', 'batteryHeatPower', 'dashkitKickdown', 'ratedRange',
-  'chargerPower', 'lvVoltage', 'lvPower', 'userPresent', 'dashkitPreheat', 'leadDist', 'leadRelSpeed');
+  'chargerPower', 'lvVoltage', 'lvPower', 'userPresent', 'dashkitPreheat', 'leadDist', 'leadRelSpeed', 'leadLeftDist', 'leadRightDist');
 window.onCarStateUpdate = function () {
   // One call for every value; an app without it gets them a getter at a time.
   const json = readNative('getStateJson', null);

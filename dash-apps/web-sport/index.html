@@ -1141,16 +1141,17 @@ function render(c) {
   // Speedometer
   glideTo('speed', speed);
   const over = clamp((speed - (limit + 2)) / 3, 0, 1) * Math.min(1, limit);
-  // MADS is COMMA_mads (a fork's lateral). Stock Autosteer is DAS_autopilotState ACTIVE_*.
-  // MADS wins if both are set. A comma that is only present, or only in experimental mode, stays hidden.
-  // CHILL / EXPERIMENTAL need cruise actually controlling: stock adasOn, or COMMA_active with a real
-  // set speed (not 0 and not 255, which is openpilot's unset value).
+  // MADS is COMMA_mads. Comma cruise is COMMA_active plus a real vCruise (not 0 or 255).
+  // Those bits are independent: iqpilot leaves MADS set when it also runs longitudinal.
+  // A real comma cruise shows the personality even with MADS on. LATERAL is MADS alone.
   const setSp = num(c.accSetSpeed, 0), realSet = setSp > 0.5 && setSp < 255;
   const stockCruise = c.adasOn && !c.autosteerActive;
   const commaCruise = c.selfdriveActive && c.commaConnected && realSet;
-  const engaged = c.madsActive ? ['LATERAL', CYAN]
-    : c.autosteerActive ? ['AUTOPILOT', AMBER]
-    : (stockCruise || commaCruise) ? (c.commaConnected ? (c.experimentalMode ? ['EXPERIMENTAL', PURPLE] : ['CHILL', GREEN]) : ['TACC', BLUE])
+  const personality = c.experimentalMode ? ['EXPERIMENTAL', PURPLE] : ['CHILL', GREEN];
+  const engaged = c.autosteerActive ? ['AUTOPILOT', AMBER]
+    : commaCruise ? personality
+    : c.madsActive ? ['LATERAL', CYAN]
+    : stockCruise ? (c.commaConnected ? personality : ['TACC', BLUE])
     : null;
   S.arcCruise.setAttribute('opacity', engaged ? 1 : 0);
   S.arcCruise.setAttribute('stroke', engaged ? engaged[1] : BLUE);

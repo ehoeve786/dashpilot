@@ -148,6 +148,37 @@ void ap_ready_not_engaged_stays_off(const std::string& dbc) {
     CHECK(dec.state().selfdriveActive == 0);
 }
 
+// MADS (bit 3) stays set when iqpilot longitudinal engages. Long is bit 0 plus a real
+// vCruise, not the MADS bit. The UI shows the personality for this frame, and LATERAL
+// only when MADS is on without that cruise.
+void mads_plus_comma_cruise_shows_personality(const std::string& dbc) {
+    VehicleDecoder chill({dbc, dbc}, {0, 1}, "dashkit");
+    uint8_t frame[8] = {0x09, 80, 0, 0, 0, 0, 0, 0};  // active + mads, 80 km/h, bit 1 off
+    chill.updateFrame(1, 0x7F0, frame, 8);
+    chill.updateMapper();
+    CHECK(chill.state().madsActive == 1);
+    CHECK(chill.state().selfdriveActive == 1);
+    CHECK(chill.state().accSetSpeed == 80);
+    CHECK(chill.state().experimentalMode == 0);
+    CHECK(chill.state().commaConnected == 1);
+
+    VehicleDecoder experimental({dbc, dbc}, {0, 1}, "dashkit");
+    frame[0] = 0x0B;  // active + experimental + mads
+    experimental.updateFrame(1, 0x7F0, frame, 8);
+    experimental.updateMapper();
+    CHECK(experimental.state().madsActive == 1);
+    CHECK(experimental.state().selfdriveActive == 1);
+    CHECK(experimental.state().experimentalMode == 1);
+
+    VehicleDecoder lateral({dbc, dbc}, {0, 1}, "dashkit");
+    uint8_t only[8] = {0x08, 255, 0, 0, 0, 0, 0, 0};  // mads, vCruise unset, not active
+    lateral.updateFrame(1, 0x7F0, only, 8);
+    lateral.updateMapper();
+    CHECK(lateral.state().madsActive == 1);
+    CHECK(lateral.state().selfdriveActive == 0);
+    CHECK(lateral.state().accSetSpeed == 0);
+}
+
 void comma_engaged_needs_a_real_set_speed(const std::string& dbc) {
     VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
     uint8_t comma[8] = {0x03, 80, 0, 0, 0, 0, 0, 0};  // active + experimental, 80 km/h
@@ -213,6 +244,7 @@ int main(int argc, char** argv) {
     comma_presence_follows_the_frame_stream(dbc);
     ap_ready_not_engaged_stays_off(dbc);
     comma_engaged_needs_a_real_set_speed(dbc);
+    mads_plus_comma_cruise_shows_personality(dbc);
     std::string party = argv[1];
     const auto slash = party.find_last_of('/');
     if (slash != std::string::npos) party = party.substr(0, slash) + "/tesla_legacy_model_y_party.dbc";

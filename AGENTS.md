@@ -2,7 +2,7 @@
 
 Onboarding for work on the **ehoeve786/dashpilot** fork. Do not treat this as guidance for upstream `softwiredtech/dashpilot`.
 
-Lives on all fork branches except the main mirror. The fork's `main` only syncs with upstream `main`; do not commit this file there.
+Lives on all fork branches except main and branches heading open upstream PRs. The fork's `main` only syncs with upstream `main`; do not commit this file there.
 
 ## Purpose
 
@@ -30,7 +30,7 @@ Every path below exists in the tree (generated and vendored build outputs, `node
 
 ```
 .
-├── AGENTS.md                          # this file (all fork branches except the main mirror)
+├── AGENTS.md                          # this file (all fork branches except main and branches heading open upstream PRs)
 ├── README.md                          # project overview, data sources, how to build
 ├── LICENSE                            # MIT, Softwired Technologies Ltd.
 ├── banner.jpg                         # README hero
@@ -186,9 +186,9 @@ Earlier Sport work on the same daily line (parked/charge layouts, trip bar, DAS_
 
 ## Conventions for agents
 
-- **Keep AGENTS.md current.** Every commit that changes this repo must update `AGENTS.md` in the same commit so it stays current with the work, key files, features, issues, and conventions. This file lives on all fork branches except the `main` mirror.
-- **Fork only.** No upstream pushes, PRs, or workflow reruns. No force-push. Do not push this file (or feature work) to `main`.
-- **Branch flow.** Commit Sport UI on `ccr-42a70bfe-3hkk7o` (pull the tip first). Merge into `comma-via-dashkit` only with an explicit owner approval and a short message (e.g. `Merge centered power bar`). If the merge conflicts, stop and report. Do not merge daily into other branches just to carry this file; add or update `AGENTS.md` as its own commit on each branch when the owner asks.
+- **Keep AGENTS.md current.** Every commit that changes this repo must update `AGENTS.md` in the same commit so it stays current with the work, key files, features, issues, and conventions. This file lives on all fork branches except `main` and branches heading open upstream PRs.
+- **Fork only.** No upstream pushes, PRs, or workflow reruns. No force-push. Do not push this file (or feature work) to `main`. Never touch a fork branch that is heading a clean open upstream PR (no commits, force-pushes, or AGENTS.md on those branches).
+- **Branch flow.** Commit Sport UI on `ccr-42a70bfe-3hkk7o` (pull the tip first). Merge into `comma-via-dashkit` only with an explicit owner approval and a short message (e.g. `Merge centered power bar`). If the merge conflicts, stop and report. Do not merge daily into other branches just to carry this file; add or update `AGENTS.md` as its own commit on a branch when the owner asks, except on `main` and on branches heading open upstream PRs.
 - **No PRs** for this Sport work; local checkout, commit, and push to the named fork branch.
 - **Renders.** Review at **824×384 CSS px, devicePixelRatio 2.8125**, Demo data source, **Canadian MAXIMUM** sign (`speedLimitSignType: 2`). For a detailed-drive shot, set `localStorage.sportSize = 'detail'` *before* load (`View.large` otherwise defaults on at this viewport). Show a nonzero `wheelTorque` when the POWER torque row matters; set `packVoltage` / `packCurrent` so the rounded kW text is the value you want to judge. Review the render before merging to daily.
 - **Android builds.** Push to `comma-via-dashkit` (or `main`) triggers **Build Android App**. Wait for it after an approved daily merge. Report the merge sha, run URL, artifact URL, size, and expiry (America/Edmonton). Do not download the APK. The workflow writes the Gradle dependency cache on daily (`cache-read-only: false`; the action would otherwise only write on the default branch, which is the `main` mirror). `settings.gradle.kts` tries Google's Maven Central mirror (`https://maven-central.storage-download.googleapis.com/maven2/`) before `mavenCentral()`, and `gradle.properties` sets 60s HTTP timeouts and 5 resolve attempts with a 2s initial backoff. Rerun **once** only if a transient failure still gets through.

@@ -294,12 +294,15 @@
 
   function fit() {
     const r = wrap.getBoundingClientRect();
-    const s = Math.min(r.width / VB_W, r.height / VB_H);
+    const vb = panel.viewBox.baseVal;
+    const vbW = vb.width || VB_W, vbH = vb.height || VB_H, vbX = vb.x, vbY = vb.y;
+    const s = Math.min(r.width / vbW, r.height / vbH);
     const w = VB_W * s, h = CANVAS_H * s;
-    // Car centre sits at the centre of the wrap (the panel's viewBox is shifted to match).
-    const left = (r.width - w) / 2, top = r.height / 2 - (CANVAS_H / 2) * s;
-    canvas.style.left = left + 'px';
-    canvas.style.top = top + 'px';
+    // Keep the car (viewBox 230, 255) at the centre of the canvas, lined up with the SVG.
+    const svgLeft = (r.width - vbW * s) / 2, svgTop = (r.height - vbH * s) / 2;
+    const carX = svgLeft + (230 - vbX) * s, carY = svgTop + (255 - vbY) * s;
+    canvas.style.left = (carX - w / 2) + 'px';
+    canvas.style.top = (carY - h / 2) + 'px';
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
     renderer.setSize(Math.round(w), Math.round(h), false);
@@ -382,5 +385,5 @@
     updateCuts();
     animating = false; dirty = true; tick();
   }
-  window.car3d = { update, settle };
+  window.car3d = { update, settle, refit: fit };
 })();

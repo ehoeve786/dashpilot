@@ -272,7 +272,6 @@ public:
         // OVERRIDE (4) are engaged. PRE_FAULT / PRE_CANCEL are not; this drive did not use them.
         // ACC_ON / ACC_HOLD are not an engagement source while a 0x286 frame is fresh (within 2.5 s).
         // Without one (never sent, or stopped when the comma was unplugged) they count with a real set speed.
-        double acc = cp.get(0, "DAS_control", "DAS_accState");
         double ap = cp.get(0, "DAS_status", "DAS_autopilotState");
         double set = cp.get(0, "DAS_control", "DAS_setSpeed");
         bool realSet = set > 0.5 && set < 255.0;
@@ -284,7 +283,12 @@ public:
                 break;
             }
         }
-        bool tacc = gotDi ? (di == 2 || di == 3 || di == 4) : ((acc == 3.0 || acc == 4.0) && realSet);
+        // Without a fresh stalk frame (the comma is unplugged, or never plugged in), lane keeping on (DAS_lssState
+        // LKA 2 or ELK 3) is the cruise signal: it is on with cruise and off on standby. ACC_ON is only "Autopilot
+        // ready" and does not count.
+        const double lss = cp.get(0, "DAS_status2", "DAS_lssState");
+        const bool laneKeep = (lss == 2.0 || lss == 3.0) && cp.fresh(0, "DAS_status2", "DAS_lssState", kCruiseFrameMaxAge);
+        bool tacc = gotDi ? (di == 2 || di == 3 || di == 4) : laneKeep;
         bool autosteer = ap >= 3.0 && ap <= 6.0;  // ACTIVE_*, not AVAILABLE (2)
         cs.adasOn = (tacc || autosteer) ? 1.0 : 0.0;
         cs.autosteerActive = autosteer ? 1.0 : 0.0;

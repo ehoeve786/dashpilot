@@ -93,8 +93,10 @@ void dashkit_mapper_subscribes_to_what_it_reads() {
     // because the mapper reads COMMA_status and this list is what the app writes.
     CHECK(rig.ids.at("COMMA_status") == 0x7F0);
     CHECK(rig.has(subs, 1, "COMMA_status"));
+    // DAS_status2 (lane keeping, DAS_lssState) is read for the TACC fallback without a stalk frame.
+    CHECK(rig.has(subs, 0, "DAS_status2"));
     // Nothing else: a message the mapper stops reading leaves the list too.
-    CHECK(subs.size() == 40);
+    CHECK(subs.size() == 41);
     // Messages only read once a frame has arrived are still found on an empty
     // parser (muxed TPMS and liftgate, the VIN, ambient lighting).
     CHECK(rig.has(subs, 1, "VCSEC_TPMSData") && rig.has(subs, 0, "VIN_info"));

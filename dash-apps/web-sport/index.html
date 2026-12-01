@@ -427,10 +427,10 @@ function caption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2]])
   // Type is sized to match the parked cap / ring-% / val scale in this column.
   P.caption = caption(g, 220, 44, 'POWER').firstChild;
   label(g, 220, 128, [['0', 108, TEXT, 600, -3, 'pKw'], [' kW', 36, SUB, 400, 0]]);
-  el(g, 'rect', { x: 40, y: 226, width: 360, height: 18, rx: 9, fill: TRACK });
+  P.barTrack = el(g, 'rect', { x: 40, y: 226, width: 360, height: 18, rx: 9, fill: TRACK });
   P.regen = el(g, 'rect', { y: 226, height: 18, rx: 9, fill: GREEN, width: 0, x: 220 });
   P.drive = el(g, 'rect', { x: 220, y: 226, height: 18, rx: 9, fill: ACCENT, width: 0 });
-  el(g, 'rect', { x: 218, y: 218, width: 4, height: 34, rx: 2, fill: TEXT });
+  P.needle = el(g, 'rect', { x: 218, y: 218, width: 4, height: 34, rx: 2, fill: TEXT });
   P.regenMax = label(g, 70, 264, [['', 32, GREEN, 600, 0]]).firstChild;
   P.driveMax = label(g, 370, 264, [['', 32, ACCENT, 600, 0]]).firstChild;
   P.torque = label(g, 220, 264, [['', 28, SUB, 600, 2], ['', 32, TEXT, 600, 0], ['', 26, SUB, 400, 0]]);
@@ -836,6 +836,7 @@ function fitDetailLeft() {
     P.regen.setAttribute('x', ((220 - regenW) * sx).toFixed(1));
     P.regen.setAttribute('width', (regenW * sx).toFixed(1));
   }
+  placePowerBar();
 }
 
 // Grow the detailed left column until it meets the stop / traffic-light mark,
@@ -867,11 +868,74 @@ function layoutDetailLeft() {
   fitDetailLeft();
 }
 
+// Painted glyph ink of an SVG text / tspan, not its em box (same method as the badge).
+function glyphInk(el, sample) {
+  if (!el) return null;
+  const rect = el.getBoundingClientRect();
+  const ctx = glyphInk.ctx || (glyphInk.ctx = document.createElement('canvas').getContext('2d'));
+  ctx.font = "600 100px Inter, sans-serif";
+  const m = ctx.measureText(sample || el.textContent || '0');
+  const em = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+  if (!em || rect.height < 1) return rect.height < 1 ? null : { top: rect.top, bottom: rect.bottom };
+  const base = rect.top + rect.height * (m.fontBoundingBoxAscent / em);
+  return {
+    top: base - rect.height * (m.actualBoundingBoxAscent / em),
+    bottom: base + rect.height * (m.actualBoundingBoxDescent / em)
+  };
+}
+
+// Center the detailed POWER bar between the kW value ink and the torque / limit row ink.
+function placePowerBar() {
+  const svg = $('left');
+  if (!svg || !P.barTrack || !P.needle) return;
+  const box = svg.getBoundingClientRect();
+  if (box.height < 2) return;
+  const kwEl = $('pKw');
+  const kw = glyphInk(kwEl, (kwEl && kwEl.textContent) || '0');
+  let rowTop = Infinity;
+  const rowEls = [P.regenMax, P.driveMax, ...(P.torque ? P.torque.childNodes : [])];
+  for (const el of rowEls) {
+    const t = (el.textContent || '').trim();
+    if (!t) continue;
+    const g = glyphInk(el, t);
+    if (g && g.top < rowTop) rowTop = g.top;
+  }
+  if (!kw || !isFinite(rowTop)) return;
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return;
+  const inv = ctm.inverse();
+  const typres = (cssY) => {
+    const pt = svg.createSVGPoint();
+    pt.x = box.left + box.width / 2;
+    pt.y = cssY;
+    return pt.matrixTransform(inv).y;
+  };
+  const mid = typres((kw.bottom + rowTop) / 2);
+  const barH = 18, needleH = 34;
+  // Bar centre at the mid-point; the needle stays centred on the bar.
+  let barY = mid - barH / 2;
+  let needleY = mid - needleH / 2;
+  const pad = 1;
+  const kwBot = typres(kw.bottom), rowT = typres(rowTop);
+  if (needleY < kwBot + pad) {
+    const d = kwBot + pad - needleY;
+    barY += d; needleY += d;
+  }
+  if (needleY + needleH > rowT - pad) {
+    const d = (needleY + needleH) - (rowT - pad);
+    barY -= d; needleY -= d;
+  }
+  P.barTrack.setAttribute('y', barY.toFixed(1));
+  P.regen.setAttribute('y', barY.toFixed(1));
+  P.drive.setAttribute('y', barY.toFixed(1));
+  P.needle.setAttribute('y', needleY.toFixed(1));
+}
+
 function placeDriveMarks() {
   const marks = $('driveMarks');
   const speedo = $('speedo');
   const box = speedo.getBoundingClientRect();
-  if (!marks || box.width < 2) { fitTyres(); return; }
+  if (!marks || box.width < 2) { placePowerBar(); fitTyres(); return; }
   fitDrivePanels();
   const u = innerHeight / 1080;
   marks.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
@@ -962,6 +1026,7 @@ function placeDriveMarks() {
     S.stop.setAttribute('x', lx.toFixed(1));
     S.stop.setAttribute('y', yUnder.toFixed(1));
   }
+  placePowerBar();
   fitTyres();
 }
 
@@ -1482,29 +1547,18 @@ function render(c) {
     S.badgeRect.setAttribute('width', w);
     // Horizontally on the dial centre. Vertically halfway between the painted ink of
     // the 100 label and the speed digits, not their em boxes (those sit above the glyphs).
-    const ink = (el, sample) => {
-      const rect = el.getBoundingClientRect();
-      const ctx = ink.ctx || (ink.ctx = document.createElement('canvas').getContext('2d'));
-      ctx.font = "600 100px Inter, sans-serif";
-      const m = ctx.measureText(sample);
-      const em = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
-      if (!em || rect.height < 1) return { top: rect.top, bottom: rect.bottom };
-      const base = rect.top + rect.height * (m.fontBoundingBoxAscent / em);
-      return {
-        top: base - rect.height * (m.actualBoundingBoxAscent / em),
-        bottom: base + rect.height * (m.actualBoundingBoxDescent / em)
-      };
-    };
-    const hundred = ink(S.dial[5], '100');
-    const digits = ink(S.speed, S.speed.textContent || '0');
-    const mid = (hundred.bottom + digits.top) / 2;
-    const speedo = $('speedo');
-    const box = speedo.getBoundingClientRect();
-    const origin = speedo.createSVGPoint();
-    origin.x = 410; origin.y = 390;
-    const c = origin.matrixTransform(speedo.getScreenCTM());
-    const y = box.width > 2 ? (mid - c.y) / (box.width / 820) : -158;
-    S.badge.setAttribute('transform', `translate(0 ${y.toFixed(2)})`);
+    const hundred = glyphInk(S.dial[5], '100');
+    const digits = glyphInk(S.speed, S.speed.textContent || '0');
+    if (hundred && digits) {
+      const mid = (hundred.bottom + digits.top) / 2;
+      const speedo = $('speedo');
+      const box = speedo.getBoundingClientRect();
+      const origin = speedo.createSVGPoint();
+      origin.x = 410; origin.y = 390;
+      const c = origin.matrixTransform(speedo.getScreenCTM());
+      const y = box.width > 2 ? (mid - c.y) / (box.width / 820) : -158;
+      S.badge.setAttribute('transform', `translate(0 ${y.toFixed(2)})`);
+    }
   }
   // Traffic light (0 none, 1 red, 2 green, 3 yellow) or stop sign, with the distance to the stop line. The
   // DashKit says which one the line belongs to (2 stop sign, 14 all-way stop, 3 light; 254 m = none); a source

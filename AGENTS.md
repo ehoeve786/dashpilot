@@ -1,0 +1,205 @@
+# AGENTS.md
+
+Onboarding for work on the **ehoeve786/dashpilot** fork. Do not treat this as guidance for upstream `softwiredtech/dashpilot`.
+
+This file lives on the daily branch **`comma-via-dashkit`**, not on the fork's `main` mirror (that branch only syncs with upstream `main`). Do not commit it to `main`.
+
+## Purpose
+
+[DashPilot](https://github.com/softwiredtech/dashpilot) is the companion app for [DashKit](https://github.com/softwiredtech/dashkit-firmware), an open-source Tesla controller. DashKit streams live car data over BLE; the app turns it into a dashboard (speed, gear, cruise, battery, climate, typres, and more) and can send some car controls.
+
+This fork keeps **comma / openpilot** support on `comma-via-dashkit`. Upstream `main` removed that path (it survives only on the unmaintained `comma-data-source` branch). Here, DashKit relays comma 3X `0x7F0` / `COMMA_status` frames; a live stream (any nonzero payload in 2.5 s, or at least two frames) means a comma is present. There is no connected bit. After more than 2 s of silence the firmware injects one all-zero `0x7F0` and stops.
+
+The owner's setup: a **comma C3X** running **IQ.Pilot** and **dashkitd**, and a **Samsung S23 Ultra** running **PocketPilot**. The app in this repo is still named DashPilot (`com.softwiredtech.dashpilot`). Badge names follow iqpilot: Chill / Experimental replace stock TACC when a comma is present (see `teslaAssistLabel` in `bridge/car/cars/tesla.h`, mirrored in `dash-apps/web-sport/index.html`).
+
+Supported cars (upstream README): Model 3 / Y (2019–2024) and Model Y Juniper (2025+).
+
+## Branches and sync (fork only)
+
+Work only on **ehoeve786/dashpilot**. Never push, open a PR, or rerun workflows on **softwiredtech/dashpilot**. Never force-push.
+
+- **`main`** — the fork default. It is meant to **mirror upstream `main` only**. Do not land feature commits or this file here; they would diverge the sync. Other branches merge *from* an already-synced fork `main` when they need upstream.
+- **`ccr-42a70bfe-3hkk7o`** — working branch for Sport UI. No PRs. A cloud agent also commits here, so do not force-push.
+- **`comma-via-dashkit`** — daily branch, and the home of this `AGENTS.md`. Merge reviewed ccr tips into this branch on the fork only, when the owner approves, with a short merge message. This is also the branch that triggers **Build Android App** on push.
+
+Do not merge ccr into daily unless the owner explicitly approved that merge.
+
+## Repository Structure
+
+Every path below exists in the tree (generated and vendored build outputs, `node_modules`, `.git`, IDE caches, and density-specific launcher assets are omitted). Synced dash-app copies under Android `assets/` and iOS preview imagesets are produced by the `scripts/` helpers at build time and are gitignored.
+
+```
+.
+├── AGENTS.md                          # this file (daily branch only)
+├── README.md                          # project overview, data sources, how to build
+├── LICENSE                            # MIT, Softwired Technologies Ltd.
+├── banner.jpg                         # README hero
+├── .gitignore
+├── .gitattributes                     # *.sh uses LF
+│
+├── .github/
+│   └── workflows/
+│       ├── android-build.yml          # Build Android App: push to main or comma-via-dashkit, and PRs
+│       └── ios-build.yml              # Build iOS App: push to main, and PRs
+│
+├── bridge/                            # shared C++ CAN → CarState, compiled into both apps
+│   ├── README.md
+│   ├── bridge_ios.cpp                 # iOS JNI/ObjC++ entry
+│   ├── bridge_ios.h
+│   ├── car/
+│   │   ├── can_parsers.h
+│   │   ├── can_subscriptions.h
+│   │   ├── car_state.h
+│   │   ├── car_state_mapper.h
+│   │   └── cars/tesla.h               # Tesla mapper, iqpilot badge, comma 0x7F0 / COMMA_status
+│   ├── common/vehicle_decoder.h
+│   └── dbc/                           # DBC parsing (from Cabana)
+│       ├── dbc.cc
+│       ├── dbc.h
+│       ├── dbcfile.cc
+│       └── dbcfile.h
+│
+├── dash-apps/                         # built-in dashboards (web and Rive)
+│   ├── README.md                      # CarState / DashState keys, how to add a dash app
+│   ├── manifest.schema.json
+│   ├── contest/README.md
+│   ├── rive/                          # Rive demo: dash_demo.riv, preview.jpg, dash-demo/ sources
+│   ├── rive-felina/                   # felina.riv, manifest, preview, src/
+│   ├── rive-halo/                     # Halo.riv, preview, README, license/font notices
+│   ├── rive-monte-carlo/              # monte-carlo.riv, manifest, preview, src/
+│   ├── rive-parabellum/               # parabellum.riv, manifest, preview, src/
+│   ├── web-ambient/                   # index.html, manifest, preview, fonts/
+│   ├── web-analog/                    # index.html, manifest, preview, scripts/, styles/
+│   ├── web-compose/                   # composable widgets; core/, layouts/, styles/, widgets/
+│   │   ├── README.md
+│   │   ├── index.html
+│   │   ├── manifest.json
+│   │   ├── preview.jpg
+│   │   ├── core/                      # demo, editor, host, i18n, layout, registry, runtime, signals
+│   │   ├── layouts/default.js
+│   │   ├── styles/
+│   │   └── widgets/                   # bar, battery, lamp, power, radial, readout
+│   │                                  # _generated.js / _generated.css from scripts/build-compose-widgets.js
+│   ├── web-retro/                     # index.html, manifest, preview, fonts/
+│   ├── web-sport/                     # Sport: almost all recent fork work is here
+│   │   ├── index.html                 # parked, charge, and drive UI (1080u tall; 1u = 100vh/1080)
+│   │   ├── car3d.js                   # Three.js Model Y over the typres panel; SVG fallback
+│   │   ├── manifest.json
+│   │   ├── preview.jpg
+│   │   ├── fonts/                     # Inter 400 / 600
+│   │   ├── model/                     # model-y.glb, ATTRIBUTION.md
+│   │   └── vendor/                    # three-bundle.js, three-LICENSE.txt
+│   ├── web-vanilla/                   # index.html, manifest, preview, car-visualization, assets/, fonts/
+│   └── web-vanilla-v2/                # index.html, README, GLB models, preview, fonts/
+│
+├── dashpilot-android/                 # Android app (Kotlin, Jetpack Compose)
+│   ├── REDME.md                       # short, outdated wrapper notes (filename typo is upstream)
+│   ├── build.gradle.kts
+│   ├── settings.gradle.kts
+│   ├── gradle.properties
+│   ├── gradlew / gradlew.bat
+│   ├── gradle/                        # libs.versions.toml, wrapper
+│   ├── test_blitzer.py
+│   ├── app/
+│   │   ├── build.gradle.kts
+│   │   ├── google-services.json
+│   │   ├── proguard-rules.pro
+│   │   └── src/
+│   │       ├── main/
+│   │       │   ├── AndroidManifest.xml
+│   │       │   ├── assets/vehicles/tesla/   # DBC files and DashKit config JSON
+│   │       │   ├── java/com/softwiredtech/dashpilot/
+│   │       │   │   ├── MainActivity.kt
+│   │       │   │   ├── api/           # firmware update, Blitzer (speed cameras)
+│   │       │   │   ├── ble/           # DashKit OTA, Tesla BLE client / scanner, vehicle control
+│   │       │   │   ├── datamodel/     # CarState, DashState, DashboardConfig, display settings
+│   │       │   │   ├── datasource/    # DashKit, Demo, WebSocket sources; BLE manager
+│   │       │   │   ├── js/CarStateBridge.kt
+│   │       │   │   ├── navigation/
+│   │       │   │   ├── ui/            # screens, WebDashView, RiveDashView, onboarding, theme
+│   │       │   │   ├── util/
+│   │       │   │   ├── vehicle/       # CAN decoder, vehicle profiles
+│   │       │   │   └── viewmodel/     # ConnectionViewModel, SpeedCameraViewModel
+│   │       │   └── res/               # strings (en, de, hu), themes, drawables, xml
+│   │       ├── debug/                 # debug google-services and strings
+│   │       ├── test/                  # unit tests (BLE, datasource, enrollment, …)
+│   │       └── androidTest/
+│   └── bridge/                        # Android JNI wrapper around ../../bridge
+│       ├── CMakeLists.txt
+│       ├── build.gradle.kts
+│       ├── src/main/cpp/jni_bridge.cpp
+│       ├── src/main/java/com/softwiredtech/dashpilot/jni/VehicleBridge.kt
+│       └── tests/                     # tesla mapper and subscription tests
+│
+├── dashpilot-ios/                     # iOS app (SwiftUI)
+│   ├── dashpilot.xcodeproj/           # project.pbxproj, shared dashpilot scheme
+│   └── dashpilot/
+│       ├── dashpilotApp.swift
+│       ├── ContentView.swift
+│       ├── Info.plist
+│       ├── dashpilot-Bridging-Header.h
+│       ├── Assets.xcassets/           # app icon, accent, preview_* imagesets
+│       ├── BLE/                       # firmware version, OTA, vehicle control
+│       ├── DataSource/                # DashKit, Demo, WebSocket sources; BLE manager
+│       ├── JS/CarStateBridge.swift
+│       ├── Models/                    # CarState, DashState, DashboardConfig, settings
+│       ├── Navigation/
+│       ├── Resources/vehicles/tesla/  # bus_1_tesla_vehicle.dbc, new_gen_juniper.dbc
+│       ├── UI/                        # home, dash, settings, onboarding, WebDashView, RiveDashView
+│       ├── Util/SemVer.swift
+│       └── ViewModel/ConnectionViewModel.swift
+│
+└── scripts/
+    ├── sync-to-android.sh             # copy dash-apps into Android assets / preview drawables
+    ├── sync-to-ios.sh                 # copy dash-apps into the iOS bundle (Xcode build phase)
+    ├── validate-manifests.js          # CI: check dash-app manifests against the schema
+    └── build-compose-widgets.js       # assemble web-compose widgets into _generated.js / .css
+```
+
+Sport starting points: `dash-apps/web-sport/index.html`, `dash-apps/web-sport/car3d.js`, `bridge/car/cars/tesla.h`. Other `web-*` and `rive-*` dashboards are upstream built-ins.
+
+## Layouts (Sport)
+
+Mode is `charging` when `chargeStatus === 3`, else `parked` when gear is P (or an invalid gear while nearly stopped), else `drive`.
+
+- **Parked** — side panels, a centre battery ring and readout, typres / 3D car, last trip and pack health, bottom strip `#pStrip` (128u). Shared type: **cap 30, row 34, val 52, small 30, xl 120u**. Do not shrink type below this scale.
+- **Charge** — one charging view (power split, ring, session curve). Same cap; some charge figures stay slightly larger so they read from a distance (row 36, val 54, and a few still larger).
+- **Detailed drive (Aa off)** — three left tiles (POWER, BATTERY, pack/tyres detail in the lower tile), centre dial, signs in `#driveMarks`, typres / 3D car on the right. POWER tile is `y=0`. kW on the detailed tile is `packCurrent * packVoltage / 1000` (not `powerLevel`; that only fills the regen/drive bar). Left SVG starts at viewBox `0 0 440 880` and is widened by `fitDetailLeft()`.
+- **Large drive (Aa on)** — bigger left tiles (`#leftBig`), larger dial numerals, one right panel. Default when no `localStorage.sportSize` is set and `min(innerWidth, innerHeight) < 500` (a phone-sized window, including 824×384). Tap the left column for its detail; tap again to return. `#sizeBtn` ("Aa") toggles and persists `sportSize`.
+
+Speed-limit sign style follows `speedLimitSignType`: 0 round (Vienna), 1 US "SPEED LIMIT", **2 Canada "MAXIMUM"**.
+
+## Major Sport changes on this fork
+
+Landed on `ccr-42a70bfe-3hkk7o` and merged into `comma-via-dashkit` (daily tip `a32372c`, "Merge centered power bar"). Newest first from the ccr log:
+
+- **POWER bar** (`a1299ff`) — on the detailed tile, the regen/drive bar's vertical centre sits midway between the kW glyph ink and the torque / limit-row ink (same `glyphInk` method as the badge). The needle stays centred on the bar and must not hit either glyph. Large-view bar geometry was left as-is.
+- **Stop / light distance** (`5cb95f5`, `03402c3`) — 52u number + 30u unit, 10u clear of the mark. The traffic-light distance stays off the dial ring (~6 CSS px to the ring).
+- **Pack tile** (`315c6b5`, `071b3b5`) — looser pack rows; POWER needle cleared the kW value; CELLS min/max use tabular nums (`font-variant-numeric: tabular-nums`) and share a start-anchored column.
+- **Type scale** (`1431d03`, `0e0e064`) — parked type enlarged; drive (and charge, up to the parked cap / val) brought up to that scale. `#pStrip` height 128u.
+- **Top line and left column** (`721c04f`, `6f6fdb7`) — Power tile, stop sign, speed-limit sign, and 3D car roof share a top line. Left column widened to meet the stop / light mark, leaving the same gap the limit sign has to the typres column. Typres labels stay off the car; the drive car is framed (roof on the typres wrap top) and was enlarged with the parked type work (`1431d03`).
+- **Badge pills** (`582e324`, `2a7f87d`, `b25ff6c`) — one unscaled size for every label: **height 44u, font 22u, stroke 3u**, width fitted to **EXPERIMENTAL** (261 typres once Inter is ready; fallback 260). Shorter labels keep that same box; the old `220/w` scale is gone. Vertically the pill is centred between the painted ink of the dial "100" and the speed digits, not their em boxes.
+- **Badge precedence and SET** (`c5d8744` … `cefdc71`, `b49fae1`) — **AUTOPILOT** (`autosteerActive`) > comma **CHILL / EXPERIMENTAL** (`commaConnected` and cruise; `experimentalMode` picks the name) > **LATERAL** (`madsActive` without cruise) > stock **TACC** (cruise, no comma) > **hidden**. Cruise is the stalk (`adasOn` and not autosteer) or `selfdriveActive` with a real `vCruise` (1..254). The SET pill and dial marker show only when a badge is showing **and** it is not LATERAL; they stay off when the badge is hidden or LATERAL (a remembered set speed is not a cruise setting in those states).
+- **Dial and panels** (`7e7fc6c`, `3da43a1`, `7fac8c4`, `e797639`) — centred dial, even side panels, filled drive panels, speed sign tucked, dial and parked readout aligned with the panels.
+
+Earlier Sport work on the same daily line (parked/charge layouts, trip bar, DAS_carLog lead car, stop signs, large size for a mounted phone, etc.) is in the ccr / daily logs before the badge split.
+
+## Conventions for agents
+
+- **Keep AGENTS.md current.** Every commit that changes this repo must update `AGENTS.md` in the same commit so it stays current with the work, key files, features, issues, and conventions. This file lives on `comma-via-dashkit` only, not on the `main` mirror.
+- **Fork only.** No upstream pushes, PRs, or workflow reruns. No force-push. Do not push this file (or feature work) to `main`.
+- **Branch flow.** Commit Sport UI on `ccr-42a70bfe-3hkk7o` (pull the tip first). Merge into `comma-via-dashkit` only with an explicit owner approval and a short message (e.g. `Merge centered power bar`). If the merge conflicts, stop and report. Docs that belong on daily, such as this file, may be committed directly to `comma-via-dashkit` when the owner asks.
+- **No PRs** for this Sport work; local checkout, commit, and push to the named fork branch.
+- **Renders.** Review at **824×384 CSS px, devicePixelRatio 2.8125**, Demo data source, **Canadian MAXIMUM** sign (`speedLimitSignType: 2`). For a detailed-drive shot, set `localStorage.sportSize = 'detail'` *before* load (`View.large` otherwise defaults on at this viewport). Show a nonzero `wheelTorque` when the POWER torque row matters; set `packVoltage` / `packCurrent` so the rounded kW text is the value you want to judge. Review the render before merging to daily.
+- **Android builds.** Push to `comma-via-dashkit` (or `main`) triggers **Build Android App**. Wait for it after an approved daily merge. Rerun **once** on a transient failure (e.g. a Maven 429). Report the merge sha, run URL, artifact URL, size, and expiry (America/Edmonton). Do not download the APK.
+- **Commits.** Short messages, usually `sport: …`.
+- **Standing layout rules.** Keep the 721c04f top line. Do not shrink type below the parked scale. Prefer glyph ink (`actualBoundingBoxAscent` / `Descent` via a 100px Inter canvas, same as the badge) over em boxes when centering.
+
+## Known issues and gotchas
+
+- The uniform 44u pills are **smaller than the old per-label scale** for short words: `220/w` used to enlarge AUTOPILOT and shrink EXPERIMENTAL.
+- A phone-sized viewport defaults to **large drive**. Forgetting `sportSize=detail` will not show the detailed POWER / torque layout.
+- Detailed kW is **amps × volts / 1000**, not `powerLevel`. A demo of `powerLevel: 11` still shows "1 kW" if pack current is ~3 A at 359 V.
+- `getBoundingClientRect()` on the stop sign includes hidden ALL-WAY chrome, so the em box is loose; use ink or the octagon itself when measuring clearance.
+- `window.View` in Sport is a script `const` and is not visible to `page.evaluate` as `window.View`.
+- Do not invent typography shrinkage as a fix for crowding; adjust placement (bar, needle, labels, column width) instead.

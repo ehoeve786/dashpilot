@@ -30,6 +30,9 @@
   --ring-park-h: calc((var(--park-free) - 24 * var(--u)) / 1.06);
   --ring-park: min(var(--ring-park-v), var(--ring-park-h));
   --ring-charge: calc(700 * var(--u));
+  /* Outer edge of the charge arc (radius 150, stroke 18) inside the 340-unit box. */
+  --charge-span: calc(var(--ring-charge) * 318 / 300);
+  --charge-x: 50vw;
   --arc-x: calc(84 * var(--u) + 0.475 * (100vw - 168 * var(--u))); /* drive column centre */
   --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2 + 42 * var(--u));
   --park-x: 50vw;
@@ -125,13 +128,13 @@ html, body {
 .xl small { font-size: calc(46 * var(--u)); }
 .bar { height: calc(16 * var(--u)); background: #1B1E24; border-radius: calc(8 * var(--u)); overflow: hidden; display: flex; gap: calc(3 * var(--u)); }
 .bar > i { display: block; height: 100%; }
-#charge { display: none; flex: 1 1 0; min-width: 0; gap: calc(20 * var(--u)); grid-template-rows: calc(60 * var(--u)) 1fr auto calc(150 * var(--u)); }
+#charge { display: none; flex: 1 1 0; min-width: 0; row-gap: calc(20 * var(--u)); column-gap: calc(56 * var(--u)); grid-template-rows: calc(60 * var(--u)) 1fr auto calc(150 * var(--u)); }
 #root.charging #charge { display: grid; }
-#charge[data-view="2"] { grid-template-columns: 1.02fr 1.62fr 0.76fr; grid-template-rows: 1fr auto calc(150 * var(--u));
+#charge[data-view="2"] { grid-template-columns: minmax(0, 1fr) var(--charge-span) minmax(0, 1fr); grid-template-rows: 1fr auto calc(150 * var(--u));
                          grid-template-areas: "split ring curve" "lim ring curve" "strip strip strip"; }
 #cRing { grid-area: ring; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
 /* The ring and its readout are pinned to the shared arc centre, not to the grid cell. */
-#cRing svg { position: fixed; left: var(--arc-x); top: var(--charge-y); margin: 0; width: calc(var(--ring-charge) * 340 / 300); height: calc(var(--ring-charge) * 340 / 300); transform: translate(-50%, -50%); }
+#cRing svg { position: fixed; left: var(--charge-x); top: var(--charge-y); margin: 0; width: calc(var(--ring-charge) * 340 / 300); height: calc(var(--ring-charge) * 340 / 300); transform: translate(-50%, -50%); }
 /* Parked: battery ring around the car. The wrap is centred on the screen (its column is), then
    dropped onto --park-y so the bigger ring still clears the top bar. */
 #root.parked #tyresWrap { flex: none; align-self: center; margin: auto 0; width: calc(var(--ring-park) * 0.828); height: calc(var(--ring-park) * 1.134);
@@ -143,7 +146,7 @@ html, body {
 #parkRing .pct { position: absolute; left: 50%; top: auto; bottom: calc((320 / 340) * 100% + 9 * var(--ring-park) / 300 + 6 * var(--u)); transform: translateX(-50%); font-size: calc(72 * var(--u)); font-weight: 600; line-height: 1; white-space: nowrap; text-align: center; }
 #parkRing .sub { font-size: calc(28 * var(--u)); font-weight: 400; line-height: 1.1; color: #B4BAC4; }
 #parkRing .hint { color: #FFB020; }
-#cRingT { position: fixed; left: var(--arc-x); top: var(--charge-y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 1; }
+#cRingT { position: fixed; left: var(--charge-x); top: var(--charge-y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 1; }
 #cCurve svg { flex: 1; width: 100%; min-height: 0; }
 /* Title and legend share one line. */
 #cCurve .cap, #cCurve .legend { white-space: nowrap; }

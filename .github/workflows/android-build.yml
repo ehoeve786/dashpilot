@@ -26,6 +26,10 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
+        with:
+          # The fork default is main, so the action would otherwise write
+          # caches only there. Daily (comma-via-dashkit) is the branch we build.
+          cache-read-only: false
 
       # The same debug key every run, so a new build installs as an update. Without the secret Gradle makes a fresh
       # key and each build has to be uninstalled first.

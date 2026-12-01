@@ -18,7 +18,7 @@
   /* Dial: as tall as the space under the top bar down to the trip strip, and no wider than the
      screen minus a tight gutter each side. 680 is the arc's outer diameter (centreline 330
      plus half the 20-unit stroke, times two); 660 is the diameter this length is measured in. */
-  --drive-gap: calc(24 * var(--u));
+  --drive-gap: calc(28 * var(--u));
   --drive-room: calc(100vw - 112 * var(--u) - 2 * var(--drive-gap));
   --ring-drive: min(760 * var(--u), calc(var(--drive-room) * 660 / 680));
   --drive-span: calc(var(--ring-drive) * 680 / 660);
@@ -627,73 +627,95 @@ function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 26, SUB, 600, 3
 (function buildBig() {
   const L = $('leftBig');
   const tileL = (y, h) => el(L, 'rect', { x: 0, y, width: 500, height: h, rx: 28, fill: TILE });
+  B.leftTiles = [tileL(0, 270), tileL(290, 270), tileL(580, 300)];
+  const Lg = B.leftBody = el(L, 'g');
   // Power (or charge power), with the regen / drive bar.
-  tileL(0, 270);
-  B.powerCaption = bigCaption(L, 250, 42, 'POWER').firstChild;
-  const kw = label(L, 250, 134, [['0', 150, TEXT, 600, -5], [' kW', 48, SUB, 400, 0]]);
+  B.powerCaption = bigCaption(Lg, 250, 42, 'POWER').firstChild;
+  const kw = label(Lg, 250, 134, [['0', 150, TEXT, 600, -5], [' kW', 48, SUB, 400, 0]]);
   B.kw = kw.firstChild;
-  el(L, 'rect', { x: 40, y: 216, width: 420, height: 20, rx: 10, fill: TRACK });
-  B.regen = el(L, 'rect', { y: 216, height: 20, rx: 10, fill: GREEN, width: 0, x: 250 });
-  B.drive = el(L, 'rect', { x: 250, y: 216, height: 20, rx: 10, fill: ACCENT, width: 0 });
-  el(L, 'rect', { x: 247, y: 206, width: 6, height: 40, rx: 3, fill: TEXT });
+  el(Lg, 'rect', { x: 40, y: 216, width: 420, height: 20, rx: 10, fill: TRACK });
+  B.regen = el(Lg, 'rect', { y: 216, height: 20, rx: 10, fill: GREEN, width: 0, x: 250 });
+  B.drive = el(Lg, 'rect', { x: 250, y: 216, height: 20, rx: 10, fill: ACCENT, width: 0 });
+  el(Lg, 'rect', { x: 247, y: 206, width: 6, height: 40, rx: 3, fill: TEXT });
   // Battery: state of charge.
-  tileL(290, 270);
-  bigCaption(L, 250, 332, 'BATTERY');
-  B.soc = label(L, 250, 424, [['0', 150, TEXT, 600, -5], ['%', 60, SUB, 400, 0]]).firstChild;
-  el(L, 'rect', { x: 40, y: 506, width: 420, height: 20, rx: 10, fill: TRACK });
-  B.socFill = el(L, 'rect', { x: 40, y: 506, width: 0, height: 20, rx: 10, fill: GREEN });
+  bigCaption(Lg, 250, 332, 'BATTERY');
+  B.soc = label(Lg, 250, 424, [['0', 150, TEXT, 600, -5], ['%', 60, SUB, 400, 0]]).firstChild;
+  el(Lg, 'rect', { x: 40, y: 506, width: 420, height: 20, rx: 10, fill: TRACK });
+  B.socFill = el(Lg, 'rect', { x: 40, y: 506, width: 0, height: 20, rx: 10, fill: GREEN });
   // Range estimate and energy left.
-  tileL(580, 300);
-  bigCaption(L, 250, 622, 'RANGE');
-  B.range = label(L, 250, 714, [['0', 140, TEXT, 600, -4], [' km', 48, SUB, 400, 0]]);
-  B.kwh = label(L, 250, 822, [['0', 60, TEXT, 600, 0], [' kWh', 36, SUB, 400, 0]]).firstChild;
+  bigCaption(Lg, 250, 622, 'RANGE');
+  B.range = label(Lg, 250, 714, [['0', 140, TEXT, 600, -4], [' km', 48, SUB, 400, 0]]);
+  B.kwh = label(Lg, 250, 822, [['0', 60, TEXT, 600, 0], [' kWh', 36, SUB, 400, 0]]).firstChild;
 
   // Right: one panel. Lead car, tyre pressures laid out like the car, climate.
   const R = $('rightBig');
-  el(R, 'rect', { x: 0, y: 0, width: 520, height: 880, rx: 28, fill: TILE });
-  const rule = (y) => el(R, 'rect', { x: 40, y, width: 440, height: 2, fill: TRACK });
-  B.leadCaption = bigCaption(R, 260, 46, 'LEAD CAR').firstChild;
-  B.lead = label(R, 260, 148, [['--', 130, DIM, 600, -4], ['', 52, SUB, 400, 0]]);
-  B.leadSub = label(R, 260, 244, [['', 36, TEXT, 600, 0], ['', 36, SUB, 400, 0]]);
+  B.rightTile = el(R, 'rect', { x: 0, y: 0, width: 520, height: 880, rx: 28, fill: TILE });
+  const Rg = B.rightBody = el(R, 'g');
+  const rule = (y) => el(Rg, 'rect', { x: 40, y, width: 440, height: 2, fill: TRACK });
+  B.leadCaption = bigCaption(Rg, 260, 46, 'LEAD CAR').firstChild;
+  B.lead = label(Rg, 260, 148, [['--', 130, DIM, 600, -4], ['', 52, SUB, 400, 0]]);
+  B.leadSub = label(Rg, 260, 244, [['', 36, TEXT, 600, 0], ['', 36, SUB, 400, 0]]);
   rule(296);
-  B.tyreCaption = bigCaption(R, 260, 340, 'TYRES  ·  PSI').firstChild;
+  B.tyreCaption = bigCaption(Rg, 260, 340, 'TYRES  ·  PSI').firstChild;
   [['FL', 140, 428], ['FR', 380, 428], ['RL', 140, 524], ['RR', 380, 524]].forEach(([w, x, y]) => {
-    B.tyres[w] = label(R, x, y, [['--', 80, DIM, 600, -2]]).firstChild;
+    B.tyres[w] = label(Rg, x, y, [['--', 80, DIM, 600, -2]]).firstChild;
   });
   rule(586);
-  B.climateCaption = label(R, 260, 630, [['CLIMATE', 24, SUB, 600, 2]]).firstChild;
-  B.tempL = label(R, 134, 722, [['--', 80, TEXT, 600, -2], ['', 48, SUB, 400, 0]]);
-  B.tempR = label(R, 386, 722, [['--', 80, TEXT, 600, -2], ['', 48, SUB, 400, 0]]);
-  B.fan = label(R, 260, 824, [['', 34, TEXT, 600, 1], ['', 34, SUB, 600, 1]]);
+  B.climateCaption = label(Rg, 260, 630, [['CLIMATE', 24, SUB, 600, 2]]).firstChild;
+  B.tempL = label(Rg, 134, 722, [['--', 80, TEXT, 600, -2], ['', 48, SUB, 400, 0]]);
+  B.tempR = label(Rg, 386, 722, [['--', 80, TEXT, 600, -2], ['', 48, SUB, 400, 0]]);
+  B.fan = label(Rg, 260, 824, [['', 34, TEXT, 600, 1], ['', 34, SUB, 600, 1]]);
 })();
 
-/* Speed-limit sign to the right, traffic light to the left: just inside the side panels and
-   just under the top bar, still in the centre gap. Sized in screen units, not with the dial. */
+// The large cards are drawn for a narrow viewBox. Stretch the tiles to the column and keep the
+// artwork centred, so the painted panel reaches the dial instead of leaving a letterboxed gap.
+function fitDrivePanels() {
+  const root = $('root');
+  if (!root.classList.contains('large') || root.classList.contains('parked') || root.classList.contains('charging')) return;
+  const fit = (svg, tiles, body, designW) => {
+    const box = svg.getBoundingClientRect();
+    if (box.width < 2 || box.height < 2) return;
+    const vbW = 880 * box.width / box.height;
+    const s = Math.min(1, vbW / designW);
+    svg.setAttribute('viewBox', `0 0 ${vbW.toFixed(2)} 880`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    for (const t of tiles) t.setAttribute('width', vbW.toFixed(2));
+    const dx = (vbW - designW * s) / 2;
+    body.setAttribute('transform', `translate(${dx.toFixed(2)} 0) scale(${s.toFixed(4)})`);
+  };
+  fit($('leftBig'), B.leftTiles, B.leftBody, 500);
+  fit($('rightBig'), [B.rightTile], B.rightBody, 520);
+}
+
+/* Speed-limit sign sits in the dial's upper-right corner, just outside the ring.
+   The traffic light mirrors it on the upper left. Sized in screen units. */
 function placeDriveMarks() {
   const marks = $('driveMarks');
-  const box = $('speedo').getBoundingClientRect();
+  const speedo = $('speedo');
+  const box = speedo.getBoundingClientRect();
   if (!marks || box.width < 2) return;
+  fitDrivePanels();
   const u = innerHeight / 1080;
   const large = View.large;
   marks.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
-  const left = $('leftWrap').getBoundingClientRect();
-  const right = $('right').getBoundingClientRect();
-  const top = $('top').getBoundingClientRect();
-  const gap = 10 * u;
+  const pt = speedo.createSVGPoint();
+  pt.x = 410; pt.y = 390;
+  const c = pt.matrixTransform(speedo.getScreenCTM());
+  const R = 340 * box.width / 820;
   const ks = u;
-  const signW = 116 * ks, signH = 150 * ks;
-  const sx = right.left - gap - signW / 2;
-  const sy = top.bottom + gap + signH / 2;
+  const signR = 63.5 * ks;
+  const ang = 40 * Math.PI / 180;
+  const dist = R + signR + 8;
+  const sx = c.x + Math.sin(ang) * dist;
+  const sy = c.y - Math.cos(ang) * dist;
   S.limit.setAttribute('transform', `translate(${sx.toFixed(1)} ${sy.toFixed(1)}) scale(${ks.toFixed(3)})`);
-  const kl = u;
-  const lightW = 72 * kl, lightH = 164 * kl;
-  const lx = left.right + gap + lightW / 2;
-  const ly = top.bottom + gap + lightH / 2;
-  const lt = `translate(${lx.toFixed(1)} ${ly.toFixed(1)}) scale(${kl.toFixed(3)})`;
+  const lx = c.x - Math.sin(ang) * dist;
+  const ly = sy;
+  const lt = `translate(${lx.toFixed(1)} ${ly.toFixed(1)}) scale(${ks.toFixed(3)})`;
   S.light.setAttribute('transform', lt);
   S.sign.setAttribute('transform', lt);
   S.stop.setAttribute('x', lx.toFixed(1));
-  S.stop.setAttribute('y', (ly + lightH / 2 + 22 * u).toFixed(1));
+  S.stop.setAttribute('y', (ly + 82 * u + 22 * u).toFixed(1));
   S.stop.firstChild.setAttribute('font-size', (large ? 26 : 20) * u);
   S.stop.lastChild.setAttribute('font-size', (large ? 18 : 15) * u);
 }

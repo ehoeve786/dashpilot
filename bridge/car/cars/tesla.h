@@ -251,6 +251,15 @@ inline const char* teslaAssistLabel(const CarState& cs) {
     return "";
 }
 
+// DI_locStatus / DI_state frames arrive on the party bus, which is only present while a comma is connected.
+// A DI_cruiseState older than this is no longer the car's state; the same 2.5 s as the comma's own timeout.
+constexpr std::chrono::milliseconds kCruiseFrameMaxAge{2500};
+inline bool cruiseFresh(const CANParsers& cp, int bus, const char* msg, uint64_t* di) {
+    // getRaw first: it also records the message for the CAN filter, which must not depend on the frame's age.
+    const bool value = cp.getRaw(bus, msg, "DI_cruiseState", di);
+    return value && cp.fresh(bus, msg, "DI_cruiseState", kCruiseFrameMaxAge);
+}
+
 class TeslaDashKitMapper : public CarStateMapper {
 public:
     void update(const CANParsers &cp, CarState &cs) override {
@@ -261,8 +270,8 @@ public:
         // A Nov 30 drive had DAS_accState ACC_ON for 90% of the time while the stalk was STANDBY
         // for 29 min: ACC_ON is "Autopilot ready", not control. ENABLED (2), STANDSTILL (3) and
         // OVERRIDE (4) are engaged. PRE_FAULT / PRE_CANCEL are not; this drive did not use them.
-        // ACC_ON / ACC_HOLD are not an engagement source once any 0x286 frame has been seen.
-        // Cars that never send 0x286 still fall back to ACC_HOLD/ACC_ON plus a real set speed.
+        // ACC_ON / ACC_HOLD are not an engagement source while a 0x286 frame is fresh (within 2.5 s).
+        // Without one (never sent, or stopped when the comma was unplugged) they count with a real set speed.
         double acc = cp.get(0, "DAS_control", "DAS_accState");
         double ap = cp.get(0, "DAS_status", "DAS_autopilotState");
         double set = cp.get(0, "DAS_control", "DAS_setSpeed");
@@ -270,15 +279,12 @@ public:
         uint64_t di = 0;
         bool gotDi = false;
         for (int bus : {0, 2, 3}) {
-            if (cp.getRaw(bus, "DI_locStatus", "DI_cruiseState", &di) ||
-                cp.getRaw(bus, "DI_state", "DI_cruiseState", &di)) {
+            if (cruiseFresh(cp, bus, "DI_locStatus", &di) || cruiseFresh(cp, bus, "DI_state", &di)) {
                 gotDi = true;
                 break;
             }
         }
-        if (gotDi) { haveCruiseStalk_ = true; lastCruiseStalk_ = di; }
-        bool tacc = haveCruiseStalk_ ? (lastCruiseStalk_ == 2 || lastCruiseStalk_ == 3 || lastCruiseStalk_ == 4)
-                                     : ((acc == 3.0 || acc == 4.0) && realSet);
+        bool tacc = gotDi ? (di == 2 || di == 3 || di == 4) : ((acc == 3.0 || acc == 4.0) && realSet);
         bool autosteer = ap >= 3.0 && ap <= 6.0;  // ACTIVE_*, not AVAILABLE (2)
         cs.adasOn = (tacc || autosteer) ? 1.0 : 0.0;
         cs.autosteerActive = autosteer ? 1.0 : 0.0;
@@ -402,8 +408,6 @@ private:
     BlinkerHold leftBlinkerHold_;
     BlinkerHold rightBlinkerHold_;
     TeslaVinUpdater vin_{0};
-    bool haveCruiseStalk_ = false;
-    uint64_t lastCruiseStalk_ = 0;
 };
 
 // New-gen Model Y (Juniper) with new_gen_juniper.dbc on both buses:

@@ -250,6 +250,27 @@ void putBus(VehicleDecoder& dec, int bus, uint32_t id, std::initializer_list<std
     dec.updateFrame(bus, id, f, 8);
 }
 
+// The comma was connected (party bus said STANDBY), then unplugged: the party bus goes silent and the car
+// engages cruise, which only DAS_control shows. The stale STANDBY must not block that.
+void stale_cruise_falls_back_to_das(const std::string& vehicle, const std::string& partyPath) {
+    std::ifstream in(partyPath);
+    if (!in) {
+        std::printf("stale_cruise_falls_back_to_das: no party DBC at %s\n", partyPath.c_str());
+        failures++;
+        return;
+    }
+    const std::string party{std::istreambuf_iterator<char>(in), {}};
+    VehicleDecoder dec({vehicle, vehicle, party, party}, {0, 1, 2, 3}, "dashkit");
+    putBus(dec, 0, 0x399, {{0, 4, 2}});                 // AVAILABLE
+    putBus(dec, 2, 0x286, {{12, 3, 1}});                // DI_cruiseState STANDBY while the comma is connected
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(2600));  // the party bus goes quiet
+    putBus(dec, 0, 0x2B9, {{0, 12, 500}, {12, 4, 4}});  // ACC_ON and 50 km/h, with no comma
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 1);
+}
+
 // iqpilot long: DI_cruiseState ENABLED on bus 0, and 0x7F0 with bit0 and a real vCruise.
 // Bit 1 is the personality. A comma must not leave this as TACC.
 void comma_present_di_enabled_shows_personality(const std::string& dbc) {
@@ -341,6 +362,7 @@ int main(int argc, char** argv) {
     const auto slash = party.find_last_of('/');
     if (slash != std::string::npos) party = party.substr(0, slash) + "/tesla_legacy_model_y_party.dbc";
     di_standby_is_not_engaged(dbc, party);
+    stale_cruise_falls_back_to_das(dbc, party);
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

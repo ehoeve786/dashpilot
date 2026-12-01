@@ -40,16 +40,17 @@ public:
     }
 
     void updateFrame(int bus, uint32_t address, const uint8_t* data, size_t len) {
+        const auto now = std::chrono::steady_clock::now();
         uint64_t key = frameKey(bus, address);
         auto& stored = latestFrames_[key];
         stored.resize(len);
         std::memcpy(stored.data(), data, len);
+        lastSeen_[key] = now;
         // COMMA_status (0x7F0) is not in the DashKit's used-message list. The
         // badge tells a live comma from the timeout zero by how these frames arrive.
         if ((bus & 3) == 1 && address == 0x7F0) {
             bool nonzero = false;
             for (size_t i = 0; i < len; i++) if (data[i]) { nonzero = true; break; }
-            auto now = std::chrono::steady_clock::now();
             auto& q = commaArrivals_;
             q.push_back({now, nonzero});
             auto cutoff = now - std::chrono::seconds(6);
@@ -127,6 +128,19 @@ public:
         return cached.signal->getRawBits(frameIt->second.data(), frameIt->second.size(), out);
     }
 
+    // True if the signal's message has had a frame within maxAge. getRaw() keeps returning the last
+    // bytes after a message stops, so a mapper that must not trust a stale value checks this first.
+    bool fresh(int bus, std::string_view msgName, std::string_view sigName, std::chrono::milliseconds maxAge) const {
+        int maskedBus = bus & 3;
+        auto busIt = busSignalCache_.find(maskedBus);
+        if (busIt == busSignalCache_.end()) return false;
+        auto it = busIt->second.find(signalKey(msgName, sigName));
+        if (it == busIt->second.end()) return false;
+        auto seen = lastSeen_.find(frameKey(maskedBus, it->second.address));
+        if (seen == lastSeen_.end()) return false;
+        return std::chrono::steady_clock::now() - seen->second <= maxAge;
+    }
+
     // Subscription discovery (see car/can_subscriptions.h): between begin and
     // end, every message a get()/getRaw() resolves in the DBC is remembered,
     // whether or not a frame for it has arrived. Returns (bus, address) pairs
@@ -175,6 +189,7 @@ private:
     std::map<int, DBCFile*> busDbcFiles_;
     std::map<uint64_t, std::vector<uint8_t>> latestFrames_;
     std::deque<FrameEvent> commaArrivals_;
+    std::unordered_map<uint64_t, std::chrono::steady_clock::time_point> lastSeen_;
     std::map<int, std::unordered_map<std::string, CachedSignal>> busSignalCache_;
     mutable bool recording_ = false;
     mutable std::set<uint64_t> used_;

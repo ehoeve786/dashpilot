@@ -132,5 +132,6 @@ internal fun speedLimitSignType(): Float = when (Locale.getDefault().country) {
     else -> 0f
 }
 
-private fun secondsSinceLocalMidnight(epochMillis: Long): Float =
+// The phone's own zone (the system clock's), so a web dash can show the time without its WebView's zone.
+internal fun secondsSinceLocalMidnight(epochMillis: Long): Float =
     Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalTime().toSecondOfDay().toFloat()

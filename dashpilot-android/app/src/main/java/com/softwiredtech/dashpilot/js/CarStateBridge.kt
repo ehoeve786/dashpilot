@@ -6,6 +6,7 @@ import com.softwiredtech.dashpilot.datamodel.dash.DashState
 import com.softwiredtech.dashpilot.datamodel.dash.DisplaySettings
 import com.softwiredtech.dashpilot.datamodel.dash.speedLimitSignType
 import com.softwiredtech.dashpilot.datamodel.dash.dashValues
+import com.softwiredtech.dashpilot.datamodel.dash.secondsSinceLocalMidnight
 import org.json.JSONObject
 
 class CarStateBridge(
@@ -303,6 +304,8 @@ class CarStateBridge(
     @JavascriptInterface fun getHvacKeepClimateOn(): Float = hvacKeepClimateOn
     @JavascriptInterface fun getPhoneBattery(): Int = phoneBattery
     @JavascriptInterface fun getCurrentTime(): Long = currentTime
+    // Seconds since local midnight on the phone's own clock; -1 until the first time arrives.
+    @JavascriptInterface fun getLocalSeconds(): Float = if (currentTime > 0) secondsSinceLocalMidnight(currentTime) else -1f
     @JavascriptInterface fun getShowPhoneBattery(): Boolean = showPhoneBattery
     @JavascriptInterface fun getShowCarBattery(): Boolean = showCarBattery
     @JavascriptInterface fun getShowOdometer(): Boolean = showOdometer
@@ -375,7 +378,7 @@ class CarStateBridge(
 
 // DashState.dashValues() as JSON, with currentTime in epoch milliseconds as getCurrentTime() returns it.
 private fun stateJson(state: DashState): String =
-    (state.dashValues() + ("currentTime" to state.currentTime)).entries.joinToString(",", "{", "}") { (k, v) ->
+    (state.dashValues() + ("currentTime" to state.currentTime) + ("localSeconds" to secondsSinceLocalMidnight(state.currentTime))).entries.joinToString(",", "{", "}") { (k, v) ->
         val json = when (v) {
             is Float -> if (v.isFinite()) v.toString() else "null"
             is Boolean, is Number -> v.toString()

@@ -39,7 +39,7 @@ Every path below exists in the tree (generated and vendored build outputs, `node
 │
 ├── .github/
 │   └── workflows/
-│       ├── android-build.yml          # Build Android App: push to main or comma-via-dashkit, and PRs
+│       ├── android-build.yml          # Build Android App: push to main or comma-via-dashkit, and PRs; Gradle cache is writable
 │       └── ios-build.yml              # Build iOS App: push to main, and PRs
 │
 ├── bridge/                            # shared C++ CAN → CarState, compiled into both apps
@@ -95,7 +95,7 @@ Every path below exists in the tree (generated and vendored build outputs, `node
 ├── dashpilot-android/                 # Android app (Kotlin, Jetpack Compose)
 │   ├── REDME.md                       # short, outdated wrapper notes (filename typo is upstream)
 │   ├── build.gradle.kts
-│   ├── settings.gradle.kts
+│   ├── settings.gradle.kts            # google(), then the Google Maven Central mirror, then mavenCentral()
 │   ├── gradle.properties
 │   ├── gradlew / gradlew.bat
 │   ├── gradle/                        # libs.versions.toml, wrapper
@@ -191,7 +191,7 @@ Earlier Sport work on the same daily line (parked/charge layouts, trip bar, DAS_
 - **Branch flow.** Commit Sport UI on `ccr-42a70bfe-3hkk7o` (pull the tip first). Merge into `comma-via-dashkit` only with an explicit owner approval and a short message (e.g. `Merge centered power bar`). If the merge conflicts, stop and report. Do not merge daily into other branches just to carry this file; add or update `AGENTS.md` as its own commit on each branch when the owner asks.
 - **No PRs** for this Sport work; local checkout, commit, and push to the named fork branch.
 - **Renders.** Review at **824×384 CSS px, devicePixelRatio 2.8125**, Demo data source, **Canadian MAXIMUM** sign (`speedLimitSignType: 2`). For a detailed-drive shot, set `localStorage.sportSize = 'detail'` *before* load (`View.large` otherwise defaults on at this viewport). Show a nonzero `wheelTorque` when the POWER torque row matters; set `packVoltage` / `packCurrent` so the rounded kW text is the value you want to judge. Review the render before merging to daily.
-- **Android builds.** Push to `comma-via-dashkit` (or `main`) triggers **Build Android App**. Wait for it after an approved daily merge. Rerun **once** on a transient failure (e.g. a Maven 429). Report the merge sha, run URL, artifact URL, size, and expiry (America/Edmonton). Do not download the APK.
+- **Android builds.** Push to `comma-via-dashkit` (or `main`) triggers **Build Android App**. Wait for it after an approved daily merge. Report the merge sha, run URL, artifact URL, size, and expiry (America/Edmonton). Do not download the APK. The workflow writes the Gradle dependency cache on daily (`cache-read-only: false`; the action would otherwise only write on the default branch, which is the `main` mirror). `settings.gradle.kts` tries Google's Maven Central mirror (`https://maven-central.storage-download.googleapis.com/maven2/`) before `mavenCentral()`, and `gradle.properties` sets 60s HTTP timeouts and 5 resolve attempts with a 2s initial backoff. Rerun **once** only if a transient failure still gets through.
 - **Commits.** Short messages, usually `sport: …`.
 - **Standing layout rules.** Keep the 721c04f top line. Do not shrink type below the parked scale. Prefer glyph ink (`actualBoundingBoxAscent` / `Descent` via a 100px Inter canvas, same as the badge) over em boxes when centering.
 

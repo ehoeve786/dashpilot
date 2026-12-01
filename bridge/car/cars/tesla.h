@@ -245,13 +245,26 @@ public:
         double acc = cp.get(0, "DAS_control", "DAS_accState");
         double ap = cp.get(0, "DAS_status", "DAS_autopilotState");
         double set = cp.get(0, "DAS_control", "DAS_setSpeed");
-        bool tacc = (acc == 3.0 || acc == 4.0) && set > 0.5 && set < 300.0;
-        bool autosteer = ap >= 3.0 && ap <= 6.0;
+        // 0 and 255 are not a set speed: 255 is openpilot's V_CRUISE_UNSET, and a remembered
+        // DAS_setSpeed with ACC merely up is not TACC. SNA is 409.5.
+        bool realSet = set > 0.5 && set < 255.0;
+        bool tacc = (acc == 3.0 || acc == 4.0) && realSet;
+        // Party-bus cruise stalk, when the comma forwards it. STANDBY (1) is "Autopilot ready",
+        // not control. ENABLED / STANDSTILL / OVERRIDE are the only engaged states.
+        uint64_t di = 0;
+        bool diSeen = false;
+        for (int bus = 2; bus <= 3; bus++) {
+            if (cp.getRaw(bus, "DI_locStatus", "DI_cruiseState", &di) ||
+                cp.getRaw(bus, "DI_state", "DI_cruiseState", &di)) {
+                diSeen = true;
+                break;
+            }
+        }
+        if (diSeen) tacc = di == 2 || di == 3 || di == 4;
+        bool autosteer = ap >= 3.0 && ap <= 6.0;  // ACTIVE_*, not AVAILABLE (2)
         cs.adasOn = (tacc || autosteer) ? 1.0 : 0.0;
         cs.autosteerActive = autosteer ? 1.0 : 0.0;
-        // DI_digitalSpeed is not in the chassis DBC the DashKit reads. The set speed lives
-        // next to DAS_accState, and only while cruise is actually engaged.
-        if (tacc) cs.accSetSpeed = set;
+        if (tacc && realSet) cs.accSetSpeed = set;
 
         cs.leftBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearLeft");
         cs.rightBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearRight");
@@ -298,14 +311,17 @@ public:
         const bool timeout = stream.any && !stream.lastNonzero && !stream.previousWithinGap;
         const bool live = !timeout && (stream.nonzero > 0 || stream.count >= 2);
         if (!live) commaActive = commaExp = commaLane = commaMads = 0;
-        cs.selfdriveActive = static_cast<double>(commaActive);
+        // COMMA_active is only "controlling" with a real set speed. The C3X sends vCruise 255
+        // (V_CRUISE_UNSET) and can set the active bit while openpilot is merely available.
+        // 0 and 255 are never a set speed. experimentalMode is the personality, not engagement.
+        const bool commaSet = commaCruise > 0 && commaCruise < 255;
+        const bool commaEngaged = commaActive > 0 && commaSet;
+        cs.selfdriveActive = commaEngaged ? 1.0 : 0.0;
         cs.experimentalMode = static_cast<double>(commaExp);
         cs.changingLane = static_cast<double>(commaLane);
         cs.madsActive = static_cast<double>(commaMads);  // fork lateral, not Tesla Autosteer
         cs.commaConnected = live ? 1.0 : 0.0;
-        // openpilot's own set speed (km/h) while it drives: Tesla's DI_digitalSpeed doesn't carry it then
-        if (commaActive > 0 && commaCruise > 0)
-            cs.accSetSpeed = static_cast<double>(commaCruise);
+        if (commaEngaged) cs.accSetSpeed = static_cast<double>(commaCruise);
 
         cs.leftBlinker = leftBlinkerHold_.update(
             cp.get(1, "VCLEFT_lightStatus", "VCLEFT_turnSignalStatus"));
@@ -379,12 +395,13 @@ public:
         cs.gear = cp.get(0, "DI_systemStatus", "DI_gear");
         cs.egoSpeed = cp.get(0, "DI_speed", "DI_uiSpeed");
         // DI_cruiseState: 1 STANDBY is available but not controlling. Engaged is 2 ENABLED,
-        // 3 STANDSTILL (held at a light), 4 OVERRIDE, 6 PRE_FAULT, 7 PRE_CANCEL.
+        // 3 STANDSTILL (held at a light), 4 OVERRIDE. STANDBY is available, not control.
         double cruise = cp.get(1, "DI_state", "DI_cruiseState");
-        cs.adasOn = (cruise == 2.0 || cruise == 3.0 || cruise == 4.0 || cruise == 6.0 || cruise == 7.0) ? 1.0 : 0.0;
+        cs.adasOn = (cruise == 2.0 || cruise == 3.0 || cruise == 4.0) ? 1.0 : 0.0;
         double ap = cp.get(0, "DAS_status", "DAS_autopilotState");
         cs.autosteerActive = (ap >= 3.0 && ap <= 6.0) ? 1.0 : 0.0;
-        cs.accSetSpeed = cp.get(1, "DI_state", "DI_digitalSpeed");
+        double dig = cp.get(1, "DI_state", "DI_digitalSpeed");
+        if (cs.adasOn > 0 && dig > 0.5 && dig < 255.0) cs.accSetSpeed = dig;
 
         cs.leftBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearLeft");
         cs.rightBlindSpot = cp.get(0, "DAS_status", "DAS_blindSpotRearRight");

@@ -6,7 +6,9 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <string>
 #include <thread>
+#include <tuple>
 
 static int failures = 0;
 
@@ -118,6 +120,104 @@ void comma_presence_follows_the_frame_stream(const std::string& dbc) {
     CHECK(dec.state().commaConnected == 0);
 }
 
+// Grey "Autopilot ready" wheel: AVAILABLE, not ACTIVE. experimental personality and
+// vCruise 255 (openpilot's unset) must not light cruise. A real set speed must.
+void ap_ready_not_engaged_stays_off(const std::string& dbc) {
+    VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
+    auto put = [&](int bus, uint32_t id, std::initializer_list<std::tuple<int, int, uint64_t>> fields) {
+        uint8_t f[8] = {};
+        for (const auto& field : fields) setBits(f, std::get<0>(field), std::get<1>(field), std::get<2>(field));
+        dec.updateFrame(bus, id, f, 8);
+    };
+    put(0, 0x399, {{0, 4, 2}});                 // DAS_autopilotState AVAILABLE
+    put(0, 0x2B9, {{0, 12, 2550}, {12, 4, 4}});  // set speed 255 and ACC_ON: not a real set
+    uint8_t comma[8] = {0x03, 255, 0, 0, 0, 0, 0, 0};  // active + experimental, vCruise unset
+    dec.updateFrame(1, 0x7F0, comma, 8);
+    dec.updateMapper();
+    CHECK(dec.state().autosteerActive == 0);
+    CHECK(dec.state().adasOn == 0);
+    CHECK(dec.state().selfdriveActive == 0);
+    CHECK(dec.state().accSetSpeed == 0);
+    CHECK(dec.state().experimentalMode == 1);
+    CHECK(dec.state().commaConnected == 1);
+    // The next status, still only available, still unset.
+    comma[0] = 0x02;  // experimental, not active
+    dec.updateFrame(1, 0x7F0, comma, 8);
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 0);
+    CHECK(dec.state().selfdriveActive == 0);
+}
+
+// MADS (bit 3) stays set when iqpilot longitudinal engages. Long is bit 0 plus a real
+// vCruise, not the MADS bit. The UI shows the personality for this frame, and LATERAL
+// only when MADS is on without that cruise.
+void mads_plus_comma_cruise_shows_personality(const std::string& dbc) {
+    VehicleDecoder chill({dbc, dbc}, {0, 1}, "dashkit");
+    uint8_t frame[8] = {0x09, 80, 0, 0, 0, 0, 0, 0};  // active + mads, 80 km/h, bit 1 off
+    chill.updateFrame(1, 0x7F0, frame, 8);
+    chill.updateMapper();
+    CHECK(chill.state().madsActive == 1);
+    CHECK(chill.state().selfdriveActive == 1);
+    CHECK(chill.state().accSetSpeed == 80);
+    CHECK(chill.state().experimentalMode == 0);
+    CHECK(chill.state().commaConnected == 1);
+
+    VehicleDecoder experimental({dbc, dbc}, {0, 1}, "dashkit");
+    frame[0] = 0x0B;  // active + experimental + mads
+    experimental.updateFrame(1, 0x7F0, frame, 8);
+    experimental.updateMapper();
+    CHECK(experimental.state().madsActive == 1);
+    CHECK(experimental.state().selfdriveActive == 1);
+    CHECK(experimental.state().experimentalMode == 1);
+
+    VehicleDecoder lateral({dbc, dbc}, {0, 1}, "dashkit");
+    uint8_t only[8] = {0x08, 255, 0, 0, 0, 0, 0, 0};  // mads, vCruise unset, not active
+    lateral.updateFrame(1, 0x7F0, only, 8);
+    lateral.updateMapper();
+    CHECK(lateral.state().madsActive == 1);
+    CHECK(lateral.state().selfdriveActive == 0);
+    CHECK(lateral.state().accSetSpeed == 0);
+}
+
+void comma_engaged_needs_a_real_set_speed(const std::string& dbc) {
+    VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
+    uint8_t comma[8] = {0x03, 80, 0, 0, 0, 0, 0, 0};  // active + experimental, 80 km/h
+    dec.updateFrame(1, 0x7F0, comma, 8);
+    dec.updateMapper();
+    CHECK(dec.state().selfdriveActive == 1);
+    CHECK(dec.state().accSetSpeed == 80);
+    CHECK(dec.state().experimentalMode == 1);
+    comma[1] = 0;
+    dec.updateFrame(1, 0x7F0, comma, 8);
+    dec.updateMapper();
+    CHECK(dec.state().selfdriveActive == 0);
+}
+
+void di_standby_is_not_engaged(const std::string& vehicle, const std::string& partyPath) {
+    std::ifstream in(partyPath);
+    if (!in) {
+        std::printf("di_standby_is_not_engaged: no party DBC at %s\n", partyPath.c_str());
+        failures++;
+        return;
+    }
+    const std::string party{std::istreambuf_iterator<char>(in), {}};
+    VehicleDecoder dec({vehicle, vehicle, party, party}, {0, 1, 2, 3}, "dashkit");
+    auto put = [&](int bus, uint32_t id, std::initializer_list<std::tuple<int, int, uint64_t>> fields) {
+        uint8_t f[8] = {};
+        for (const auto& field : fields) setBits(f, std::get<0>(field), std::get<1>(field), std::get<2>(field));
+        dec.updateFrame(bus, id, f, 8);
+    };
+    put(0, 0x399, {{0, 4, 2}});                // AVAILABLE
+    put(0, 0x2B9, {{0, 12, 500}, {12, 4, 4}});  // ACC_ON and 50 km/h, which used to count
+    put(2, 0x286, {{12, 3, 1}});                // DI_cruiseState STANDBY
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 0);
+    CHECK(dec.state().autosteerActive == 0);
+    put(2, 0x286, {{12, 3, 2}});                // ENABLED
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 1);
+}
+
 void lane_safety_does_not_count(const std::string& dbc) {
     Harness h(dbc);
     h.accState(ACC_CANCEL_GENERIC);
@@ -142,6 +242,13 @@ int main(int argc, char** argv) {
     autosteer_counts_as_assist(dbc);
     lane_safety_does_not_count(dbc);
     comma_presence_follows_the_frame_stream(dbc);
+    ap_ready_not_engaged_stays_off(dbc);
+    comma_engaged_needs_a_real_set_speed(dbc);
+    mads_plus_comma_cruise_shows_personality(dbc);
+    std::string party = argv[1];
+    const auto slash = party.find_last_of('/');
+    if (slash != std::string::npos) party = party.substr(0, slash) + "/tesla_legacy_model_y_party.dbc";
+    di_standby_is_not_engaged(dbc, party);
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

@@ -846,13 +846,14 @@ function renderDrive(c, imperial) {
   const km = Trip && Trip.odo && odo > 0 ? Math.max(0, odo - Trip.odo) : 0, ms = Trip && Trip.t0 ? Date.now() - Trip.t0 : 0;
   setText($('dKm'), (km * mi).toFixed(1));
   setText($('dTime'), (imperial ? ' mi · ' : ' km · ') + fmtDur(ms));
+  // Share of moving time openpilot was actually controlling. 0% is a disengaged drive, not a missing value.
   setText($('dEng'), Trip && Trip.mov > 10 ? String(Math.round((Trip.eng || 0) / Trip.mov * 100)) : '--');
   setText($('dEff'), km > 0.5 ? String(Math.round((Trip.nom - num(c.nominalEnergyRemaining, 0)) * 1000 / (km * mi))) : '--');
   setText($('dEffU'), imperial ? ' Wh/mi' : ' Wh/km');
   const pw = num(c.packCurrent, 0) * num(c.packVoltage, 0), spd = num(c.egoSpeed, 0);
   effNow = spd > 10 ? (isNaN(effNow) ? pw / spd : effNow + (pw / spd - effNow) * 0.05) : NaN;
   setText($('dEffNow'), isNaN(effNow) ? '' : ' · now ' + String(Math.round(effNow)).replace('-', '−'));
-  setText($('dAvg'), ms > 60000 ? String(Math.round(km * mi / (ms / 3600000))) : '--');
+  setText($('dAvg'), Trip && Trip.mov > 10 && ms > 0 ? String(Math.round(km * mi / (ms / 3600000))) : '--');
   setText($('dAvgU'), imperial ? ' mph' : ' km/h');
   const cab = num(c.cabinTemp, 0), out = num(c.outsideTemp, 0);
   setText($('dCab'), (cab ? Math.round(cab) + '°' : '--') + (out ? ' · ' + Math.round(out) + '°' : ''));
@@ -1140,13 +1141,17 @@ function render(c) {
   // Speedometer
   glideTo('speed', speed);
   const over = clamp((speed - (limit + 2)) / 3, 0, 1) * Math.min(1, limit);
-  // MADS is COMMA_mads (a fork's lateral). Stock Autosteer is DAS_autopilotState ACTIVE_*.
-  // MADS wins if both are set. CHILL / EXPERIMENTAL only while cruise is engaged (a real set
-  // speed, or COMMA_active) and 0x7F0 frames show a comma is present. An idle comma stays hidden.
-  const cruise = (c.adasOn && !c.autosteerActive) || (c.selfdriveActive && !c.autosteerActive && !c.madsActive);
-  const engaged = c.madsActive ? ['LATERAL', CYAN]
-    : c.autosteerActive ? ['AUTOPILOT', AMBER]
-    : cruise ? (c.commaConnected ? (c.experimentalMode ? ['EXPERIMENTAL', PURPLE] : ['CHILL', GREEN]) : ['TACC', BLUE])
+  // MADS is COMMA_mads. Comma cruise is COMMA_active plus a real vCruise (not 0 or 255).
+  // Those bits are independent: iqpilot leaves MADS set when it also runs longitudinal.
+  // A real comma cruise shows the personality even with MADS on. LATERAL is MADS alone.
+  const setSp = num(c.accSetSpeed, 0), realSet = setSp > 0.5 && setSp < 255;
+  const stockCruise = c.adasOn && !c.autosteerActive;
+  const commaCruise = c.selfdriveActive && c.commaConnected && realSet;
+  const personality = c.experimentalMode ? ['EXPERIMENTAL', PURPLE] : ['CHILL', GREEN];
+  const engaged = c.autosteerActive ? ['AUTOPILOT', AMBER]
+    : commaCruise ? personality
+    : c.madsActive ? ['LATERAL', CYAN]
+    : stockCruise ? (c.commaConnected ? personality : ['TACC', BLUE])
     : null;
   S.arcCruise.setAttribute('opacity', engaged ? 1 : 0);
   S.arcCruise.setAttribute('stroke', engaged ? engaged[1] : BLUE);

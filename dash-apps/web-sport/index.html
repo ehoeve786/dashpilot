@@ -11,16 +11,17 @@
 /* The layout is 1080 units tall at any screen size; 1 unit = --u. */
 :root {
   --u: calc(100vh / 1080);
-  /* Each screen's arc is as large as its own free space. They share --arc-x/--arc-y
-     where that still fits; parked is centred in its wider column and sits lower, and
-     the charge arc sits higher so it clears the session strip. */
-  /* Centre gap between the drive side panels, including the two 28-unit gutters. */
-  --drive-free: calc((100vw - 168 * var(--u)) * 1.9 / 4 + 56 * var(--u));
+  /* Each screen's arc is as large as its own free space. Parked is centred in its
+     column and sits lower, and the charge arc sits higher so it clears the session strip. */
   /* Centre gap between the parked side panels. */
   --park-free: calc((100vw - 168 * var(--u)) * 1.5 / 3.5 + 56 * var(--u));
-  /* Dial: as tall as the space under the top bar down to the trip strip, and no wider than that gap.
-     340/660 is the arc's outer top (centreline 330 plus half the 20-unit stroke) over the 660-unit diameter. */
-  --ring-drive: min(760 * var(--u), calc((var(--drive-free) - 28 * var(--u)) * 33 / 34));
+  /* Dial: as tall as the space under the top bar down to the trip strip, and no wider than the
+     screen minus the two side gutters. 680 is the arc's outer diameter (centreline 330 plus
+     half the 20-unit stroke, times two); 660 is the diameter this length is measured in. */
+  --drive-room: calc(100vw - 224 * var(--u));
+  --ring-drive: min(760 * var(--u), calc(var(--drive-room) * 660 / 680));
+  --drive-span: calc(var(--ring-drive) * 680 / 660);
+  --drive-x: 50vw;
   --drive-y: calc(184 * var(--u) + var(--ring-drive) * 340 / 660);
   /* Parked ring: the % / drain / hint block sits under the top bar, the 270° arc fills what is
      left down to the strip, and neither may cross the side panels. 0.914 is the painted arc
@@ -33,7 +34,6 @@
   /* Outer edge of the charge arc (radius 150, stroke 18) inside the 340-unit box. */
   --charge-span: calc(var(--ring-charge) * 318 / 300);
   --charge-x: 50vw;
-  --arc-x: calc(84 * var(--u) + 0.475 * (100vw - 168 * var(--u))); /* drive column centre */
   --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2 + 42 * var(--u));
   --park-x: 50vw;
   /* Text block is bottom-anchored on the arc, so its top lands just under the top bar. */
@@ -66,12 +66,17 @@ html, body {
 }
 .chip.on { display: flex; }
 #main { flex: 1 1 0; min-height: 0; display: flex; gap: calc(28 * var(--u)); }
+/* Drive only: equal side columns, and the same 56-unit gutter the trip row keeps from the screen edge.
+   Parked and charging keep the gap above. */
+#root:not(.parked):not(.charging) #main { gap: calc(56 * var(--u)); }
 #leftWrap { flex: 0.95 1 0; min-width: 0; height: 100%; position: relative; }
+#root:not(.parked):not(.charging) #leftWrap,
+#root:not(.parked):not(.charging) #right { flex: 1 1 0; }
 #left { width: 100%; height: 100%; }
-/* The slot keeps the drive column. The dial itself is fixed on the arc centre so it can
-   be larger than that column, out to the side panels. Arc centre is viewBox (410, 390). */
+/* The slot is the painted dial, centred on the screen. Arc centre is viewBox (410, 390). */
 #speedoSlot { flex: 1.9 1 0; min-width: 0; align-self: stretch; }
-#speedo { position: fixed; margin: 0; left: var(--arc-x); top: var(--drive-y); overflow: visible;
+#root:not(.parked):not(.charging) #speedoSlot { flex: 0 0 var(--drive-span); }
+#speedo { position: fixed; margin: 0; left: var(--drive-x); top: var(--drive-y); overflow: visible;
           width: calc(var(--ring-drive) * 820 / 660); height: calc(var(--ring-drive) * 760 / 660);
           transform: translate(-50%, calc(-390 / 760 * 100%)); }
 /* Speed-limit sign and traffic light, in screen pixels, only while driving. */

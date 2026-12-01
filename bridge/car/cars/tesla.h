@@ -237,30 +237,28 @@ public:
         cs.egoSteeringAngle = cp.get(0, "SCCM_steeringAngleSensor", "SCCM_steeringAngle");
         cs.gear = cp.get(0, "DI_systemStatus", "DI_gear");
         cs.egoSpeed = cp.get(0, "DI_speed", "DI_uiSpeed");
-        // Assist the driver actually engaged. DAS_accState sits at ACC_ON (4) or ACC_HOLD (3)
-        // whenever the Autopilot computer is up, including held in Drive at a light, so that
-        // alone is only "controller ready". A real TACC engagement also has a set speed
-        // (DAS_setSpeed, kph; 409.5 is SNA). Autosteer is DAS_autopilotState ACTIVE_* (3–6),
-        // not AVAILABLE (2). DI_cruiseState, the stalk state openpilot uses, is not on this bus.
+        // Stock TACC is the cruise stalk, DI_cruiseState on DI_locStatus (0x286, chassis bus).
+        // A Nov 30 drive had DAS_accState ACC_ON for 90% of the time while the stalk was STANDBY
+        // for 29 min: ACC_ON is "Autopilot ready", not control. ENABLED (2), STANDSTILL (3) and
+        // OVERRIDE (4) are engaged. PRE_FAULT / PRE_CANCEL are not; this drive did not use them.
+        // ACC_ON / ACC_HOLD are not an engagement source once any 0x286 frame has been seen.
+        // Cars that never send 0x286 still fall back to ACC_HOLD/ACC_ON plus a real set speed.
         double acc = cp.get(0, "DAS_control", "DAS_accState");
         double ap = cp.get(0, "DAS_status", "DAS_autopilotState");
         double set = cp.get(0, "DAS_control", "DAS_setSpeed");
-        // 0 and 255 are not a set speed: 255 is openpilot's V_CRUISE_UNSET, and a remembered
-        // DAS_setSpeed with ACC merely up is not TACC. SNA is 409.5.
         bool realSet = set > 0.5 && set < 255.0;
-        bool tacc = (acc == 3.0 || acc == 4.0) && realSet;
-        // Party-bus cruise stalk, when the comma forwards it. STANDBY (1) is "Autopilot ready",
-        // not control. ENABLED / STANDSTILL / OVERRIDE are the only engaged states.
         uint64_t di = 0;
-        bool diSeen = false;
-        for (int bus = 2; bus <= 3; bus++) {
+        bool gotDi = false;
+        for (int bus : {0, 2, 3}) {
             if (cp.getRaw(bus, "DI_locStatus", "DI_cruiseState", &di) ||
                 cp.getRaw(bus, "DI_state", "DI_cruiseState", &di)) {
-                diSeen = true;
+                gotDi = true;
                 break;
             }
         }
-        if (diSeen) tacc = di == 2 || di == 3 || di == 4;
+        if (gotDi) { haveCruiseStalk_ = true; lastCruiseStalk_ = di; }
+        bool tacc = haveCruiseStalk_ ? (lastCruiseStalk_ == 2 || lastCruiseStalk_ == 3 || lastCruiseStalk_ == 4)
+                                     : ((acc == 3.0 || acc == 4.0) && realSet);
         bool autosteer = ap >= 3.0 && ap <= 6.0;  // ACTIVE_*, not AVAILABLE (2)
         cs.adasOn = (tacc || autosteer) ? 1.0 : 0.0;
         cs.autosteerActive = autosteer ? 1.0 : 0.0;
@@ -384,6 +382,8 @@ private:
     BlinkerHold leftBlinkerHold_;
     BlinkerHold rightBlinkerHold_;
     TeslaVinUpdater vin_{0};
+    bool haveCruiseStalk_ = false;
+    uint64_t lastCruiseStalk_ = 0;
 };
 
 // New-gen Model Y (Juniper) with new_gen_juniper.dbc on both buses:

@@ -179,6 +179,31 @@ void mads_plus_comma_cruise_shows_personality(const std::string& dbc) {
     CHECK(lateral.state().accSetSpeed == 0);
 }
 
+// Slice of the Nov 30 drive: DAS_accState stays ACC_ON and Autopilot is only AVAILABLE
+// while DI_cruiseState is STANDBY. The badge must stay hidden. ENABLED turns TACC on;
+// dropping back to STANDBY hides it again even though ACC_ON never left.
+void acc_on_with_standby_hides_badge(const std::string& dbc) {
+    VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
+    auto put = [&](uint32_t id, std::initializer_list<std::tuple<int, int, uint64_t>> fields) {
+        uint8_t f[8] = {};
+        for (const auto& field : fields) setBits(f, std::get<0>(field), std::get<1>(field), std::get<2>(field));
+        dec.updateFrame(0, id, f, 8);
+    };
+    put(0x399, {{0, 4, 2}});               // DAS_autopilotState AVAILABLE
+    put(0x2B9, {{0, 12, 500}, {12, 4, 4}}); // DAS_setSpeed 50 km/h, DAS_accState ACC_ON
+    put(0x286, {{12, 3, 1}});               // DI_cruiseState STANDBY
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 0);
+    CHECK(dec.state().autosteerActive == 0);
+    put(0x286, {{12, 3, 2}});               // ENABLED
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 1);
+    put(0x286, {{12, 3, 1}});               // STANDBY again, ACC_ON unchanged
+    dec.updateMapper();
+    CHECK(dec.state().adasOn == 0);
+    CHECK(dec.state().autosteerActive == 0);
+}
+
 void comma_engaged_needs_a_real_set_speed(const std::string& dbc) {
     VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
     uint8_t comma[8] = {0x03, 80, 0, 0, 0, 0, 0, 0};  // active + experimental, 80 km/h
@@ -243,6 +268,7 @@ int main(int argc, char** argv) {
     lane_safety_does_not_count(dbc);
     comma_presence_follows_the_frame_stream(dbc);
     ap_ready_not_engaged_stays_off(dbc);
+    acc_on_with_standby_hides_badge(dbc);
     comma_engaged_needs_a_real_set_speed(dbc);
     mads_plus_comma_cruise_shows_personality(dbc);
     std::string party = argv[1];

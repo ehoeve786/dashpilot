@@ -1145,6 +1145,7 @@ function render(c) {
   // Those bits are independent: iqpilot leaves MADS set when it also runs longitudinal.
   // A real comma cruise shows the personality even with MADS on. LATERAL is MADS alone.
   const setSp = num(c.accSetSpeed, 0), realSet = setSp > 0.5 && setSp < 255;
+  // adasOn is DI_cruiseState ENABLED/STANDSTILL/OVERRIDE, never DAS_accState ACC_ON.
   const stockCruise = c.adasOn && !c.autosteerActive;
   const commaCruise = c.selfdriveActive && c.commaConnected && realSet;
   const personality = c.experimentalMode ? ['EXPERIMENTAL', PURPLE] : ['CHILL', GREEN];

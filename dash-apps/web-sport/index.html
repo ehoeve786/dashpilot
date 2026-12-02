@@ -1338,18 +1338,24 @@ function drawCurve() {
   setText($('xEnd'), t(end));
 }
 
+// chargerPower flaps between a small value and 0 while the plug handshakes, before power flows. Hold the last positive
+// reading for 2 s so the pill, the From-charger line, Limited by and the ring text do not flip frame to frame.
+const CHARGER_HOLD_MS = 2000;
+const Charger = { kw: 0, at: 0 };
 function renderCharge(c, soc, rangeKm, imperial) {
   const now = Date.now(), S2 = Sess;
-  const b = Math.max(0, -num(c.packCurrent, 0) * num(c.packVoltage, 0) / 1000), ch = Math.max(0, num(c.chargerPower, 0));
+  const b = Math.max(0, -num(c.packCurrent, 0) * num(c.packVoltage, 0) / 1000), chRaw = Math.max(0, num(c.chargerPower, 0));
   const heat = Math.max(0, num(c.batteryHeatPower, 0)), lv = Math.max(0, num(c.lvPower, 0));
   const dt = clamp((now - S2.last) / 1000, 0, 5);
   S2.last = now;
+  if (chRaw > 0) { Charger.kw = chRaw; Charger.at = now; }
+  const ch = chRaw > 0 ? chRaw : now - Charger.at < CHARGER_HOLD_MS ? Charger.kw : 0;  // for display only
   S2.eb += b * dt / 3600;
-  S2.ec += (ch > 0 ? ch : b) * dt / 3600;
+  S2.ec += (chRaw > 0 ? chRaw : b) * dt / 3600;
   S2.peak = Math.max(S2.peak, b);
   const sec = (now - S2.t0) / 1000, lastPt = S2.pts[S2.pts.length - 1];
   if (!lastPt || sec - lastPt[0] >= S2.step) {
-    S2.pts.push([Math.round(sec), +ch.toFixed(1), +b.toFixed(1), +heat.toFixed(1)]);
+    S2.pts.push([Math.round(sec), +chRaw.toFixed(1), +b.toFixed(1), +heat.toFixed(1)]);
     if (S2.pts.length > 240) { S2.pts = S2.pts.filter((_, i) => i % 2 === 0); S2.step *= 2; }
     drawCurve();
     if (!(now - S2.saved < 10000)) { S2.saved = now; store('sportCharge', JSON.stringify(S2)); }

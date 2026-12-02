@@ -99,6 +99,7 @@ Values not received yet are `0` / `false`. For speed limit, stop line and energy
 | `packVoltage` | V | |
 | `packCurrent` | A | positive = discharging |
 | `maxRegenPower`, `maxDischargePower` | kW | current limits |
+| `chargeStationLimited` | bool | the DC charge is limited by the charging station: delivered current is at the station's current limit. Legacy Model Y via DashKit only; false elsewhere |
 | `packTMin`, `packTMax` | °C, or °F when `isImperial` | |
 
 **Tyres** (Tesla via DashKit)

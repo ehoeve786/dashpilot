@@ -1377,7 +1377,9 @@ function renderCharge(c, soc, rangeKm, imperial) {
     $(bar).style.flex = x.toFixed(2);
   });
   const lim = num(c.chargeLimit, 0), cold = heat > 0 && toC(num(c.packTMin, 99), imperial) < 20;
-  setText($('gLim'), cold ? 'Cold battery' : lim > 0 && b >= lim - 2 ? 'Battery' : ch > 0 ? 'Charger' : '--');
+  // chargeStationLimited: the delivered current is at the station's own limit (legacy Model Y); that settles it when the
+  // battery's limit is close by. Without it (other cars, or no limits frame) the old guess stands.
+  setText($('gLim'), cold ? 'Cold battery' : c.chargeStationLimited ? 'Charger' : lim > 0 && b >= lim - 2 ? 'Battery' : ch > 0 ? 'Charger' : '--');
   // What the battery takes, and the pack temperature that sets it.
   const pT0 = num(c.packTMin, 0), pT1 = num(c.packTMax, 0), deg = imperial ? '°F' : '°C';
   setText($('gLimSub'), [lim > 0 ? 'Up to ' + Math.round(lim) + ' kW' : '', pT1 ? 'pack ' + Math.round(pT0) + '–' + Math.round(pT1) + deg : ''].filter(Boolean).join(' · '));
@@ -1773,6 +1775,7 @@ window.onCarStateUpdate = function () {
   s.experimentalMode = readNative('isExperimentalMode', false);
   s.commaConnected = readNative('isCommaConnected', false);
   s.autosteerActive = readNative('isAutosteerActive', false);
+  s.chargeStationLimited = readNative('isChargeStationLimited', false);
   s.changingLane = readNative('isChangingLane', false);
   s.isImperial = readNative('isImperial', false);
   receiveMessage(s);

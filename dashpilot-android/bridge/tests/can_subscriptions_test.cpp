@@ -111,6 +111,10 @@ void legacy_per_bus_dbcs_give_the_same_list() {
     Rig one("bus_1_tesla_vehicle.dbc");
     TeslaDashKitMapper a;
     Subs want = probeCanSubscriptions(one.cp, a);
+    // Only the legacy vehicle DBC has CP_dcChargeLimits (0x27D), the station's current limit behind "limited by the
+    // charging station"; the single DBC does not, so the legacy list has that one extra message.
+    want.emplace_back(1, 0x27D);
+    std::sort(want.begin(), want.end());
 
     CANParsers cp;
     cp.addBus(0, readFile(std::string(DBC_DIR) + "/tesla_legacy_model_y_chassis.dbc"));

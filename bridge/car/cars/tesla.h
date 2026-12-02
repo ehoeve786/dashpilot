@@ -140,6 +140,9 @@ static inline void updateCabin(const CANParsers& cp, CarState& cs) {
     }
 }
 
+// A CP_dcChargeLimits frame older than this is gone; the same 2.5 s as the comma's own timeout.
+constexpr std::chrono::milliseconds kChargeLimitsMaxAge{2500};
+
 // Driving data for the Sport dashboard. Each message is read on the bus where it is cheapest (checked against
 // full-bus captures of a legacy Model Y): 0x108 runs at 10/s on the vehicle bus but 100/s on the chassis bus.
 // Not used, because this DBC does not match the car: DI_temperature, DI_estimatedBrakeTemp, DI_limits.
@@ -168,6 +171,15 @@ static inline void updateDrive(const CANParsers& cp, CarState& cs) {
     }
     cs.chargerPower = cp.get(1, "CP_dcChargeStatus", "CP_evseOutputDcVoltage") *
                       cp.get(1, "CP_dcChargeStatus", "CP_evseOutputDcCurrent") / 1000.0;
+    // Limited by the station when the delivered current sits at the station's instant current limit: a session the
+    // car called "limited by charging station" delivered 184.0 to 184.2 A against a 184.0 to 184.5 A limit. Only the
+    // legacy Model Y vehicle DBC has CP_dcChargeLimits; raw 4095 (2047.5 A) is SNA.
+    const double outAmps = cp.get(1, "CP_dcChargeStatus", "CP_evseOutputDcCurrent");
+    const double limAmps = cp.get(1, "CP_dcChargeLimits", "CP_evseInstantDcCurrentLimit");
+    cs.chargeStationLimited = (limAmps > 0.0 && limAmps < 2047.0 && outAmps > 20.0 &&
+                               outAmps >= limAmps - std::max(2.0, 0.015 * limAmps) &&
+                               cp.fresh(1, "CP_dcChargeLimits", "CP_evseInstantDcCurrentLimit", kChargeLimitsMaxAge))
+                                  ? 1.0 : 0.0;
     cs.lvVoltage = cp.get(1, "PCS_dcdcRailStatus", "PCS_dcdcLvBusVolt");
     cs.lvPower = cs.lvVoltage * cp.get(1, "PCS_dcdcRailStatus", "PCS_dcdcLvOutputCurrent") / 1000.0;
     uint64_t present = 0;

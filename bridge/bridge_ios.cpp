@@ -95,6 +95,7 @@ static void carStateToBridge(const CarState& cs, BridgeCarState* out) {
     out->dashkitKickdown = cs.dashkitKickdown;
     out->ratedRange = cs.ratedRange;
     out->chargerPower = cs.chargerPower;
+    out->chargeStationLimited = cs.chargeStationLimited;
     out->lvVoltage = cs.lvVoltage;
     out->lvPower = cs.lvPower;
     out->userPresent = cs.userPresent;

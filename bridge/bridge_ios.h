@@ -113,6 +113,7 @@ typedef struct {
     double dashkitKickdown;
     double ratedRange;
     double chargerPower;
+    double chargeStationLimited;
     double lvVoltage;
     double lvPower;
     double userPresent;

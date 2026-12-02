@@ -105,6 +105,7 @@ struct CarState: Codable {
     var dashkitKickdown: Float = -1
     var ratedRange: Float = 0
     var chargerPower: Float = 0
+    var chargeStationLimited: Bool = false
     var lvVoltage: Float = 0
     var lvPower: Float = 0
     var userPresent: Float = -1
@@ -206,6 +207,7 @@ struct CarState: Codable {
         dashkitKickdown = Float(bridge.dashkitKickdown)
         ratedRange = Float(bridge.ratedRange)
         chargerPower = Float(bridge.chargerPower)
+        chargeStationLimited = bridge.chargeStationLimited > 0
         lvVoltage = Float(bridge.lvVoltage)
         lvPower = Float(bridge.lvPower)
         userPresent = Float(bridge.userPresent)
@@ -332,6 +334,7 @@ struct CarState: Codable {
         dashkitKickdown = try c.decodeIfPresent(Float.self, forKey: .dashkitKickdown) ?? -1
         ratedRange = try c.decodeIfPresent(Float.self, forKey: .ratedRange) ?? 0
         chargerPower = try c.decodeIfPresent(Float.self, forKey: .chargerPower) ?? 0
+        chargeStationLimited = try c.decodeIfPresent(Bool.self, forKey: .chargeStationLimited) ?? false
         lvVoltage = try c.decodeIfPresent(Float.self, forKey: .lvVoltage) ?? 0
         lvPower = try c.decodeIfPresent(Float.self, forKey: .lvPower) ?? 0
         userPresent = try c.decodeIfPresent(Float.self, forKey: .userPresent) ?? -1

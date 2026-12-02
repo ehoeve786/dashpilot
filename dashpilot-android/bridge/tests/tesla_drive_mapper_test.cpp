@@ -8,7 +8,9 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <chrono>
 #include <string>
+#include <thread>
 #include <vector>
 
 static int failures = 0;
@@ -106,6 +108,23 @@ int main(int argc, char** argv) {
     CHECK(cs.userPresent == 0);
     feed(1, 0x29D, "e803e51300");                   // made up: 125 A (0.125 A/bit) at 373.0 V
     CHECK(std::fabs(cs.chargerPower - 125 * 5093 * 0.0732422 / 1000) < 1e-3);
+    // Limited by the charging station. Real frames from a session the car called "limited by charging station": 184.1 A
+    // delivered against a 184.5 A instant limit (CP_dcChargeLimits, 0x27D). Only the legacy vehicle DBC has that message.
+    const bool hasLimits = vehicle.find("CP_dcChargeLimits") != std::string::npos;
+    feed(1, 0x27D, "e142017e31118b8b");
+    feed(1, 0x29D, "c105e51300");
+    CHECK(cs.chargeStationLimited == (hasLimits ? 1 : 0));
+    feed(1, 0x29D, "b004e51300");                   // made up: 150 A delivered, the station would give 184.5 A
+    CHECK(cs.chargeStationLimited == 0);
+    feed(1, 0x29D, "c105e51300");
+    CHECK(cs.chargeStationLimited == (hasLimits ? 1 : 0));
+    feed(1, 0x27D, "e142017e3111fbff");             // limit raw 4095 = SNA
+    CHECK(cs.chargeStationLimited == 0);
+    feed(1, 0x27D, "e142017e31118b8b");
+    CHECK(cs.chargeStationLimited == (hasLimits ? 1 : 0));
+    std::this_thread::sleep_for(std::chrono::milliseconds(2600));  // the limits frame stops arriving
+    feed(1, 0x29D, "c105e51300");
+    CHECK(cs.chargeStationLimited == 0);
     feed(0, 0x5D9, "f42e80b6264f7220");             // DAS_carLog mux 4: 46.9 m ahead in our lane, 38.7 left, 36.9 right
     CHECK(near(cs.leadDist, 46.9375) && near(cs.leadRelSpeed, 519 * 0.1 - 51.1));
     CHECK(near(cs.leadLeftDist, 38.6875) && near(cs.leadRightDist, 36.9375));

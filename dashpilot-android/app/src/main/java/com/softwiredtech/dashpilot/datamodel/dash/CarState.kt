@@ -109,6 +109,8 @@ data class CarState(
     val ratedRange: Float = 0f,
     // DC charger output, kW (0 = not DC charging); low-voltage battery volts and DC-DC output kW.
     val chargerPower: Float = 0f,
+    // The DC charge is limited by the station (delivered current at its current limit); legacy Model Y only.
+    val chargeStationLimited: Boolean = false,
     val lvVoltage: Float = 0f,
     val lvPower: Float = 0f,
     // Someone in the car: 1 yes, 0 no, -1 not reported.
@@ -140,7 +142,7 @@ data class CarState(
     )
 
     companion object {
-        const val FIELD_COUNT = 100
+        const val FIELD_COUNT = 101
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

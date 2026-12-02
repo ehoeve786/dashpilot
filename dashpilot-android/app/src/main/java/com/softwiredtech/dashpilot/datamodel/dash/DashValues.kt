@@ -52,6 +52,7 @@ fun DashState.dashValues(systemDarkMode: Boolean? = null): Map<String, Any> {
         "dashkitKickdown" to c.dashkitKickdown,
         "ratedRange" to c.ratedRange,
         "chargerPower" to c.chargerPower,
+        "chargeStationLimited" to c.chargeStationLimited,
         "lvVoltage" to c.lvVoltage,
         "lvPower" to c.lvPower,
         "userPresent" to c.userPresent,

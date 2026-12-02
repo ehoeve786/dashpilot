@@ -130,6 +130,9 @@ struct CarState {
     double ratedRange = 0;
     // DC charger output (CP_dcChargeStatus, 0x29D), kW; 0 when not DC charging.
     double chargerPower = 0;
+    // The DC charge is limited by the charging station: the delivered current is at the station's own current limit
+    // (CP_dcChargeLimits, 0x27D, vehicle bus). 0 otherwise, and when that message is not in the DBC or not arriving.
+    double chargeStationLimited = 0;
     // Low-voltage system (PCS_dcdcRailStatus, 0x2B4): battery volts and DC-DC output, kW.
     double lvVoltage = 0;
     double lvPower = 0;
@@ -160,7 +163,7 @@ struct CarState {
     static constexpr size_t CABIN_OFFSET = AMBIENT_OFFSET + 3;
     static constexpr size_t CABIN_COUNT = 12;
     static constexpr size_t DRIVE_OFFSET = CABIN_OFFSET + CABIN_COUNT;
-    static constexpr size_t DRIVE_COUNT = 27;
+    static constexpr size_t DRIVE_COUNT = 28;
     static constexpr size_t FIELD_COUNT = DRIVE_OFFSET + DRIVE_COUNT;
 
     void toArray(double* out) const {
@@ -259,7 +262,8 @@ struct CarState {
                                            wheelTorque, accelLong, accelLat, accelPedal, chargeStatus, chargeLimit,
                                            trafficControlType, batteryHeatPower, dashkitPreheat, dashkitKickdown,
                                            ratedRange, chargerPower, lvVoltage, lvPower, userPresent,
-                                           leadDist, leadRelSpeed, leadLeftDist, leadRightDist, autosteerActive, commaConnected};
+                                           leadDist, leadRelSpeed, leadLeftDist, leadRightDist, autosteerActive, commaConnected,
+                                           chargeStationLimited};
         for (size_t i = 0; i < DRIVE_COUNT; i++) out[DRIVE_OFFSET + i] = drive[i];
     }
 };

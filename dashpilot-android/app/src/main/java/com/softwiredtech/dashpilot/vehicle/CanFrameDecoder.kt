@@ -141,7 +141,8 @@ class CanFrameDecoder(
                 leadLeftDist = values[96].toFloat(),
                 leadRightDist = values[97].toFloat(),
                 autosteerActive = values[98] > 0,
-                commaConnected = values[99] > 0
+                commaConnected = values[99] > 0,
+                chargeStationLimited = values[100] > 0
             )
         }
 

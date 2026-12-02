@@ -1379,7 +1379,9 @@ function renderCharge(c, soc, rangeKm, imperial) {
   const lim = num(c.chargeLimit, 0), cold = heat > 0 && toC(num(c.packTMin, 99), imperial) < 20;
   // chargeStationLimited: the delivered current is at the station's own limit (legacy Model Y); that settles it when the
   // battery's limit is close by. Without it (other cars, or no limits frame) the old guess stands.
-  setText($('gLim'), cold ? 'Cold battery' : c.chargeStationLimited ? 'Charger' : lim > 0 && b >= lim - 2 ? 'Battery' : ch > 0 ? 'Charger' : '--');
+  // Station-limited (the delivered current is at the station's own limit) is Charger. Otherwise, while charging, the
+  // battery or its taper is the limit: a session at 41 kW with the battery nearly full read "Battery Almost Full" on the car.
+  setText($('gLim'), cold ? 'Cold battery' : c.chargeStationLimited ? 'Charger' : ch > 0 ? 'Battery' : '--');
   // What the battery takes, and the pack temperature that sets it.
   const pT0 = num(c.packTMin, 0), pT1 = num(c.packTMax, 0), deg = imperial ? '°F' : '°C';
   setText($('gLimSub'), [lim > 0 ? 'Up to ' + Math.round(lim) + ' kW' : '', pT1 ? 'pack ' + Math.round(pT0) + '–' + Math.round(pT1) + deg : ''].filter(Boolean).join(' · '));

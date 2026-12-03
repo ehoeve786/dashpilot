@@ -107,8 +107,7 @@ private fun FingerActionRow(
     onActionChange: (String) -> Unit,
     onRemove: () -> Unit
 ) {
-    // Saved Home Assistant webhooks (set up in Commands > Controls) are offered on 3 and 4 fingers only:
-    // a 5-finger hold is the DashKit's factory reset.
+    // Saved Home Assistant webhooks (set up in Commands > Controls) are offered on 3 to 5 fingers.
     val hookOptions = if (fingers in HomeAssistantWebhooks.FINGER_COUNTS) {
         haHooks.map { HomeAssistantWebhooks.controlId(it.id) }
     } else {

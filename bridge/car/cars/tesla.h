@@ -272,6 +272,31 @@ inline bool cruiseFresh(const CANParsers& cp, int bus, const char* msg, uint64_t
     return value && cp.fresh(bus, msg, "DI_cruiseState", kCruiseFrameMaxAge);
 }
 
+// Multi-finger taps on the car's screen. UI_status2 (0x3DF, chassis bus on both the legacy Model Y and Juniper)
+// carries how many fingers are on the screen, at about 2.5 Hz. A tap is complete when the count drops back to 0;
+// the most fingers seen during it is the tap. Taps of 3-5 fingers count (1-2 are ordinary use of the screen).
+// The same frame read again changes nothing, so this is safe to run on every update.
+class TapGesture {
+public:
+    void update(const CANParsers& cp, int bus, CarState& cs) {
+        double points = cp.get(bus, "UI_status2", "UI_activeTouchPoints");
+        if (points >= 1.0 && points <= 10.0) {
+            if (points > peak_) peak_ = points;
+            return;
+        }
+        if (points == 0.0 && peak_ > 0.0) {
+            if (peak_ >= 3.0 && peak_ <= 5.0) {
+                cs.gestureFingers = peak_;
+                cs.gestureSeq += 1.0;
+            }
+            peak_ = 0.0;
+        }
+    }
+
+private:
+    double peak_ = 0.0;
+};
+
 class TeslaDashKitMapper : public CarStateMapper {
 public:
     void update(const CANParsers &cp, CarState &cs) override {
@@ -420,9 +445,11 @@ public:
                 if (v < 4.045) *battOfMux[tpmsIndex] = v;  // raw 0xFF (4.05 V) = not available
             }
         }
+        tap_.update(cp, 0, cs);
     }
 
 private:
+    TapGesture tap_;
     BlinkerHold leftBlinkerHold_;
     BlinkerHold rightBlinkerHold_;
     TeslaVinUpdater vin_{0};
@@ -472,9 +499,11 @@ public:
 
         updateVehicleBus(cp, cs);
         vin_.update(cp, cs);
+        tap_.update(cp, 0, cs);
     }
 
 private:
+    TapGesture tap_;
     BlinkerHold leftBlinkerHold_;
     BlinkerHold rightBlinkerHold_;
     TeslaVinUpdater vin_;

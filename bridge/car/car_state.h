@@ -133,6 +133,11 @@ struct CarState {
     // The DC charge is limited by the charging station: the delivered current is at the station's own current limit
     // (CP_dcChargeLimits, 0x27D, vehicle bus). 0 otherwise, and when that message is not in the DBC or not arriving.
     double chargeStationLimited = 0;
+    // Multi-finger tap on the car's screen (UI_status2.UI_activeTouchPoints, 0x3DF, chassis bus): the most fingers
+    // down during the last completed touch (3-5, else 0), and a counter that goes up once per completed tap, so the
+    // app can tell a new tap from the same one read again.
+    double gestureFingers = 0;
+    double gestureSeq = 0;
     // Low-voltage system (PCS_dcdcRailStatus, 0x2B4): battery volts and DC-DC output, kW.
     double lvVoltage = 0;
     double lvPower = 0;
@@ -163,7 +168,7 @@ struct CarState {
     static constexpr size_t CABIN_OFFSET = AMBIENT_OFFSET + 3;
     static constexpr size_t CABIN_COUNT = 12;
     static constexpr size_t DRIVE_OFFSET = CABIN_OFFSET + CABIN_COUNT;
-    static constexpr size_t DRIVE_COUNT = 28;
+    static constexpr size_t DRIVE_COUNT = 30;
     static constexpr size_t FIELD_COUNT = DRIVE_OFFSET + DRIVE_COUNT;
 
     void toArray(double* out) const {
@@ -263,7 +268,7 @@ struct CarState {
                                            trafficControlType, batteryHeatPower, dashkitPreheat, dashkitKickdown,
                                            ratedRange, chargerPower, lvVoltage, lvPower, userPresent,
                                            leadDist, leadRelSpeed, leadLeftDist, leadRightDist, autosteerActive, commaConnected,
-                                           chargeStationLimited};
+                                           chargeStationLimited, gestureFingers, gestureSeq};
         for (size_t i = 0; i < DRIVE_COUNT; i++) out[DRIVE_OFFSET + i] = drive[i];
     }
 };

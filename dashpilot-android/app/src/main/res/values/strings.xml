@@ -291,6 +291,20 @@
     <string name="automations_action">action:</string>
     <string name="automations_remove">Remove</string>
     <string name="automations_add_trigger">Add trigger</string>
+    <string name="automations_ha_action">Home Assistant webhook</string>
+    <string name="automations_ha_name">Name</string>
+    <string name="automations_ha_name_hint">Open garage</string>
+    <string name="automations_ha_url">Webhook URL</string>
+    <string name="automations_ha_url_help">Paste the URL from the automation's Webhook trigger. It is stored encrypted on this phone, shown masked, and never sent to the DashKit.</string>
+    <string name="automations_ha_url_invalid">Use the https address ending in /api/webhook/ and the webhook ID.</string>
+    <string name="automations_ha_save">Save</string>
+    <string name="automations_ha_cancel">Cancel</string>
+    <string name="automations_ha_test">Test</string>
+    <string name="automations_ha_replace">Replace URL</string>
+    <string name="automations_ha_sent">Sent to Home Assistant</string>
+    <string name="automations_ha_http_error">Home Assistant answered %1$d</string>
+    <string name="automations_ha_failed">Could not reach Home Assistant</string>
+    <string name="automations_ha_not_set">No webhook URL saved for this tap</string>
 
     <!-- Climate -->
     <string name="climate_title">Climate</string>

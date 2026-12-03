@@ -111,6 +111,10 @@ data class CarState(
     val chargerPower: Float = 0f,
     // The DC charge is limited by the station (delivered current at its current limit); legacy Model Y only.
     val chargeStationLimited: Boolean = false,
+    // Last multi-finger tap on the car's screen: its finger count (3-5, 0 = none yet) and a counter that goes up
+    // once per tap. Only a change of gestureSeq is a new tap.
+    val gestureFingers: Int = 0,
+    val gestureSeq: Int = 0,
     val lvVoltage: Float = 0f,
     val lvPower: Float = 0f,
     // Someone in the car: 1 yes, 0 no, -1 not reported.
@@ -142,7 +146,7 @@ data class CarState(
     )
 
     companion object {
-        const val FIELD_COUNT = 101
+        const val FIELD_COUNT = 103
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

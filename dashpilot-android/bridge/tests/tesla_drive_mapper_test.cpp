@@ -134,6 +134,24 @@ int main(int argc, char** argv) {
     feed(0, 0x5D9, "0200000000000000");             // another mux: values kept
     CHECK(near(cs.leadDist, 7.75));
 
+    // Multi-finger tap: UI_status2 (0x3DF, chassis bus), real frames from a 3-finger tap on this car.
+    CHECK(cs.gestureFingers == 0 && cs.gestureSeq == 0);
+    feed(0, 0x3DF, "0000C20002C80113");             // no fingers
+    feed(0, 0x3DF, "0000C20302C80113");             // 3 fingers down
+    CHECK(cs.gestureSeq == 0);                       // not complete until they lift
+    feed(0, 0x3DF, "0000C20302C80113");             // the same frame again
+    feed(0, 0x3DF, "0000C20002C80113");             // lifted: one 3-finger tap
+    CHECK(cs.gestureFingers == 3 && cs.gestureSeq == 1);
+    feed(0, 0x3DF, "0000C20002C80113");             // still lifted: no new tap
+    CHECK(cs.gestureSeq == 1);
+    feed(0, 0x3DF, "0000C20102C80113");             // a 1-finger touch is ordinary screen use
+    feed(0, 0x3DF, "0000C20002C80113");
+    CHECK(cs.gestureFingers == 3 && cs.gestureSeq == 1);
+    feed(0, 0x3DF, "0000C20302C80113");             // 3, then 4 before lifting: a 4-finger tap
+    feed(0, 0x3DF, "0000C20402C80113");
+    feed(0, 0x3DF, "0000C20002C80113");
+    CHECK(cs.gestureFingers == 4 && cs.gestureSeq == 2);
+
     if (failures) {
         std::printf("%d check(s) failed\n", failures);
         return 1;

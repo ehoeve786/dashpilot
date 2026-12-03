@@ -295,7 +295,7 @@
     <string name="automations_ha_name">Name</string>
     <string name="automations_ha_name_hint">Open garage</string>
     <string name="automations_ha_url">Webhook URL</string>
-    <string name="automations_ha_url_help">Paste the URL from the automation's Webhook trigger. It is stored encrypted on this phone, shown masked, and never sent to the DashKit.</string>
+    <string name="automations_ha_url_help">Paste the URL from the automation\'s Webhook trigger. It is stored encrypted on this phone, shown masked, and never sent to the DashKit.</string>
     <string name="automations_ha_url_invalid">Use the https address ending in /api/webhook/ and the webhook ID.</string>
     <string name="automations_ha_save">Save</string>
     <string name="automations_ha_cancel">Cancel</string>

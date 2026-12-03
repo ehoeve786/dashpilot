@@ -110,6 +110,8 @@ html, body {
 #lead #lDist { font-size: calc(52 * var(--u)); line-height: 1.1; white-space: normal; }
 #dStrip, #pStrip { flex: none; height: calc(128 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
 #pStrip { display: none; }
+/* The trip's unit and time read at the distance's size and colour. */
+#dUnitT { font-size: calc(52 * var(--u)); color: #F2F4F7; }
 #root:not(.parked):not(.charging) #tyresWrap { overflow: hidden; }
 #tyres .tyreL text { text-anchor: end; }
 #tyres .tyreR text { text-anchor: start; }
@@ -184,8 +186,8 @@ html, body {
 /* Title and legend share one line. */
 #cCurve .cap, #cCurve .legend { white-space: nowrap; }
 #cCurve > .row { justify-content: center; }
-#cCurve .cap { font-size: calc(40 * var(--u)); letter-spacing: calc(3 * var(--u)); }
-#charge #cCurve .legend { display: block; text-align: center; font-size: calc(34 * var(--u)); white-space: nowrap; margin-top: calc(10 * var(--u)); }
+#cCurve .cap { font-size: calc(30 * var(--u)); }  /* same as the left panel's titles */
+#charge #cCurve .legend { display: block; text-align: center; font-size: calc(42 * var(--u)); color: #F2F4F7; white-space: nowrap; margin-top: calc(10 * var(--u)); }  /* same as the left panel's rows */
 .axis { display: flex; justify-content: space-between; font-size: calc(28 * var(--u)); color: #59606B; }
 #cStrip { grid-area: strip; flex-direction: row; justify-content: space-around; align-items: center; }
 /* Charging is read from a distance: larger, brighter text than the shared tile styles. */
@@ -193,7 +195,8 @@ html, body {
 #charge .row { font-size: calc(36 * var(--u)); color: #D0D5DC; align-items: baseline; line-height: 1.1; }
 #charge .val { font-size: calc(54 * var(--u)); }
 #charge .val small { font-size: calc(32 * var(--u)); color: #B4BAC4; }
-#charge .axis, #charge .legend { font-size: calc(34 * var(--u)); color: #B4BAC4; }
+#charge .axis { font-size: calc(42 * var(--u)); color: #F2F4F7; }  /* same as the left panel's rows */
+#charge .legend { color: #F2F4F7; }
 /* The two left tiles carry the most text: larger again, white labels, and the split's rows spread over its height. */
 #cSplit, #cLim { justify-content: space-between; }
 #cSplit .cap, #cLim .cap { font-size: calc(30 * var(--u)); }
@@ -309,7 +312,7 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
     </div>
   </div>
   <div class="tile" id="dStrip">
-    <div><div class="cap">TRIP</div><div class="val"><span id="dKm">--</span><small id="dTime"></small></div></div>
+    <div><div class="cap">TRIP</div><div class="val"><span id="dKm">--</span><small id="dUnitT"></small><span id="dTime"></span></div></div>
     <div><div class="cap">ENGAGED</div><div class="val"><span id="dEng">--</span><small> %</small></div></div>
     <div><div class="cap">EFFICIENCY</div><div class="val"><span id="dEff">--</span><small id="dEffU"> Wh/km</small><small id="dEffNow"></small></div></div>
     <div><div class="cap">AVERAGE</div><div class="val"><span id="dAvg">--</span><small id="dAvgU"> km/h</small></div></div>
@@ -1258,7 +1261,8 @@ function renderDrive(c, imperial) {
   const odo = odoKm(c);
   const km = Trip && Trip.odo && odo > 0 ? Math.max(0, odo - Trip.odo) : 0, ms = Trip && Trip.t0 ? Date.now() - Trip.t0 : 0;
   setText($('dKm'), (km * mi).toFixed(1));
-  setText($('dTime'), (imperial ? ' mi · ' : ' km · ') + fmtDur(ms));
+  setText($('dUnitT'), imperial ? ' mi · ' : ' km · ');
+  setText($('dTime'), fmtDur(ms));  // the time is the same size and colour as the distance
   // Share of moving time openpilot was actually controlling. 0% is a disengaged drive, not a missing value.
   setText($('dEng'), Trip && Trip.mov > 10 ? String(Math.round((Trip.eng || 0) / Trip.mov * 100)) : '--');
   setText($('dEff'), km > 0.5 ? String(Math.round((Trip.nom - num(c.nominalEnergyRemaining, 0)) * 1000 / (km * mi))) : '--');

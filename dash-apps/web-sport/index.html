@@ -462,32 +462,7 @@ function caption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2]])
 
 /* ── Speedometer ── */
 const S = {};
-// Dial scale: km/h runs to 280 (the Model 3 Performance tops out at 261 km/h); mph runs to 180 (it tops out at 162 mph).
-// Same 270 degree sweep either way. drawScale() redraws the ticks and labels when the unit changes.
-let dialMax = 280, dialImperial = false;
-const speedAngle = (v) => -135 + clamp(v, 0, dialMax) / dialMax * 270;
-// Ticks every 5 units, a longer one every 20 (every 4th), and a label every 20: km/h or mph.
-function drawScale() {
-  const g = S.scale;
-  while (g.firstChild) g.removeChild(g.firstChild);
-  const ticksN = dialMax / 5;
-  const all = []; for (let i = 0; i <= ticksN; i++) all.push(-135 + i * 270 / ticksN);
-  ticks(g, all.filter((_, i) => i % 4 !== 0), 306, 14, 3, DIM);
-  ticks(g, all.filter((_, i) => i % 4 === 0), 306, 30, 6, TEXT);
-  S.dial = [];
-  for (let v = 0; v <= dialMax; v += 20) {
-    const a = speedAngle(v) * Math.PI / 180;
-    S.dial.push(label(g, 234 * Math.sin(a), -234 * Math.cos(a), [[String(v), 34, SUB, 600, 0]]).firstChild);
-  }
-}
-// Called each frame: switches the dial's scale when the unit changes.
-function setDialUnits(imperial) {
-  if (imperial === dialImperial) return;
-  dialImperial = imperial;
-  dialMax = imperial ? 180 : 280;
-  drawScale();
-  for (const t of S.dial) t.setAttribute('font-size', View.large ? 42 : 34);
-}
+const speedAngle = (v) => -135 + clamp(v, 0, 200) / 200 * 270;
 (function buildSpeedo() {
   const svg = $('speedo');
   const defs = el(svg, 'defs');
@@ -497,8 +472,14 @@ function setDialUnits(imperial) {
   const g = el(svg, 'g', { transform: 'translate(410 390)' });
   el(g, 'circle', { r: 360, fill: 'url(#glow)' });
   el(g, 'path', { d: arc(330, -135, 135), fill: 'none', stroke: TRACK, 'stroke-width': 20, 'stroke-linecap': 'round' });
-  S.g = g; S.scale = el(g, 'g');
-  drawScale();
+  const all = []; for (let i = 0; i <= 40; i++) all.push(-135 + i * 6.75);
+  ticks(g, all.filter((_, i) => i % 4 !== 0), 306, 14, 3, DIM);
+  ticks(g, all.filter((_, i) => i % 4 === 0), 306, 30, 6, TEXT);
+  S.dial = [];
+  for (let i = 0; i <= 10; i++) {
+    const a = (-135 + i * 27) * Math.PI / 180;
+    S.dial.push(label(g, 234 * Math.sin(a), -234 * Math.cos(a), [[String(i * 20), 34, SUB, 600, 0]]).firstChild);
+  }
   S.arc = el(g, 'path', { fill: 'none', stroke: ACCENT, 'stroke-width': 20, 'stroke-linecap': 'round' });
   S.arcCruise = el(g, 'path', { fill: 'none', stroke: BLUE, 'stroke-width': 20, 'stroke-linecap': 'round', opacity: 0 });
   S.arcOver = el(g, 'path', { fill: 'none', stroke: RED, 'stroke-width': 20, 'stroke-linecap': 'round', opacity: 0 });
@@ -1076,7 +1057,7 @@ function applyView() {
   // Speedometer: larger dial numbers, gear row, set speed, engagement badge, limit sign and stop distance.
   for (const t of S.dial) t.setAttribute('font-size', large ? 42 : 34);
   S.gearRow.setAttribute('transform', `translate(0 248) scale(${large ? 1.28 : 1})`);
-  // The set-speed pill sits between the dial's 0 and its top, above the gear row.
+  // The set-speed pill sits between the dial's 0 and 200, above the gear row.
   S.set.setAttribute('transform', large ? 'translate(0 158) scale(1.02)' : 'translate(0 164)');
   relayout(true);
 }
@@ -1488,7 +1469,6 @@ function glideStep(now) {
 function render(c) {
   syncPhoneClock(c);
   const imperial = !!c.isImperial;
-  setDialUnits(imperial);
   const speed = num(c.egoSpeed, 0), limit = num(c.fusedSpeedLimit, 0);
 
   // Top bar, edges

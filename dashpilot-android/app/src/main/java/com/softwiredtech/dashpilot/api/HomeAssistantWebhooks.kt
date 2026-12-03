@@ -14,6 +14,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.security.KeyStore
+import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -21,7 +22,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Home Assistant webhooks bound to multi-finger taps on the car's screen.
+ * Home Assistant webhooks: set up in Commands > Controls (Home Assistant section), then offered as actions for
+ * 3- and 4-finger taps in Commands > Multi-touch. A binding's control id is "ha:<hook id>".
  *
  * A Home Assistant webhook trigger URL (https://<host>/api/webhook/<id>) is a bearer secret: anyone holding it can
  * fire the automation. So the URL is:
@@ -34,19 +36,24 @@ import javax.crypto.spec.GCMParameterSpec
  * The request body carries only the finger count.
  */
 object HomeAssistantWebhooks {
-    /** The pseudo control id a finger binding uses for "Home Assistant webhook". */
-    const val CONTROL_ID = "home_assistant"
+    /** Binding control ids for a webhook start with this; the rest is the hook id. */
+    const val CONTROL_PREFIX = "ha:"
+
+    /** The single-webhook binding id used by the first build; migrated to a named hook on load. */
+    const val LEGACY_CONTROL_ID = "home_assistant"
 
     /** Finger counts that can call a webhook. 5 is left off: a 5-finger hold is the DashKit's factory reset. */
     val FINGER_COUNTS = 3..4
 
     private const val TAG = "HAWebhook"
     private const val PREFS = "ha_webhooks"
+    private const val KEY_IDS = "ids"
     private const val KEY_ALIAS = "dashpilot_ha_webhooks"
     private const val GCM_IV_BYTES = 12
     private const val GCM_TAG_BITS = 128
+    private const val MAX_LABEL = 40
 
-    data class Saved(val label: String, val maskedUrl: String)
+    data class Hook(val id: String, val label: String, val maskedUrl: String)
 
     sealed class Result {
         data class Sent(val code: Int) : Result()
@@ -54,6 +61,10 @@ object HomeAssistantWebhooks {
         data class Failed(val reason: String) : Result()
         object NotSet : Result()
     }
+
+    fun controlId(hookId: String) = CONTROL_PREFIX + hookId
+    fun hookIdOf(controlId: String?): String? =
+        controlId?.takeIf { it.startsWith(CONTROL_PREFIX) }?.removePrefix(CONTROL_PREFIX)?.takeIf { it.isNotEmpty() }
 
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -88,63 +99,97 @@ object HomeAssistantWebhooks {
         return "https://${url.host}$port/api/webhook/••••$tail"
     }
 
-    fun saved(context: Context, fingers: Int): Saved? {
-        val url = load(context, fingers) ?: return null
-        val label = prefs(context).getString(labelKey(fingers), null).orEmpty()
-        return Saved(label, mask(url))
+    /** Saved hooks in the order they were added. A hook whose URL no longer decrypts is listed as not set. */
+    fun list(context: Context): List<Hook> {
+        val p = prefs(context)
+        return ids(context).map { id ->
+            Hook(id, p.getString(labelKey(id), null).orEmpty(), load(context, id)?.let(::mask).orEmpty())
+        }
     }
 
-    /** Encrypts and stores [url] for [fingers]. False if it is not a valid webhook URL or encryption failed. */
-    fun save(context: Context, fingers: Int, label: String, url: String): Boolean {
-        val valid = validate(url) ?: return false
-        val sealed = try {
-            encrypt(valid.toString())
-        } catch (e: Exception) {
-            Log.w(TAG, "encrypt failed: ${e.javaClass.simpleName}")
-            return false
-        }
+    /** Encrypts and stores a new hook. Its id, or null if [url] is not a valid webhook URL or encryption failed. */
+    fun add(context: Context, label: String, url: String): String? {
+        val sealed = seal(url) ?: return null
+        val id = newId(context)
         prefs(context).edit()
-            .putString(urlKey(fingers), sealed)
-            .putString(labelKey(fingers), label.trim().take(40))
+            .putString(urlKey(id), sealed)
+            .putString(labelKey(id), label.trim().take(MAX_LABEL))
+            .putString(KEY_IDS, (ids(context) + id).joinToString(","))
             .apply()
+        return id
+    }
+
+    /** Renames a hook, and replaces its URL when [url] is not blank. False if the new URL is not valid. */
+    fun update(context: Context, id: String, label: String, url: String): Boolean {
+        if (id !in ids(context)) return false
+        val edit = prefs(context).edit().putString(labelKey(id), label.trim().take(MAX_LABEL))
+        if (url.isNotBlank()) {
+            val sealed = seal(url) ?: return false
+            edit.putString(urlKey(id), sealed)
+        }
+        edit.apply()
         return true
     }
 
-    fun clear(context: Context, fingers: Int) {
-        prefs(context).edit().remove(urlKey(fingers)).remove(labelKey(fingers)).apply()
+    fun delete(context: Context, id: String) {
+        prefs(context).edit()
+            .remove(urlKey(id))
+            .remove(labelKey(id))
+            .putString(KEY_IDS, (ids(context) - id).joinToString(","))
+            .apply()
     }
 
-    /** Moves a stored webhook to another finger count (the binding's count was changed). */
-    fun move(context: Context, from: Int, to: Int) {
-        if (from == to) return
+    /**
+     * The first build stored one URL per finger count (keys url_3 / label_3). Turns it into a named hook and
+     * returns its id, or null when there is nothing to migrate.
+     */
+    fun migrateLegacy(context: Context, fingers: Int): String? {
         val p = prefs(context)
-        val sealed = p.getString(urlKey(from), null)
-        val label = p.getString(labelKey(from), null)
-        val edit = p.edit().remove(urlKey(from)).remove(labelKey(from)).remove(urlKey(to)).remove(labelKey(to))
-        if (sealed != null) edit.putString(urlKey(to), sealed)
-        if (label != null) edit.putString(labelKey(to), label)
-        edit.apply()
+        val sealed = p.getString("url_$fingers", null) ?: return null
+        val label = p.getString("label_$fingers", null).orEmpty()
+        val id = newId(context)
+        p.edit()
+            .remove("url_$fingers")
+            .remove("label_$fingers")
+            .putString(urlKey(id), sealed)
+            .putString(labelKey(id), label)
+            .putString(KEY_IDS, (ids(context) + id).joinToString(","))
+            .apply()
+        return id
     }
 
-    /** POSTs {"source":"dashpilot","fingers":N} to the webhook stored for [fingers]. One attempt, no retries. */
-    suspend fun fire(context: Context, fingers: Int): Result = withContext(Dispatchers.IO) {
-        val url = load(context, fingers) ?: return@withContext Result.NotSet
-        val body = """{"source":"dashpilot","fingers":$fingers}"""
-            .toRequestBody("application/json".toMediaType())
-        val request = Request.Builder().url(url).post(body).build()
+    /**
+     * POSTs {"source":"dashpilot","fingers":N} (or {"source":"dashpilot","test":true} for the Test button) to the
+     * hook. One attempt, no retries.
+     */
+    suspend fun fire(context: Context, id: String, fingers: Int?): Result = withContext(Dispatchers.IO) {
+        val url = load(context, id) ?: return@withContext Result.NotSet
+        val json = if (fingers != null) """{"source":"dashpilot","fingers":$fingers}"""
+        else """{"source":"dashpilot","test":true}"""
+        val request = Request.Builder().url(url).post(json.toRequestBody("application/json".toMediaType())).build()
         try {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) Result.Sent(response.code) else Result.HttpError(response.code)
             }
         } catch (e: Exception) {
             // Never log the URL: it is the secret.
-            Log.w(TAG, "webhook for $fingers fingers failed: ${e.javaClass.simpleName}")
+            Log.w(TAG, "webhook call failed: ${e.javaClass.simpleName}")
             Result.Failed(e.javaClass.simpleName)
         }
     }
 
-    private fun load(context: Context, fingers: Int): HttpUrl? {
-        val sealed = prefs(context).getString(urlKey(fingers), null) ?: return null
+    private fun seal(url: String): String? {
+        val valid = validate(url) ?: return null
+        return try {
+            encrypt(valid.toString())
+        } catch (e: Exception) {
+            Log.w(TAG, "encrypt failed: ${e.javaClass.simpleName}")
+            null
+        }
+    }
+
+    private fun load(context: Context, id: String): HttpUrl? {
+        val sealed = prefs(context).getString(urlKey(id), null) ?: return null
         val plain = try {
             decrypt(sealed)
         } catch (e: Exception) {
@@ -155,11 +200,23 @@ object HomeAssistantWebhooks {
         return validate(plain)
     }
 
+    private fun ids(context: Context): List<String> =
+        prefs(context).getString(KEY_IDS, null).orEmpty().split(',').filter { it.isNotBlank() }
+
+    private fun newId(context: Context): String {
+        val existing = ids(context).toSet()
+        val random = SecureRandom()
+        while (true) {
+            val id = "%08x".format(random.nextInt())
+            if (id !in existing) return id
+        }
+    }
+
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun urlKey(fingers: Int) = "url_$fingers"
-    private fun labelKey(fingers: Int) = "label_$fingers"
+    private fun urlKey(id: String) = "hook_url_$id"
+    private fun labelKey(id: String) = "hook_label_$id"
 
     private fun key(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

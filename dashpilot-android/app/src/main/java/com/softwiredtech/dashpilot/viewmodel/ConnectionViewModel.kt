@@ -168,6 +168,10 @@ class ConnectionViewModel : ViewModel() {
     private val _fingerActions = MutableStateFlow<Map<Int, String>>(emptyMap())
     val fingerActions = _fingerActions.asStateFlow()
 
+    // Home Assistant webhooks (Commands > Controls), offered as 3- and 4-finger tap actions.
+    private val _haWebhooks = MutableStateFlow<List<HomeAssistantWebhooks.Hook>>(emptyList())
+    val haWebhooks = _haWebhooks.asStateFlow()
+
     private val _carModel = MutableStateFlow(CarModel.TESLA_LEGACY)
     val carModel = _carModel.asStateFlow()
 
@@ -182,6 +186,42 @@ class ConnectionViewModel : ViewModel() {
         _sportKickdownPercent.value = getSportKickdownPercent(context)
         _acSwing.value = getAcSwing(context)
         _fingerActions.value = getFingerActions(context)
+        migrateLegacyWebhooks(context)
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+    }
+
+    /** The first build kept one webhook per finger count under the binding id "home_assistant". */
+    private fun migrateLegacyWebhooks(context: Context) {
+        val actions = _fingerActions.value
+        if (actions.values.none { it == HomeAssistantWebhooks.LEGACY_CONTROL_ID }) return
+        val next = actions.toMutableMap()
+        for ((fingers, id) in actions) {
+            if (id != HomeAssistantWebhooks.LEGACY_CONTROL_ID) continue
+            val hookId = HomeAssistantWebhooks.migrateLegacy(context, fingers)
+            if (hookId != null) next[fingers] = HomeAssistantWebhooks.controlId(hookId) else next.remove(fingers)
+        }
+        _fingerActions.value = next
+        setFingerActions(context, next)
+    }
+
+    fun addHaWebhook(context: Context, label: String, url: String): Boolean {
+        val ok = HomeAssistantWebhooks.add(context, label, url) != null
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+        return ok
+    }
+
+    fun updateHaWebhook(context: Context, hookId: String, label: String, url: String): Boolean {
+        val ok = HomeAssistantWebhooks.update(context, hookId, label, url)
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+        return ok
+    }
+
+    /** Deletes a webhook and every tap bound to it. */
+    fun deleteHaWebhook(context: Context, hookId: String) {
+        HomeAssistantWebhooks.delete(context, hookId)
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+        val controlId = HomeAssistantWebhooks.controlId(hookId)
+        _fingerActions.value.filterValues { it == controlId }.keys.forEach { setFingerAction(context, it, null) }
     }
 
     /** Switch cars. The DBC/mapper is picked in connect(), so a live session is restarted. */
@@ -265,8 +305,6 @@ class ConnectionViewModel : ViewModel() {
     }
 
     fun setFingerAction(context: Context, fingers: Int, id: String?) {
-        // A webhook URL is kept only while its finger count is bound to Home Assistant.
-        if (id != HomeAssistantWebhooks.CONTROL_ID) HomeAssistantWebhooks.clear(context, fingers)
         val next = _fingerActions.value.toMutableMap()
         if (id.isNullOrBlank()) next.remove(fingers) else next[fingers] = id
         _fingerActions.value = next
@@ -283,8 +321,6 @@ class ConnectionViewModel : ViewModel() {
         next[to] = id
         _fingerActions.value = next
         setFingerActions(context, next)
-        if (id == HomeAssistantWebhooks.CONTROL_ID) HomeAssistantWebhooks.move(context, from, to)
-        else HomeAssistantWebhooks.clear(context, to)
         pushFingerAction(from, null)  // clear the old slot on the firmware
         pushFingerAction(to, id)
     }
@@ -305,13 +341,13 @@ class ConnectionViewModel : ViewModel() {
             if (previous == null || seq == previous) return@collect
             val fingers = state.gestureFingers
             if (fingers !in HomeAssistantWebhooks.FINGER_COUNTS) return@collect
-            if (_fingerActions.value[fingers] != HomeAssistantWebhooks.CONTROL_ID) return@collect
+            val hookId = HomeAssistantWebhooks.hookIdOf(_fingerActions.value[fingers]) ?: return@collect
             // Same 1.5 s lockout the firmware uses between gestures; never queued or retried.
             val now = android.os.SystemClock.elapsedRealtime()
             if (now - lastFiredAt < 1500L) return@collect
             lastFiredAt = now
             viewModelScope.launch {
-                val result = HomeAssistantWebhooks.fire(appContext, fingers)
+                val result = HomeAssistantWebhooks.fire(appContext, hookId, fingers)
                 Toast.makeText(appContext, homeAssistantResultText(appContext, result), Toast.LENGTH_SHORT).show()
             }
         }

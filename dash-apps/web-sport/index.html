@@ -174,8 +174,9 @@ html, body {
 #cRingT { position: fixed; left: var(--charge-x); top: var(--charge-y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 1; }
 /* The text inside the arc fills its space: it is read from a distance. */
 #cRingT .cap { font-size: calc(40 * var(--u)); letter-spacing: calc(3 * var(--u)); }
-#cRingT .xl { font-size: calc(200 * var(--u)); }
-#cRingT .xl small { font-size: calc(48 * var(--u)); }
+#cRingT .xl { font-size: calc(200 * var(--u)); position: relative; }
+/* The unit hangs off the right of the number, so the number itself is centred in the arc. */
+#cRingT .xl small { font-size: calc(48 * var(--u)); position: absolute; left: 100%; bottom: calc(34 * var(--u)); margin-left: calc(10 * var(--u)); white-space: nowrap; }
 #cRingT .row { font-size: calc(48 * var(--u)); }
 #cRingT .row:empty { display: none; }
 #cRingT #rSoc { font-size: calc(96 * var(--u)); }

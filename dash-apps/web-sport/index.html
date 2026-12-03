@@ -310,7 +310,7 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
     </div>
   </div>
   <div class="tile" id="dStrip">
-    <div><div class="cap">TRIP</div><div class="val"><span id="dKm">--</span><small id="dTime"></small></div></div>
+    <div><div class="cap">TRIP</div><div class="val"><span id="dKm">--</span><small id="dUnitT"></small><span id="dTime"></span></div></div>
     <div><div class="cap">ENGAGED</div><div class="val"><span id="dEng">--</span><small> %</small></div></div>
     <div><div class="cap">EFFICIENCY</div><div class="val"><span id="dEff">--</span><small id="dEffU"> Wh/km</small><small id="dEffNow"></small></div></div>
     <div><div class="cap">AVERAGE</div><div class="val"><span id="dAvg">--</span><small id="dAvgU"> km/h</small></div></div>
@@ -1259,7 +1259,8 @@ function renderDrive(c, imperial) {
   const odo = odoKm(c);
   const km = Trip && Trip.odo && odo > 0 ? Math.max(0, odo - Trip.odo) : 0, ms = Trip && Trip.t0 ? Date.now() - Trip.t0 : 0;
   setText($('dKm'), (km * mi).toFixed(1));
-  setText($('dTime'), (imperial ? ' mi · ' : ' km · ') + fmtDur(ms));
+  setText($('dUnitT'), imperial ? ' mi · ' : ' km · ');
+  setText($('dTime'), fmtDur(ms));  // the time is the same size and colour as the distance
   // Share of moving time openpilot was actually controlling. 0% is a disengaged drive, not a missing value.
   setText($('dEng'), Trip && Trip.mov > 10 ? String(Math.round((Trip.eng || 0) / Trip.mov * 100)) : '--');
   setText($('dEff'), km > 0.5 ? String(Math.round((Trip.nom - num(c.nominalEnergyRemaining, 0)) * 1000 / (km * mi))) : '--');

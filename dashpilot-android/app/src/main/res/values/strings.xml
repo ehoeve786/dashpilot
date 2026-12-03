@@ -304,7 +304,19 @@
     <string name="automations_ha_sent">Sent to Home Assistant</string>
     <string name="automations_ha_http_error">Home Assistant answered %1$d</string>
     <string name="automations_ha_failed">Could not reach Home Assistant</string>
-    <string name="automations_ha_not_set">No webhook URL saved for this tap</string>
+    <string name="automations_ha_not_set">No webhook URL saved</string>
+    <string name="automations_ha_action_named">Home Assistant: %1$s</string>
+    <string name="automations_ha_hint">Add Home Assistant webhooks in Controls to use them here (3 or 4 fingers).</string>
+    <string name="commands_ha_title">Home Assistant</string>
+    <string name="commands_ha_subtitle">Webhooks saved here can be bound to 3- or 4-finger taps in Multi-touch.</string>
+    <string name="commands_ha_add">Add webhook</string>
+    <string name="commands_ha_unnamed">Unnamed webhook</string>
+    <string name="commands_ha_edit">Edit</string>
+    <string name="commands_ha_delete">Delete</string>
+    <string name="commands_ha_delete_title">Delete webhook?</string>
+    <string name="commands_ha_delete_body">Taps bound to this webhook are removed too.</string>
+    <string name="commands_ha_url_new">New webhook URL (optional)</string>
+    <string name="commands_ha_url_keep">Leave the URL empty to keep the saved one.</string>
 
     <!-- Climate -->
     <string name="climate_title">Climate</string>

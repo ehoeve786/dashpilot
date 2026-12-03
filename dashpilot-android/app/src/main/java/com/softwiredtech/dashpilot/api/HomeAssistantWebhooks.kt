@@ -42,8 +42,8 @@ object HomeAssistantWebhooks {
     /** The single-webhook binding id used by the first build; migrated to a named hook on load. */
     const val LEGACY_CONTROL_ID = "home_assistant"
 
-    /** Finger counts that can call a webhook. 5 is left off: a 5-finger hold is the DashKit's factory reset. */
-    val FINGER_COUNTS = 3..4
+    /** Finger counts that can call a webhook. A 5-finger hold long enough is also the DashKit's factory reset. */
+    val FINGER_COUNTS = 3..5
 
     private const val TAG = "HAWebhook"
     private const val PREFS = "ha_webhooks"

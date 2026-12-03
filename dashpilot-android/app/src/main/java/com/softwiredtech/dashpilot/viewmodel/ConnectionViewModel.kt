@@ -65,6 +65,9 @@ import com.softwiredtech.dashpilot.datamodel.dash.setAcSwing
 import com.softwiredtech.dashpilot.datamodel.dash.setSportKickdownPercent
 import com.softwiredtech.dashpilot.ui.controls.ControlsState
 import com.softwiredtech.dashpilot.ui.controls.controlById
+import com.softwiredtech.dashpilot.api.HomeAssistantWebhooks
+import com.softwiredtech.dashpilot.ui.homeAssistantResultText
+import android.widget.Toast
 import com.softwiredtech.dashpilot.datasource.DataSourceType
 import com.softwiredtech.dashpilot.datasource.cacheForConnection
 import com.softwiredtech.dashpilot.datasource.ConnectionStatus
@@ -262,6 +265,8 @@ class ConnectionViewModel : ViewModel() {
     }
 
     fun setFingerAction(context: Context, fingers: Int, id: String?) {
+        // A webhook URL is kept only while its finger count is bound to Home Assistant.
+        if (id != HomeAssistantWebhooks.CONTROL_ID) HomeAssistantWebhooks.clear(context, fingers)
         val next = _fingerActions.value.toMutableMap()
         if (id.isNullOrBlank()) next.remove(fingers) else next[fingers] = id
         _fingerActions.value = next
@@ -278,12 +283,38 @@ class ConnectionViewModel : ViewModel() {
         next[to] = id
         _fingerActions.value = next
         setFingerActions(context, next)
+        if (id == HomeAssistantWebhooks.CONTROL_ID) HomeAssistantWebhooks.move(context, from, to)
+        else HomeAssistantWebhooks.clear(context, to)
         pushFingerAction(from, null)  // clear the old slot on the firmware
         pushFingerAction(to, id)
     }
 
     fun removeFingerAction(context: Context, fingers: Int) {
         setFingerAction(context, fingers, null)
+    }
+
+    private suspend fun watchHomeAssistantTaps(appContext: Context, ds: IDataSource) {
+        var lastSeq: Int? = null
+        var lastFiredAt = 0L
+        ds.incomingMessages.collect { state ->
+            if (_dataSource.value !== ds) return@collect
+            val seq = state.gestureSeq
+            val previous = lastSeq
+            lastSeq = seq
+            // The first value after connecting is history, not a new tap.
+            if (previous == null || seq == previous) return@collect
+            val fingers = state.gestureFingers
+            if (fingers !in HomeAssistantWebhooks.FINGER_COUNTS) return@collect
+            if (_fingerActions.value[fingers] != HomeAssistantWebhooks.CONTROL_ID) return@collect
+            // Same 1.5 s lockout the firmware uses between gestures; never queued or retried.
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastFiredAt < 1500L) return@collect
+            lastFiredAt = now
+            viewModelScope.launch {
+                val result = HomeAssistantWebhooks.fire(appContext, fingers)
+                Toast.makeText(appContext, homeAssistantResultText(appContext, result), Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun pushFingerAction(fingers: Int, id: String?) {
@@ -477,6 +508,10 @@ class ConnectionViewModel : ViewModel() {
                     .distinctUntilChanged()
                     .collect { if (_dataSource.value === ds) _vehicleVin.value = it }
             }
+
+            // Multi-finger taps bound to Home Assistant: the bridge counts each completed 3-5 finger tap
+            // (gestureSeq); the DashKit's own slot for that count is cleared, so only the app acts on it.
+            launch { watchHomeAssistantTaps(context.applicationContext, ds) }
 
             _displaySettings.value = DisplaySettings(
                 showPhoneBattery = prefs.getBoolean(PREF_SHOW_PHONE_BATTERY, DEFAULT_SHOW_PHONE_BATTERY),

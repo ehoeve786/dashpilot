@@ -96,7 +96,8 @@ void dashkit_mapper_subscribes_to_what_it_reads() {
     // DAS_status2 (lane keeping, DAS_lssState) is read for the TACC fallback without a stalk frame.
     CHECK(rig.has(subs, 0, "DAS_status2"));
     // Nothing else: a message the mapper stops reading leaves the list too.
-    CHECK(subs.size() == 41);
+    CHECK(rig.has(subs, 0, "UI_status2"));               // multi-finger taps
+    CHECK(subs.size() == 42);
     // Messages only read once a frame has arrived are still found on an empty
     // parser (muxed TPMS and liftgate, the VIN, ambient lighting).
     CHECK(rig.has(subs, 1, "VCSEC_TPMSData") && rig.has(subs, 0, "VIN_info"));

@@ -142,7 +142,9 @@ class CanFrameDecoder(
                 leadRightDist = values[97].toFloat(),
                 autosteerActive = values[98] > 0,
                 commaConnected = values[99] > 0,
-                chargeStationLimited = values[100] > 0
+                chargeStationLimited = values[100] > 0,
+                gestureFingers = values[101].toInt(),
+                gestureSeq = values[102].toInt()
             )
         }
 

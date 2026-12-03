@@ -172,11 +172,20 @@ html, body {
 #parkRing .sub { font-size: calc(28 * var(--u)); font-weight: 400; line-height: 1.1; color: #B4BAC4; }
 #parkRing .hint { color: #FFB020; }
 #cRingT { position: fixed; left: var(--charge-x); top: var(--charge-y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 1; }
+/* The text inside the arc fills its space: it is read from a distance. */
+#cRingT .cap { font-size: calc(40 * var(--u)); letter-spacing: calc(3 * var(--u)); }
+#cRingT .xl { font-size: calc(200 * var(--u)); position: relative; }
+/* The unit hangs off the right of the number, so the number itself is centred in the arc. */
+#cRingT .xl small { font-size: calc(48 * var(--u)); position: absolute; left: 100%; bottom: calc(34 * var(--u)); margin-left: calc(10 * var(--u)); white-space: nowrap; }
+#cRingT .row { font-size: calc(48 * var(--u)); }
+#cRingT .row:empty { display: none; }
+#cRingT #rSoc { font-size: calc(96 * var(--u)); }
 #cCurve svg { flex: 1; width: 100%; min-height: 0; }
 /* Title and legend share one line. */
 #cCurve .cap, #cCurve .legend { white-space: nowrap; }
-#cCurve > .row { flex-wrap: wrap; align-items: baseline; gap: calc(6 * var(--u)) calc(16 * var(--u)); }
-#charge #cCurve .legend { font-size: calc(26 * var(--u)); }
+#cCurve > .row { justify-content: center; }
+#cCurve .cap { font-size: calc(40 * var(--u)); letter-spacing: calc(3 * var(--u)); }
+#charge #cCurve .legend { display: block; text-align: center; font-size: calc(34 * var(--u)); white-space: nowrap; margin-top: calc(10 * var(--u)); }
 .axis { display: flex; justify-content: space-between; font-size: calc(28 * var(--u)); color: #59606B; }
 #cStrip { grid-area: strip; flex-direction: row; justify-content: space-around; align-items: center; }
 /* Charging is read from a distance: larger, brighter text than the shared tile styles. */
@@ -184,7 +193,7 @@ html, body {
 #charge .row { font-size: calc(36 * var(--u)); color: #D0D5DC; align-items: baseline; line-height: 1.1; }
 #charge .val { font-size: calc(54 * var(--u)); }
 #charge .val small { font-size: calc(32 * var(--u)); color: #B4BAC4; }
-#charge .axis, #charge .legend { font-size: calc(28 * var(--u)); color: #B4BAC4; }
+#charge .axis, #charge .legend { font-size: calc(34 * var(--u)); color: #B4BAC4; }
 /* The two left tiles carry the most text: larger again, white labels, and the split's rows spread over its height. */
 #cSplit, #cLim { justify-content: space-between; }
 #cSplit .cap, #cLim .cap { font-size: calc(30 * var(--u)); }
@@ -252,15 +261,15 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
         <div class="bar"><i id="bSocBar" style="background:#30D158"></i></div><div class="row" id="bTime"></div></div>
       <div class="tile" style="grid-area:now" data-v="1"><div class="cap">NOW</div><div class="xl" style="color:#30D158"><span id="nKw">--</span><small> kW to battery</small></div>
         <div class="row" id="nCh"></div></div>
-      <div class="tile" id="cCurve" style="grid-area:curve" data-v="12"><div class="row"><span class="cap">THIS SESSION</span>
-        <span class="legend"><span style="color:#8B919A">━</span> Charger&nbsp; <span style="color:#30D158">━</span> Battery&nbsp; <span style="color:#FF8A3D">━</span> Heating</span></div>
+      <div class="tile" id="cCurve" style="grid-area:curve" data-v="12"><div class="row"><span class="cap">THIS SESSION</span></div>
         <div style="flex:1; display:flex; gap:calc(12 * var(--u)); min-height:0"><div class="axis" style="flex-direction:column; padding-bottom:calc(30 * var(--u))"><span id="yTop">60</span><span id="yMid">30</span><span>0</span></div>
           <div style="flex:1; display:flex; flex-direction:column; min-width:0"><svg viewBox="0 0 700 300" preserveAspectRatio="none">
             <line x1="0" y1="150" x2="700" y2="150" stroke="#1B1E24" vector-effect="non-scaling-stroke"/><line x1="0" y1="300" x2="700" y2="300" stroke="#33363E" vector-effect="non-scaling-stroke"/>
             <polyline id="lC" fill="none" stroke="#8B919A" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
             <polyline id="lB" fill="none" stroke="#30D158" stroke-width="3.5" vector-effect="non-scaling-stroke"/>
             <polyline id="lH" fill="none" stroke="#FF8A3D" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
-            <div class="axis"><span>0</span><span id="xMid"></span><span id="xEnd"></span></div></div></div></div>
+            <div class="axis"><span>0</span><span id="xMid"></span><span id="xEnd"></span></div></div></div>
+        <div class="legend"><span style="color:#8B919A">━</span> Charger&nbsp; <span style="color:#30D158">━</span> Battery&nbsp; <span style="color:#FF8A3D">━</span> Heating</div></div>
       <div class="tile" id="cStrip" data-v="012">
         <div><div class="cap">ADDED</div><div class="val"><span id="sAdd">--</span><small> kWh</small></div></div>
         <div><div class="cap">RANGE ADDED</div><div class="val"><span id="sRng">--</span><small id="sRngU"> km</small></div></div>

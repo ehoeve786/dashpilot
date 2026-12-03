@@ -77,6 +77,9 @@ typedef struct {
     double ambientLightingAvailable;
     uint32_t ambientLightingColor;
     double ambientLightingBrightness;
+    // Last multi-finger tap on the car's screen: finger count (3-5, 0 = none yet) and a per-tap counter.
+    double gestureFingers;
+    double gestureSeq;
 } BridgeCarState;
 
 // Vehicle decoder

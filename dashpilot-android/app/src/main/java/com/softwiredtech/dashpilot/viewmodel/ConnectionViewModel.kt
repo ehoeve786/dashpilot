@@ -64,6 +64,9 @@ import com.softwiredtech.dashpilot.datamodel.dash.getAcSwing
 import com.softwiredtech.dashpilot.datamodel.dash.setAcSwing
 import com.softwiredtech.dashpilot.datamodel.dash.setSportKickdownPercent
 import com.softwiredtech.dashpilot.ui.controls.controlById
+import com.softwiredtech.dashpilot.api.HomeAssistantWebhooks
+import com.softwiredtech.dashpilot.ui.homeAssistantResultText
+import android.widget.Toast
 import com.softwiredtech.dashpilot.datasource.DataSourceType
 import com.softwiredtech.dashpilot.datasource.cacheForConnection
 import com.softwiredtech.dashpilot.datasource.ConnectionStatus
@@ -164,6 +167,10 @@ class ConnectionViewModel : ViewModel() {
     private val _fingerActions = MutableStateFlow<Map<Int, String>>(emptyMap())
     val fingerActions = _fingerActions.asStateFlow()
 
+    // Home Assistant webhooks (Commands > Controls), offered as 3- and 4-finger tap actions.
+    private val _haWebhooks = MutableStateFlow<List<HomeAssistantWebhooks.Hook>>(emptyList())
+    val haWebhooks = _haWebhooks.asStateFlow()
+
     private val _carModel = MutableStateFlow(CarModel.TESLA_LEGACY)
     val carModel = _carModel.asStateFlow()
 
@@ -178,6 +185,27 @@ class ConnectionViewModel : ViewModel() {
         _sportKickdownPercent.value = getSportKickdownPercent(context)
         _acSwing.value = getAcSwing(context)
         _fingerActions.value = getFingerActions(context)
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+    }
+
+    fun addHaWebhook(context: Context, label: String, url: String): Boolean {
+        val ok = HomeAssistantWebhooks.add(context, label, url) != null
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+        return ok
+    }
+
+    fun updateHaWebhook(context: Context, hookId: String, label: String, url: String): Boolean {
+        val ok = HomeAssistantWebhooks.update(context, hookId, label, url)
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+        return ok
+    }
+
+    /** Deletes a webhook and every tap bound to it. */
+    fun deleteHaWebhook(context: Context, hookId: String) {
+        HomeAssistantWebhooks.delete(context, hookId)
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+        val controlId = HomeAssistantWebhooks.controlId(hookId)
+        _fingerActions.value.filterValues { it == controlId }.keys.forEach { setFingerAction(context, it, null) }
     }
 
     /** Switch cars. The DBC/mapper is picked in connect(), so a live session is restarted. */
@@ -283,6 +311,30 @@ class ConnectionViewModel : ViewModel() {
 
     fun removeFingerAction(context: Context, fingers: Int) {
         setFingerAction(context, fingers, null)
+    }
+
+    private suspend fun watchHomeAssistantTaps(appContext: Context, ds: IDataSource) {
+        var lastSeq: Int? = null
+        var lastFiredAt = 0L
+        ds.incomingMessages.collect { state ->
+            if (_dataSource.value !== ds) return@collect
+            val seq = state.gestureSeq
+            val previous = lastSeq
+            lastSeq = seq
+            // The first value after connecting is history, not a new tap.
+            if (previous == null || seq == previous) return@collect
+            val fingers = state.gestureFingers
+            if (fingers !in HomeAssistantWebhooks.FINGER_COUNTS) return@collect
+            val hookId = HomeAssistantWebhooks.hookIdOf(_fingerActions.value[fingers]) ?: return@collect
+            // Same 1.5 s lockout the firmware uses between gestures; never queued or retried.
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastFiredAt < 1500L) return@collect
+            lastFiredAt = now
+            viewModelScope.launch {
+                val result = HomeAssistantWebhooks.fire(appContext, hookId, fingers)
+                Toast.makeText(appContext, homeAssistantResultText(appContext, result), Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun pushFingerAction(fingers: Int, id: String?) {
@@ -476,6 +528,10 @@ class ConnectionViewModel : ViewModel() {
                     .distinctUntilChanged()
                     .collect { if (_dataSource.value === ds) _vehicleVin.value = it }
             }
+
+            // Multi-finger taps bound to Home Assistant: the bridge counts each completed 3-5 finger tap
+            // (gestureSeq); the DashKit's own slot for that count is cleared, so only the app acts on it.
+            launch { watchHomeAssistantTaps(context.applicationContext, ds) }
 
             _displaySettings.value = DisplaySettings(
                 showPhoneBattery = prefs.getBoolean(PREF_SHOW_PHONE_BATTERY, DEFAULT_SHOW_PHONE_BATTERY),

@@ -1633,7 +1633,9 @@ function render(c) {
       origin.x = 410; origin.y = 390;
       const c = origin.matrixTransform(speedo.getScreenCTM());
       const y = box.width > 2 ? (mid - c.y) / (box.width / 820) : -158;
-      S.badge.setAttribute('transform', `translate(0 ${y.toFixed(2)})`);
+      // mph: lowered 20.5 units (8.4 px) so the pill's top matches km/h's, clear of the digits.
+      const yAdj = y + (dialImperial ? 20.5 : 0);
+      S.badge.setAttribute('transform', `translate(0 ${yAdj.toFixed(2)})`);
     }
   }
   // Traffic light (0 none, 1 red, 2 green, 3 yellow) or stop sign, with the distance to the stop line. The

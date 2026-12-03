@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.softwiredtech.dashpilot.R
@@ -192,14 +191,14 @@ private fun WebhookCard(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = hook.maskedUrl.ifEmpty { stringResource(R.string.automations_ha_not_set) },
-                color = if (hook.maskedUrl.isEmpty()) DarkColors.Error else DarkColors.TextMuted,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (hook.maskedUrl.isEmpty()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.automations_ha_not_set),
+                    color = DarkColors.Error,
+                    fontSize = 13.sp
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(

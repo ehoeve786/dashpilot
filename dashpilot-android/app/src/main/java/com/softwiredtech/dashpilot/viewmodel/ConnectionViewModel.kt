@@ -97,6 +97,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -467,6 +468,9 @@ class ConnectionViewModel : ViewModel() {
     private fun phoneBatteryFlow(context: Context): Flow<Int> = flow {
         val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         while (true) {
+            // Only the dash shows it: off screen the loop waits here instead of waking every 30 s (the dash state is
+            // collected eagerly, so the flow itself never stops).
+            _inForeground.first { it }
             val level = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
             emit(level)
             delay(30_000)

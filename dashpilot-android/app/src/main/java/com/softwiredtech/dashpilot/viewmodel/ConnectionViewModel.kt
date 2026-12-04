@@ -508,6 +508,9 @@ class ConnectionViewModel : ViewModel() {
         _connectionStatus.value = ConnectionStatus.Connecting
         appContext = context.applicationContext
         connectionJob = viewModelScope.launch(Dispatchers.IO) {
+            // The session outlives the Activity it was started from (rebuilt on a dark-mode, language or font change),
+            // so nothing below may hold it: the BLE manager, its bond receiver and the flows all get the app context.
+            val context = context.applicationContext
             val vehicleName = "tesla" // TODO: make configurable via UI
             val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
             val carModel = getCarModel(context)

@@ -7,6 +7,7 @@ import com.softwiredtech.dashpilot.datamodel.dash.DisplaySettings
 import com.softwiredtech.dashpilot.datamodel.dash.speedLimitSignType
 import com.softwiredtech.dashpilot.datamodel.dash.dashValues
 import com.softwiredtech.dashpilot.datamodel.dash.secondsSinceLocalMidnight
+import com.softwiredtech.dashpilot.datamodel.dash.SportRecords
 import org.json.JSONObject
 
 class CarStateBridge(
@@ -318,6 +319,8 @@ class CarStateBridge(
     @JavascriptInterface fun getRenderQuality(): Int = renderQuality
     @JavascriptInterface fun getDarkModeBackgroundGray(): Int = darkModeBackgroundGray
     @JavascriptInterface fun isChangingLane(): Boolean = changingLane
+    // Sport trip / park / last-trip records kept by the app (SportRecords), as JSON; "" before a DashKit session.
+    @JavascriptInterface fun getSportRecords(): String = SportRecords.jsonOrEmpty()
     @JavascriptInterface fun getTpmsPressureFL(): Float = tpmsPressureFL
     @JavascriptInterface fun getTpmsPressureFR(): Float = tpmsPressureFR
     @JavascriptInterface fun getTpmsPressureRL(): Float = tpmsPressureRL

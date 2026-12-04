@@ -375,4 +375,7 @@
     <string name="dashboard_gallery_hint">Lapozáshoz húzd balra vagy jobbra. Az előnézet szimulált vezetési adatokat használ.</string>
     <string name="dashboard_preview_close">Előnézet bezárása</string>
     <string name="dashboard_gallery_position">%1$d / %2$d</string>
+    <string name="link_service_channel">DashKit-kapcsolat</string>
+    <string name="link_service_title">A DashPilot a háttérben fut</string>
+    <string name="link_service_text">Az út- és parkolási adatok a bezárt alkalmazásban is rögzülnek</string>
 </resources>

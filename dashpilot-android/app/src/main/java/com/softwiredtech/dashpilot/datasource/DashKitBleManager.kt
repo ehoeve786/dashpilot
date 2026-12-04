@@ -153,7 +153,7 @@ class DashKitBleManager(internal val context: Context) {
     // Keepalive: reschedules itself while Connected and in the foreground.
     private val pingRunnable = object : Runnable {
         override fun run() {
-            if (!appInForeground || _connectionState.value != ConnectionStatus.Connected) return
+            if (!(appInForeground || keepAliveInBackground) || _connectionState.value != ConnectionStatus.Connected) return
             if (!suppressPings) {
                 VehicleControl.sendPing(this@DashKitBleManager)
             }
@@ -166,6 +166,11 @@ class DashKitBleManager(internal val context: Context) {
     @Volatile
     private var appInForeground = true
 
+    // Set while DashKitLinkService keeps the app running: the session (pings, auto-reconnect) carries on in the
+    // background, holding the DashKit slot, so the Sport records keep up while the app is closed.
+    @Volatile
+    var keepAliveInBackground = false
+
     fun onAppForegrounded() {
         appInForeground = true
         if (_connectionState.value == ConnectionStatus.Connected) {
@@ -176,7 +181,7 @@ class DashKitBleManager(internal val context: Context) {
 
     fun onAppBackgrounded() {
         appInForeground = false
-        handler.removeCallbacks(pingRunnable)
+        if (!keepAliveInBackground) handler.removeCallbacks(pingRunnable)
     }
 
     private val retryRunnable = Runnable {
@@ -383,7 +388,7 @@ class DashKitBleManager(internal val context: Context) {
                         forEachListener { it.onDisconnected() }
                         return
                     }
-                    if (!appInForeground) {
+                    if (!appInForeground && !keepAliveInBackground) {
                         // Likely our own keepalive eviction; reconnecting from
                         // the background would squat on the slot without
                         // pinging. Foregrounding restores the session.

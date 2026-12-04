@@ -533,6 +533,7 @@ class ConnectionViewModel : ViewModel() {
                             // Given up (DashKit not found, refused): stop running in the background until the app
                             // is opened again, rather than scanning for a car that is not there.
                             if (st is ConnectionStatus.Error) DashKitLinkService.stop(context.applicationContext)
+                            DashKitLinkService.setStatus(context.applicationContext, st)
                             if (st !is ConnectionStatus.Connected && _connectionStatus.value != st) {
                                 _connectionStatus.value = st
                             }

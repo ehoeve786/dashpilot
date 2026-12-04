@@ -3,7 +3,7 @@
     <string name="connection_device_ip">Device IP</string>
     <string name="setup_select_data_source">Select data source</string>
     <string name="setup_connect">Connect</string>
-    <string name="setup_connecting">Connecting…</string>
+    <string name="setup_connecting">Connecting</string>
     <string name="setup_cancel">Cancel</string>
     <string name="setup_disconnect">Disconnect</string>
     <string name="setup_next">Next</string>
@@ -62,7 +62,7 @@
     <string name="settings_section_firmware">Firmware</string>
     <string name="settings_firmware_update">Update DashKit Firmware</string>
     <string name="settings_firmware_scanning">Scanning for DashKit…</string>
-    <string name="settings_firmware_connecting">Connecting…</string>
+    <string name="settings_firmware_connecting">Connecting</string>
     <string name="settings_firmware_uploading">Uploading firmware… %1$d%%</string>
     <string name="settings_firmware_rebooting">Update complete! Rebooting DashKit…</string>
     <string name="settings_firmware_error">Update failed: %1$s</string>
@@ -411,6 +411,8 @@
     <!-- Navigation, dashboard gallery, and command categories -->
     <string name="dashboard_gallery_position">%1$d of %2$d</string>
     <string name="link_service_channel">DashKit connection</string>
-    <string name="link_service_title">DashPilot is running in the background</string>
-    <string name="link_service_text">Keeping trip and park records while the app is closed</string>
+    <string name="link_service_title">DashKit</string>
+    <string name="link_status_connected">Connected</string>
+    <string name="link_status_connecting">Connecting</string>
+    <string name="link_status_disconnected">Disconnected</string>
 </resources>

@@ -678,7 +678,12 @@ class ConnectionViewModel : ViewModel() {
         _displaySettings.value = settings
     }
 
+    // Called from MainActivity.onCreate, again on every Activity rebuild; this ViewModel outlives those, so bind once.
+    private var speedCameraBound = false
+
     fun bindSpeedCamera(flow: StateFlow<Pair<*, Int>?>) {
+        if (speedCameraBound) return
+        speedCameraBound = true
         viewModelScope.launch {
             flow.collect { _speedCameraDistance.value = it?.second ?: -1 }
         }

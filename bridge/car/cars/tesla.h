@@ -303,7 +303,7 @@ public:
         cs.egoSteeringAngle = cp.get(0, "SCCM_steeringAngleSensor", "SCCM_steeringAngle");
         cs.gear = cp.get(0, "DI_systemStatus", "DI_gear");
         cs.egoSpeed = cp.get(0, "DI_speed", "DI_uiSpeed");
-        // Stock TACC is the cruise stalk, DI_cruiseState on DI_locStatus (0x286, chassis bus).
+        // Stock TACC is the cruise stalk, DI_cruiseState on DI_locStatus (0x286, party bus: only while a comma is connected).
         // A Nov 30 drive had DAS_accState ACC_ON for 90% of the time while the stalk was STANDBY
         // for 29 min: ACC_ON is "Autopilot ready", not control. ENABLED (2), STANDSTILL (3) and
         // OVERRIDE (4) are engaged. PRE_FAULT / PRE_CANCEL are not; this drive did not use them.

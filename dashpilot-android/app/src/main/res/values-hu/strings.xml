@@ -3,7 +3,7 @@
     <string name="connection_device_ip">Eszköz IP-címe</string>
     <string name="setup_select_data_source">Válassz adatforrást</string>
     <string name="setup_connect">Csatlakozás</string>
-    <string name="setup_connecting">Csatlakozás…</string>
+    <string name="setup_connecting">Csatlakozás</string>
     <string name="setup_cancel">Mégse</string>
     <string name="setup_disconnect">Kapcsolat bontása</string>
     <string name="setup_next">Tovább</string>
@@ -62,7 +62,7 @@
     <string name="settings_section_firmware">Firmware</string>
     <string name="settings_firmware_update">DashKit firmware frissítése</string>
     <string name="settings_firmware_scanning">DashKit keresése…</string>
-    <string name="settings_firmware_connecting">Csatlakozás…</string>
+    <string name="settings_firmware_connecting">Csatlakozás</string>
     <string name="settings_firmware_uploading">Firmware feltöltése… %1$d%%</string>
     <string name="settings_firmware_rebooting">Frissítés kész! A DashKit újraindul…</string>
     <string name="settings_firmware_error">A frissítés sikertelen: %1$s</string>
@@ -376,6 +376,8 @@
     <string name="dashboard_preview_close">Előnézet bezárása</string>
     <string name="dashboard_gallery_position">%1$d / %2$d</string>
     <string name="link_service_channel">DashKit-kapcsolat</string>
-    <string name="link_service_title">A DashPilot a háttérben fut</string>
-    <string name="link_service_text">Az út- és parkolási adatok a bezárt alkalmazásban is rögzülnek</string>
+    <string name="link_service_title">DashKit</string>
+    <string name="link_status_connected">Csatlakoztatva</string>
+    <string name="link_status_connecting">Csatlakozás</string>
+    <string name="link_status_disconnected">Nincs kapcsolat</string>
 </resources>

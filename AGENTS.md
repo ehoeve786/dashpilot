@@ -205,6 +205,90 @@ Earlier Sport work on the same daily line (parked/charge layouts, trip bar, DAS_
 - **Commits.** Short messages, usually `sport: …`.
 - **Standing layout rules.** Keep the 721c04f top line. Do not shrink type below the parked scale. Prefer glyph ink (`actualBoundingBoxAscent` / `Descent` via a 100px Inter canvas, same as the badge) over em boxes when centering.
 
+## How to code here (step by step)
+
+Follow these steps in order. Each one fixes a mistake an agent has actually made on this fork. If a step does not apply, skip it, but do not reorder them. Every command below has been run and seen to work in a cloud session.
+
+### 1. Before you change anything
+
+1. Read this whole file once. Then read the code you will change; do not edit from memory or from a summary.
+2. Pick the branch from this table. If the task fits none of them, ask the owner.
+
+   | Change | Branch | Merge into daily |
+   |---|---|---|
+   | Sport page only (`dash-apps/web-sport/`) | `ccr-42a70bfe-3hkk7o` | only when the owner says so |
+   | Android, iOS, bridge, or a mix | new `feat/…`, `fix/…` or `perf/…` from `origin/comma-via-dashkit` | only when the owner says so |
+   | Something meant for upstream | from a freshly synced `main`, no AGENTS.md, title like `[android] …` | never; the owner opens the PR |
+
+3. Get the latest tip before you start: `git fetch origin <branch> && git checkout <branch> && git merge --ff-only FETCH_HEAD`. For a new branch: `git checkout -b fix/<name> origin/comma-via-dashkit`. Choose the final branch name now; a pushed branch cannot be deleted from a session.
+4. Find every place the change touches with `grep -rn`, not a guess. A wrong match (for example a comment that mentions a signal name) is not a use of it: open the file and read the line.
+
+### 2. Rules for every change
+
+- Change only what the task needs. No drive-by refactors, renames or reformatting in the same commit.
+- Edit the source, never a generated copy: `dash-apps/web-sport/…`, not `dashpilot-android/app/src/main/assets/web-sport/…` (gitignored, overwritten by `scripts/sync-to-android.sh`).
+- When you replace text across a file, check what is left: replacements are case-sensitive (`typres` was fixed, `Typres` was missed). Run `grep -n -i '<old text>' <files>` afterwards and expect nothing.
+- Comments say why, in plain sentences. Update a comment in the same edit when the code under it changes; a comment that contradicts the code is a bug (see `tesla.h` 0x286 note).
+- Never transmit CAN frames or send car controls to test something. Read-only checks only.
+- Keep the owner's personal details (name, email, VIN, location) out of code, commits, logs and requests.
+
+### 3. Sport page (`dash-apps/web-sport/index.html`, `car3d.js`)
+
+- Read car values with `num(c.key, fallback)`; a missing value is `undefined`, not 0.
+- Write text with `setText(node, s)` (it skips unchanged text). Never use `innerHTML`.
+- `localStorage` only through `store(key, value)` / `stored(key)` (they catch errors). Records keep kilometres: use `odoKm(c)`, not `c.odometer`, which is in miles when `c.isImperial`.
+- Anything positioned by `placeDriveMarks()`, `fitTyres()`, `placePowerBar()` or `fitDetailLeft()` must only be written there (see "Layout is cached").
+- A new native value also goes into `NATIVE_KEYS` (the per-getter fallback) and `dash-apps/README.md`.
+- Type sizes never go below the parked scale; move things instead of shrinking them.
+
+### 4. Adding a car signal end to end
+
+A new `CarState` value touches all of these; miss one and the value silently reads 0 on that path. Follow `a904da3` (`chargeStationLimited`) as the worked example.
+
+1. DBC: the message and signal exist in the right file under `dashpilot-android/app/src/main/assets/vehicles/tesla/` (legacy Model Y has `_chassis`, `_vehicle`, `_party` per bus; iOS has only `bus_1_tesla_vehicle.dbc` and `new_gen_juniper.dbc`).
+2. `bridge/car/car_state.h`: the field, its place in `toArray()` and the `*_COUNT` / `FIELD_COUNT` sizes. Indices are positions in that array: append, never insert in the middle.
+3. `bridge/car/cars/tesla.h`: set it in each mapper that has the signal (legacy and Juniper), with the bus number from the DBC. If the message is new, add it to `bridge/car/can_subscriptions.h` and update the counts in `dashpilot-android/bridge/tests/can_subscriptions_test.cpp`.
+4. Android: `datamodel/dash/CarState.kt` (field with a default), `vehicle/CanFrameDecoder.kt` (`values[<index>]`), `datamodel/dash/DashValues.kt` (the key the page reads), `js/CarStateBridge.kt` (field, `update()`, and a `@JavascriptInterface` getter).
+5. iOS: `bridge/bridge_ios.h` and `bridge_ios.cpp`, `Models/CarState.swift` (bridge copy and decoder), `Models/DashValues.swift`, `JS/CarStateBridge.swift`.
+6. Tests in `dashpilot-android/bridge/tests/` (mapper and subscription tests), then the page (`NATIVE_KEYS`, README).
+
+### 5. Android app
+
+- User-visible text goes in `res/values/strings.xml` **and** `values-de` and `values-hu`. Escape apostrophes as `\'`; an unescaped one failed the daily build.
+- New Kotlin logic that can be plain (no Android types) should be: then it can be unit-tested on the JVM (see `SportRecordsTracker`). Keep `org.json` and `android.*` out of that part.
+- Secrets (webhook URLs, tokens) are never logged, never shown after saving, and stored only sealed (see `HomeAssistantWebhooks`).
+- CI only runs `./gradlew assembleDebug`. It does not run unit tests or lint, so a green build does not mean your tests passed: run them yourself (step 6).
+
+### 6. Test before you commit
+
+Run every check that applies and read the output; "it compiled" is not a test.
+
+- **Sport page, headless.** Serve `dash-apps/web-sport/` with a small Node HTTP server, open it in Playwright (`require('playwright')`, `chromium.launch()`) at 824×384, then drive it with `page.evaluate(() => receiveMessage({...}))`. A real frame needs `fullPackEnergy` and `nominalEnergyRemaining` > 0. Collect `pageerror` events and expect none. Test data must be physical: an odometer moving faster than 300 km/h is treated as another car and resets the trip. To test the Android path, define `window.NativeCarState = { getStateJson: () => JSON.stringify(state) }` in `addInitScript` and call `window.onCarStateUpdate()`.
+- **Bridge (C++).** `cmake -S dashpilot-android/bridge -B <scratch>/bridge-build -DCMAKE_CXX_FLAGS="-include cstdint"`, then `cmake --build <scratch>/bridge-build -j8` and `ctest --test-dir <scratch>/bridge-build`. The `-include cstdint` works around upstream `bridge/dbc/dbc.h` missing `#include <cstdint>` on newer GCC; do not "fix" the upstream header on a fork branch. Expect 7/7 passed.
+- **Plain Kotlin logic.** There is no Android SDK in a cloud session. Copy the class (without its Android wrapper) and its test into a scratch Gradle project with `kotlin("jvm") version "2.1.21"` and `junit:junit:4.13.2`, and list `maven("https://maven-central.storage-download.googleapis.com/maven2/")` first in both repository blocks (Maven Central rate-limits with 429). Run `gradle -q test` and read `build/test-results/test/*.xml`. Then add the same test under `dashpilot-android/app/src/test/` so it lives with the code.
+- **Android build.** Only CI builds the APK (step 8).
+
+### 7. Commit
+
+1. Update this file in the same commit (what changed, where, and any new gotcha).
+2. `git status --short` and `git diff --stat`: only the files you meant to change.
+3. Message: a short title (`sport: …` for the page, `[android] …`, `bridge: …`), a blank line, why in a few lines, then the session trailer the harness gives you. No model names in commits, code or PRs.
+4. `git push -u origin <branch>`. Never force-push. If the push is rejected, `git fetch origin <branch> && git merge --no-edit FETCH_HEAD` and push again.
+
+### 8. Merge to daily and build (only with the owner's go-ahead)
+
+1. `git checkout comma-via-dashkit && git merge --ff-only origin/comma-via-dashkit`, then `git merge --no-ff -m "Merge <short description>" <branch>`. On a conflict, stop and report; do not guess.
+2. Check AGENTS.md after the merge: sentences like "this branch still has …" may now be wrong on daily.
+3. Push. Find the run: `gh api "repos/ehoeve786/dashpilot/actions/runs?branch=comma-via-dashkit&per_page=1"`. Wait for it with a background loop on `.status`, not repeated manual checks.
+4. If it fails, read the log, fix forward on the same branch, merge again. Rerun only once, and only for a network failure.
+5. For a docs-only commit to daily, put `[skip ci]` in the title so it does not start a build.
+
+### 9. Report
+
+- Say what you changed, what you tested and how, and what you could not test (nothing here runs on a phone or in the car).
+- Give the merge sha, run URL, artifact URL, size and expiry (America/Edmonton) after a build. The owner prefers the APK file itself when asked for it.
+- If a test failed or a step was skipped, say so plainly.
+
 ## Known issues and gotchas
 
 - The uniform 44u pills are **smaller than the old per-label scale** for short words: `220/w` used to enlarge AUTOPILOT and shrink EXPERIMENTAL.

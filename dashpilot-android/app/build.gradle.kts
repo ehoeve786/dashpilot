@@ -126,5 +126,7 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Debug builds only: watches destroyed Activities, ViewModels and Views, and dumps the heap when one stays alive.
+    debugImplementation(libs.leakcanary.android)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

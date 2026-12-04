@@ -38,6 +38,17 @@ public:
         return encodeCanFilter(probeCanSubscriptions(parsers_, *probe));
     }
 
+    // The background subset of canFilterPayload(): only the messages isBackgroundMessage() keeps.
+    std::vector<uint8_t> backgroundCanFilterPayload() const {
+        auto probe = createMapper(vehicleType_);
+        if (!probe) return {};
+        std::vector<std::pair<int, uint32_t>> keep;
+        for (const auto& s : probeCanSubscriptions(parsers_, *probe)) {
+            if (isBackgroundMessage(parsers_.messageName(s.first, s.second))) keep.push_back(s);
+        }
+        return encodeCanFilter(keep);
+    }
+
     void updateFrame(int bus, uint32_t address, const uint8_t* data, size_t len) {
         parsers_.updateFrame(bus, address, data, len);
     }

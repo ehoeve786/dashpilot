@@ -86,6 +86,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -540,7 +542,7 @@ class ConnectionViewModel : ViewModel() {
                         }
                     }
                     val decoder = CanFrameDecoder(bridge, profile)
-                    DashKitDataSource(manager, decoder)
+                    DashKitDataSource(manager, decoder).also { it.setBackground(!_inForeground.value) }
                 }
                 DataSourceType.WEBSOCKET -> WebsocketDataSource()
                 else -> DemoDataSource()
@@ -578,8 +580,12 @@ class ConnectionViewModel : ViewModel() {
                 darkModeBackgroundGray = prefs.getInt(PREF_DARK_MODE_BACKGROUND_GRAY, DEFAULT_DARK_MODE_BACKGROUND_GRAY),
             )
 
+            // The dashboard state only feeds the screen: while the app is in the background nothing is built
+            // (the records, Home Assistant taps and connection status read ds.incomingMessages directly).
+            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+            val onScreen = _inForeground.flatMapLatest { if (it) ds.incomingMessages else emptyFlow() }
             val combined = combine(
-                ds.incomingMessages,
+                onScreen,
                 phoneBatteryFlow(context),
                 _displaySettings,
                 _speedCameraDistance
@@ -670,6 +676,9 @@ class ConnectionViewModel : ViewModel() {
         }
     }
 
+    // Whether the app is on screen (onStart / onStop): the background runs a lighter session.
+    private val _inForeground = MutableStateFlow(true)
+
     // Application context of the current session, to stop DashKitLinkService when it ends.
     private var appContext: Context? = null
 
@@ -704,6 +713,8 @@ class ConnectionViewModel : ViewModel() {
     }
 
     fun onAppForegrounded(context: Context, hasBlePermission: Boolean) {
+        _inForeground.value = true
+        (_dataSource.value as? DashKitDataSource)?.setBackground(false)
         // Restart the keepalive before the firmware's timeout evicts a
         // surviving link.
         _bleManager.value?.onAppForegrounded()
@@ -752,6 +763,8 @@ class ConnectionViewModel : ViewModel() {
     }
 
     fun onAppBackgrounded() {
+        _inForeground.value = false
+        (_dataSource.value as? DashKitDataSource)?.setBackground(true)
         _bleManager.value?.onAppBackgrounded()
     }
 

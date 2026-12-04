@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -45,6 +46,25 @@ inline std::vector<std::pair<int, uint32_t>> probeCanSubscriptions(const CANPars
     } recording(parsers);
     mapper.update(parsers, scratch);
     return parsers.endRecording();
+}
+
+// Messages the app still needs while it runs in the background (Android's DashKitLinkService): the Sport trip /
+// park / last-trip records (gear, speed, odometer, pack energy, charge state, rated range, tyre pressures at a trip's
+// start, TACC / Autosteer / FSD and openpilot for ENGAGED) and multi-finger taps for Home Assistant. Everything else
+// only feeds the screen, so the app narrows the DashKit's filter to these while backgrounded: far fewer frames over
+// the air and through the decoder. Names, so the same list fits the legacy Model Y and Juniper DBCs.
+inline bool isBackgroundMessage(const std::string& name) {
+    static const char* const kNames[] = {
+        "DI_systemStatus", "DI_speed", "DI_odometerStatus",     // gear, speed, odometer
+        "BMS_energyStatus", "BMS_status",                     // pack energy, charge state
+        "UI_range", "UI_rangeSOC",                            // rated range
+        "VCSEC_TPMSData",                                     // tyre pressures
+        "DAS_status", "DAS_status2", "DI_locStatus", "DI_state",  // Autopilot, lane keep, cruise stalk
+        "COMMA_status",                                       // openpilot
+        "UI_status2",                                         // touch points: Home Assistant taps
+    };
+    for (const char* n : kNames) if (name == n) return true;
+    return false;
 }
 
 // The DashKit CAN filter wire format: per bus [bus : 1][count : 1][id : LE32]...

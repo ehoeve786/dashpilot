@@ -564,11 +564,15 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         connectionVM.onAppForegrounded(this, hasBluetoothPermission())
+        // Speed cameras only matter on screen (stopped in onStop).
+        if (hasLocationPermission()) speedCameraVM.startUpdating(this)
     }
 
     override fun onStop() {
         super.onStop()
         connectionVM.onAppBackgrounded()
+        // No GPS fixes or camera lookups while nothing shows them: the biggest background drain after the BLE link.
+        speedCameraVM.stopUpdating()
     }
 
     private fun hasBluetoothPermission(): Boolean {

@@ -37,6 +37,29 @@ class DashKitDataSource(
 
     @Volatile private var wanted: Set<Long> = emptySet()  // bus shl 32 or id, for every id the mapper reads
 
+    // Two CAN filters: everything the mapper reads, and the background subset (isBackgroundMessage in
+    // can_subscriptions.h: what the Sport records and Home Assistant taps need). The app switches to the small one
+    // while it is not on screen, so the DashKit sends about a third of the ids: less radio time, less decoding.
+    @Volatile private var filterFull = ByteArray(0)
+    @Volatile private var filterBackground = ByteArray(0)
+    @Volatile private var filterSent = false
+    @Volatile private var background = false
+
+    /** The app went to the background (true) or came back (false): send the matching CAN filter. */
+    fun setBackground(bg: Boolean) {
+        if (background == bg) return
+        background = bg
+        if (filterSent) writeFilter()
+    }
+
+    private fun writeFilter() {
+        val small = background && filterBackground.isNotEmpty()
+        val payload = if (small) filterBackground else filterFull
+        if (payload.isEmpty()) return
+        Log.d(TAG, if (small) "Background CAN filter" else "Full CAN filter")
+        manager.writeCommandWithRetry(SERVICE_UUID, FILTER_UUID, payload, TAG, if (small) "background CAN filter" else "CAN filter")
+    }
+
     override fun connect(address: String) {
         manager.addGattListener(this)
         manager.connect()
@@ -81,8 +104,11 @@ class DashKitDataSource(
             return
         }
         wanted = filterIds(payload)
-        Log.d(TAG, "Subscribing to ${wanted.size} CAN ids")
-        manager.writeCommandWithRetry(SERVICE_UUID, FILTER_UUID, payload, TAG, "CAN filter")
+        filterFull = payload
+        filterBackground = decoder.backgroundCanFilterPayload()
+        Log.d(TAG, "Subscribing to ${wanted.size} CAN ids (${filterIds(filterBackground).size} in the background)")
+        filterSent = true
+        writeFilter()
         manager.writeCommandWithRetry(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
             VehicleControl.payload(VehicleControl.CMD_COMPACT, 1), TAG, "compact packets"

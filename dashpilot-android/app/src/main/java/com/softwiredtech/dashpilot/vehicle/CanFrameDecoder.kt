@@ -30,6 +30,12 @@ class CanFrameDecoder(
         return bridge.nativeCanFilterPayload(decoderHandle)
     }
 
+    /** The background subset of [canFilterPayload]: what the records and Home Assistant taps need. */
+    @Synchronized fun backgroundCanFilterPayload(): ByteArray {
+        if (decoderHandle == 0L) return ByteArray(0)
+        return bridge.nativeBackgroundCanFilterPayload(decoderHandle)
+    }
+
     @Synchronized fun destroy() {
         bridge.nativeDestroyVehicleDecoder(decoderHandle)
         decoderHandle = 0

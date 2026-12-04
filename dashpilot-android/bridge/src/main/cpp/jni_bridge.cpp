@@ -96,6 +96,22 @@ Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeCanFilterPayload(
     return result;
 }
 
+JNIEXPORT jbyteArray JNICALL
+Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeBackgroundCanFilterPayload(
+        JNIEnv* env, jobject thiz,
+        jlong decoderHandle) {
+    std::vector<uint8_t> payload;
+    if (decoderHandle != 0) {
+        payload = reinterpret_cast<VehicleDecoder*>(decoderHandle)->backgroundCanFilterPayload();
+    }
+    jbyteArray result = env->NewByteArray(static_cast<jsize>(payload.size()));
+    if (result != nullptr && !payload.empty()) {
+        env->SetByteArrayRegion(result, 0, static_cast<jsize>(payload.size()),
+                                reinterpret_cast<const jbyte*>(payload.data()));
+    }
+    return result;
+}
+
 JNIEXPORT void JNICALL
 Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeDestroyVehicleDecoder(
         JNIEnv* env, jobject thiz,

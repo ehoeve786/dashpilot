@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   if (!window.THREE3D) return;
-  const { THREE, GLTFLoader, RoomEnvironment } = window.THREE3D;
+  const { THREE, GLTFLoader } = window.THREE3D;
 
   const canvas = document.getElementById('car3dCanvas');
   const panel = document.getElementById('tyres');
@@ -48,7 +48,6 @@
   envTex.colorSpace = THREE.SRGBColorSpace;
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(envTex).texture;
-  void RoomEnvironment;
   // No point lights: the sky environment alone lights the car, so there are no hot spots.
   scene.add(new THREE.HemisphereLight(0xc0c8d2, 0x14161a, 1.0));
 
@@ -313,10 +312,11 @@
     renderer.setSize(Math.round(w), Math.round(h), false);
     dirty = true;
   }
-  let quality = 3;
+  // 0 until the first call: the renderer starts at pixel ratio 1, so starting at 3 skipped the high-density ratio.
+  let quality = 0;
   function setQuality(q) {
     q = Math.max(1, Math.min(3, Math.round(q || 3)));
-    if (q === quality && renderer.getPixelRatio()) return;
+    if (q === quality) return;
     quality = q;
     renderer.setPixelRatio(q >= 3 ? Math.min(window.devicePixelRatio || 1, 2) : q === 2 ? 1.5 : 1);
     paint.clearcoat = q >= 2 ? 1 : 0;

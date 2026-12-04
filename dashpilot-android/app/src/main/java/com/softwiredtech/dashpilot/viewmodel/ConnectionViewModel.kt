@@ -78,6 +78,8 @@ import com.softwiredtech.dashpilot.datasource.DemoDataSource
 import com.softwiredtech.dashpilot.datasource.WebsocketDataSource
 import com.softwiredtech.dashpilot.ble.VehicleControl
 import com.softwiredtech.dashpilot.jni.VehicleBridge
+import com.softwiredtech.dashpilot.datamodel.dash.SportRecords
+import com.softwiredtech.dashpilot.service.DashKitLinkService
 import com.softwiredtech.dashpilot.vehicle.CanFrameDecoder
 import com.softwiredtech.dashpilot.vehicle.VehicleProfileLoader
 import kotlinx.coroutines.Dispatchers
@@ -499,6 +501,7 @@ class ConnectionViewModel : ViewModel() {
         lastServerAddress = manualServerAddress
 
         _connectionStatus.value = ConnectionStatus.Connecting
+        appContext = context.applicationContext
         connectionJob = viewModelScope.launch(Dispatchers.IO) {
             val vehicleName = "tesla" // TODO: make configurable via UI
             val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
@@ -514,6 +517,10 @@ class ConnectionViewModel : ViewModel() {
                 DataSourceType.DASHKIT -> {
                     val manager = DashKitBleManager(context)
                     _bleManager.value = manager
+                    // The session carries on while the app is closed: DashKitLinkService keeps the process in the
+                    // foreground, and the manager keeps pinging and reconnecting in the background.
+                    manager.keepAliveInBackground = true
+                    DashKitLinkService.start(context.applicationContext)
                     launch {
                         var bleStarted = false
                         manager.connectionState.collect { st ->
@@ -523,6 +530,9 @@ class ConnectionViewModel : ViewModel() {
                             } else if (!bleStarted) {
                                 return@collect
                             }
+                            // Given up (DashKit not found, refused): stop running in the background until the app
+                            // is opened again, rather than scanning for a car that is not there.
+                            if (st is ConnectionStatus.Error) DashKitLinkService.stop(context.applicationContext)
                             if (st !is ConnectionStatus.Connected && _connectionStatus.value != st) {
                                 _connectionStatus.value = st
                             }
@@ -548,6 +558,13 @@ class ConnectionViewModel : ViewModel() {
             // Multi-finger taps bound to Home Assistant: the bridge counts each completed 3-5 finger tap
             // (gestureSeq); the DashKit's own slot for that count is cleared, so only the app acts on it.
             launch { watchHomeAssistantTaps(context.applicationContext, ds) }
+
+            // Sport trip / park / last-trip records, kept by the app so they stay right while the dash is not on
+            // screen. Only a real car: the demo's odometer would start trips of its own.
+            if (dataSourceType == DataSourceType.DASHKIT) launch {
+                val records = SportRecords.get(context)
+                ds.incomingMessages.collect { if (_dataSource.value === ds) records.update(it, System.currentTimeMillis()) }
+            }
 
             _displaySettings.value = DisplaySettings(
                 showPhoneBattery = prefs.getBoolean(PREF_SHOW_PHONE_BATTERY, DEFAULT_SHOW_PHONE_BATTERY),
@@ -652,7 +669,17 @@ class ConnectionViewModel : ViewModel() {
         }
     }
 
+    // Application context of the current session, to stop DashKitLinkService when it ends.
+    private var appContext: Context? = null
+
+    override fun onCleared() {
+        // The activity is finishing (swiped from Recents, or closed with Back): end the session and the service.
+        teardownConnection()
+        super.onCleared()
+    }
+
     private fun teardownConnection() {
+        appContext?.let { DashKitLinkService.stop(it) }
         connectionJob?.cancel()
         connectionJob = null
         _dataSource.value?.disconnect()

@@ -410,4 +410,7 @@
 
     <!-- Navigation, dashboard gallery, and command categories -->
     <string name="dashboard_gallery_position">%1$d of %2$d</string>
+    <string name="link_service_channel">DashKit connection</string>
+    <string name="link_service_title">DashPilot is running in the background</string>
+    <string name="link_service_text">Keeping trip and park records while the app is closed</string>
 </resources>

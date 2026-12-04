@@ -376,4 +376,7 @@
     <string name="dashboard_gallery_hint">Wische zum Durchblättern nach links oder rechts. Die Vorschau verwendet simulierte Fahrdaten.</string>
     <string name="dashboard_preview_close">Vorschau schließen</string>
     <string name="dashboard_gallery_position">%1$d von %2$d</string>
+    <string name="link_service_channel">DashKit-Verbindung</string>
+    <string name="link_service_title">DashPilot läuft im Hintergrund</string>
+    <string name="link_service_text">Fahrt- und Parkdaten werden auch bei geschlossener App erfasst</string>
 </resources>

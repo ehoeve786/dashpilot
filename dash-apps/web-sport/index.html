@@ -111,6 +111,7 @@ html, body {
 #dStrip, #pStrip { flex: none; height: calc(128 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
 #pStrip { display: none; }
 /* The trip's unit and time read at the distance's size and colour. */
+#dUnitT { font-size: calc(52 * var(--u)); color: #F2F4F7; }
 #root:not(.parked):not(.charging) #tyresWrap { overflow: hidden; }
 #tyres .tyreL text { text-anchor: end; }
 #tyres .tyreR text { text-anchor: start; }
@@ -311,8 +312,10 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
     </div>
   </div>
   <div class="tile" id="dStrip">
-    <div><div class="cap">ODOMETER</div><div class="val"><span id="dOdo">--</span><small id="dOdoU"></small></div></div>
-    <div><div class="cap">SINCE PARK</div><div class="val"><span id="dPark">--</span><small id="dParkU"></small><small id="dParkEff"></small></div></div>
+    <div><div class="cap">TRIP</div><div class="val"><span id="dKm">--</span><small id="dUnitT"></small><span id="dTime"></span></div></div>
+    <div><div class="cap">ENGAGED</div><div class="val"><span id="dEng">--</span><small> %</small></div></div>
+    <div><div class="cap">EFFICIENCY</div><div class="val"><span id="dEff">--</span><small id="dEffU"> Wh/km</small><small id="dEffNow"></small></div></div>
+    <div><div class="cap">AVERAGE</div><div class="val"><span id="dAvg">--</span><small id="dAvgU"> km/h</small></div></div>
     <div><div class="cap">CABIN · OUT</div><div class="val" id="dCab">--</div></div>
   </div>
   <div class="tile" id="pStrip">
@@ -1169,7 +1172,7 @@ function updateMode(c, soc, rangeKm) {
     // A new park or charge starts on a change; on page load the stored trip goes on (a swipe rebuilds the page).
     // A trip ends only when parked with the driver's door open (below), so a park on the way does not end it.
     if (mode === 'drive' && load && Trip && now - Trip.last > 600000) Trip = null;
-    if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c), nom: num(c.nominalEnergyRemaining, 0) }; store('sportPark', JSON.stringify(Park)); }
+    if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
     if (mode === 'charging' && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues the session
       Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
   }
@@ -1177,7 +1180,7 @@ function updateMode(c, soc, rangeKm) {
   // another dashboard shown) for a whole drive. The odometer can arrive after the first frame; take it then.
   if (mode === 'parked' && Park && Mode.ready && odoKm(c) > 0) {
     if (!Park.odo) { Park.odo = odoKm(c); store('sportPark', JSON.stringify(Park)); }
-    else if (Math.abs(odoKm(c) - Park.odo) > 0.5) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c), nom: num(c.nominalEnergyRemaining, 0) }; store('sportPark', JSON.stringify(Park)); }
+    else if (Math.abs(odoKm(c) - Park.odo) > 0.5) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
   }
   // The trip ends when the car is parked and the driver's door (FL, left-hand drive) is open: the distance and energy
   // are kept as the last trip.
@@ -1232,6 +1235,7 @@ function blindSpot(side, v) {
 
 // Drive: Autopilot's lead car (time gap at our speed, distance, closing speed), the closest cars in the next lanes,
 // and the trip so far.
+let effNow = NaN;  // instant Wh per km (or mi), smoothed over about a second
 function renderDrive(c, imperial) {
   const d = num(c.leadDist, 0), v = num(c.egoSpeed, 0) / (imperial ? 2.236936 : 3.6), rel = num(c.leadRelSpeed, 0) * 3.6;
   const gap = d > 0 && v > 1 ? d / v : 0, mi = imperial ? 0.621371 : 1;
@@ -1257,16 +1261,21 @@ function renderDrive(c, imperial) {
   setText(B.leadSub.firstChild, gap ? dist : d > 0 ? '' : 'No lead car');
   B.leadSub.firstChild.setAttribute('fill', d > 0 ? TEXT : DIM);
   setText(B.leadSub.lastChild, $('lRel').textContent ? (gap ? '  ·  ' : '') + $('lRel').textContent : '');
-  // Odometer: reads 0 until its frame arrives, so show -- instead of 0.
+  // Trip: the odometer reads 0 until its frame arrives; ignore that instead of counting back to 0.
   const odo = odoKm(c);
-  setText($('dOdo'), odo > 0 ? Math.round(odo * mi).toLocaleString() : '--');
-  setText($('dOdoU'), imperial ? ' mi' : ' km');
-  // Energy since the last park, from the pack's own count: the park's record, not the trip's, so it does not depend on a trip ending.
-  const kwh = Park && Park.nom !== undefined ? Park.nom - num(c.nominalEnergyRemaining, 0) : NaN;
-  const dk = Park && Park.odo && odo > 0 ? odo - Park.odo : 0;
-  setText($('dPark'), isNaN(kwh) ? '--' : kwh.toFixed(1));
-  setText($('dParkU'), isNaN(kwh) ? '' : ' kWh');
-  setText($('dParkEff'), !isNaN(kwh) && dk > 0.5 ? ' · ' + Math.round(kwh * 1000 / (dk * mi)) + (imperial ? ' Wh/mi' : ' Wh/km') : '');
+  const km = Trip && Trip.odo && odo > 0 ? Math.max(0, odo - Trip.odo) : 0, ms = Trip && Trip.t0 ? Date.now() - Trip.t0 : 0;
+  setText($('dKm'), (km * mi).toFixed(1));
+  setText($('dUnitT'), imperial ? ' mi · ' : ' km · ');
+  setText($('dTime'), fmtDur(ms));  // the time is the same size and colour as the distance
+  // Share of moving time openpilot was actually controlling. 0% is a disengaged drive, not a missing value.
+  setText($('dEng'), Trip && Trip.mov > 10 ? String(Math.round((Trip.eng || 0) / Trip.mov * 100)) : '--');
+  setText($('dEff'), km > 0.5 ? String(Math.round((Trip.nom - num(c.nominalEnergyRemaining, 0)) * 1000 / (km * mi))) : '--');
+  setText($('dEffU'), imperial ? ' Wh/mi' : ' Wh/km');
+  const pw = num(c.packCurrent, 0) * num(c.packVoltage, 0), spd = num(c.egoSpeed, 0);
+  effNow = spd > 10 ? (isNaN(effNow) ? pw / spd : effNow + (pw / spd - effNow) * 0.05) : NaN;
+  setText($('dEffNow'), isNaN(effNow) ? '' : ' · now ' + String(Math.round(effNow)).replace('-', '−'));
+  setText($('dAvg'), Trip && Trip.mov > 10 && ms > 0 ? String(Math.round(km * mi / (ms / 3600000))) : '--');
+  setText($('dAvgU'), imperial ? ' mph' : ' km/h');
   const cab = num(c.cabinTemp, 0), out = num(c.outsideTemp, 0);
   setText($('dCab'), (cab ? Math.round(cab) + '°' : '--') + (out ? ' · ' + Math.round(out) + '°' : ''));
 }

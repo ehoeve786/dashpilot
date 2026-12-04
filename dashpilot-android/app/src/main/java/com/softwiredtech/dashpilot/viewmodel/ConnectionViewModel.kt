@@ -19,6 +19,7 @@ import com.softwiredtech.dashpilot.datamodel.dash.DASH_PREFS_NAME
 import com.softwiredtech.dashpilot.datamodel.dash.getAutoStartDrive
 import com.softwiredtech.dashpilot.datamodel.dash.setAutoStartDrive
 import com.softwiredtech.dashpilot.navigation.AutoStartDriveGate
+import com.softwiredtech.dashpilot.datamodel.dash.CarState
 import com.softwiredtech.dashpilot.datamodel.dash.DashState
 import com.softwiredtech.dashpilot.datamodel.dash.DisplaySettings
 import com.softwiredtech.dashpilot.datamodel.dash.PREF_ALWAYS_ON_BLIND_SPOT_MONITOR
@@ -90,6 +91,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -333,10 +336,10 @@ class ConnectionViewModel : ViewModel() {
         setFingerAction(context, fingers, null)
     }
 
-    private suspend fun watchHomeAssistantTaps(appContext: Context, ds: IDataSource) {
+    private suspend fun watchHomeAssistantTaps(appContext: Context, ds: IDataSource, messages: Flow<CarState>) {
         var lastSeq: Int? = null
         var lastFiredAt = 0L
-        ds.incomingMessages.collect { state ->
+        messages.collect { state ->
             if (_dataSource.value !== ds) return@collect
             val seq = state.gestureSeq
             val previous = lastSeq
@@ -549,9 +552,11 @@ class ConnectionViewModel : ViewModel() {
             }
 
             _dataSource.value = ds
+            // One upstream for every reader below: each collection of incomingMessages runs its own throttle.
+            val messages = ds.incomingMessages.shareIn(this, SharingStarted.WhileSubscribed(), replay = 1)
 
             launch {
-                ds.incomingMessages
+                messages
                     .map { it.vin }
                     .filter { it.isNotEmpty() }
                     .distinctUntilChanged()
@@ -560,13 +565,13 @@ class ConnectionViewModel : ViewModel() {
 
             // Multi-finger taps bound to Home Assistant: the bridge counts each completed 3-5 finger tap
             // (gestureSeq); the DashKit's own slot for that count is cleared, so only the app acts on it.
-            launch { watchHomeAssistantTaps(context.applicationContext, ds) }
+            launch { watchHomeAssistantTaps(context.applicationContext, ds, messages) }
 
             // Sport trip / park / last-trip records, kept by the app so they stay right while the dash is not on
             // screen. Only a real car: the demo's odometer would start trips of its own.
             if (dataSourceType == DataSourceType.DASHKIT) launch {
                 val records = SportRecords.get(context)
-                ds.incomingMessages.collect { if (_dataSource.value === ds) records.update(it, System.currentTimeMillis()) }
+                messages.collect { if (_dataSource.value === ds) records.update(it, System.currentTimeMillis()) }
             }
 
             _displaySettings.value = DisplaySettings(
@@ -581,9 +586,9 @@ class ConnectionViewModel : ViewModel() {
             )
 
             // The dashboard state only feeds the screen: while the app is in the background nothing is built
-            // (the records, Home Assistant taps and connection status read ds.incomingMessages directly).
+            // (the records, Home Assistant taps and connection status read messages directly).
             @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-            val onScreen = _inForeground.flatMapLatest { if (it) ds.incomingMessages else emptyFlow() }
+            val onScreen = _inForeground.flatMapLatest { if (it) messages else emptyFlow() }
             val combined = combine(
                 onScreen,
                 phoneBatteryFlow(context),
@@ -608,7 +613,7 @@ class ConnectionViewModel : ViewModel() {
             )
 
             launch(Dispatchers.IO) { ds.connect(manualServerAddress) }
-            ds.incomingMessages.collect {
+            messages.collect {
                 if (_dataSource.value !== ds ||
                     _connectionStatus.value == ConnectionStatus.Connected ||
                     (dataSourceType == DataSourceType.DASHKIT &&

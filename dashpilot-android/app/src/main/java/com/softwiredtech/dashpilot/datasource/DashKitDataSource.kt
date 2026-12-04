@@ -9,10 +9,11 @@ import com.softwiredtech.dashpilot.ble.VehicleControl
 import com.softwiredtech.dashpilot.datamodel.dash.CarState
 import com.softwiredtech.dashpilot.datamodel.dash.getDashKitControl
 import com.softwiredtech.dashpilot.vehicle.CanFrameDecoder
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flow
 import java.util.UUID
 
 @SuppressLint("MissingPermission")
@@ -27,11 +28,22 @@ class DashKitDataSource(
         private val CHAR_UUID = UUID.fromString("CADA0001-CA00-B1E0-B0D6-C000AA0100A1")
         // CAN filter (write): the (bus, id) list the DashKit forwards.
         private val FILTER_UUID = UUID.fromString("CADA0002-CA00-B1E0-B0D6-C000AA0100A1")
+        private const val FOREGROUND_PERIOD_MS = 40L
+        private const val BACKGROUND_PERIOD_MS = 250L
     }
 
     private val _incoming = MutableSharedFlow<CarState>(replay = 1)
-    @OptIn(FlowPreview::class)
-    override val incomingMessages: Flow<CarState> = _incoming.sample(40)
+
+    // At most one state per 40 ms on screen, 250 ms in the background (records and taps need no more). Unlike
+    // sample(), which ticks every period even with no data, this waits only after a state went out: with no frames
+    // (disconnected, waiting for the DashKit) the collector just suspends. Share it (ConnectionViewModel shareIn)
+    // rather than collecting it several times.
+    override val incomingMessages: Flow<CarState> = flow {
+        _incoming.conflate().collect {
+            emit(it)
+            delay(if (background) BACKGROUND_PERIOD_MS else FOREGROUND_PERIOD_MS)
+        }
+    }
 
     private var currentState = CarState()
 

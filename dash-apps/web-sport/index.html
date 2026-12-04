@@ -1169,9 +1169,13 @@ function updateMode(c, soc, rangeKm) {
   if (c.chargeStatus !== undefined && num(c.fullPackEnergy, 0) > 0 && (!Mode.ready || mode !== Mode.now)) {
     const load = !Mode.ready;
     Mode.ready = true;
-    // A new park or charge starts on a change; on page load the stored trip goes on (a swipe rebuilds the page).
-    // A trip ends only when parked with the driver's door open (below), so a park on the way does not end it.
-    if (mode === 'drive' && load && Trip && now - Trip.last > 600000) Trip = null;
+    // The trip that just ended: distance and energy from the odometer and the pack's own count.
+    if (Mode.now === 'drive' && Trip && Trip.odo) {
+      const km = odoKm(c) - Trip.odo;
+      if (km > 0.1) { Last = { km, ms: now - Trip.t0, kwh: Trip.nom - num(c.nominalEnergyRemaining, 0) }; store('sportLast', JSON.stringify(Last)); }
+    }
+    // A new trip, park or charge starts on a change; on page load the stored one goes on (a swipe rebuilds the page).
+    if (mode === 'drive' && (!load || !Trip || now - Trip.last > 600000)) Trip = null;
     if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
     if (mode === 'charging' && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues the session
       Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
@@ -1181,14 +1185,6 @@ function updateMode(c, soc, rangeKm) {
   if (mode === 'parked' && Park && Mode.ready && odoKm(c) > 0) {
     if (!Park.odo) { Park.odo = odoKm(c); store('sportPark', JSON.stringify(Park)); }
     else if (Math.abs(odoKm(c) - Park.odo) > 0.5) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
-  }
-  // The trip ends when the car is parked and the driver's door (FL, left-hand drive) is open: the distance and energy
-  // are kept as the last trip.
-  if (mode === 'parked' && Trip && Trip.odo && num(c.doorOpenFL, 0) > 0) {
-    const km = odoKm(c) - Trip.odo;
-    if (km > 0.1) { Last = { km, ms: now - Trip.t0, kwh: Trip.nom - num(c.nominalEnergyRemaining, 0) }; store('sportLast', JSON.stringify(Last)); }
-    Trip = null;
-    store('sportTrip', 'null');
   }
   if (mode === 'drive' && !Trip && odoKm(c) > 0 && num(c.fullPackEnergy, 0) > 0)
     Trip = { t0: now, odo: odoKm(c), nom: num(c.nominalEnergyRemaining, 0), p: null, last: 0, mov: 0, eng: 0 };

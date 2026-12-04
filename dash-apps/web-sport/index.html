@@ -155,10 +155,10 @@ html, body {
 .xl small { font-size: calc(30 * var(--u)); }
 .bar { height: calc(16 * var(--u)); background: #1B1E24; border-radius: calc(8 * var(--u)); overflow: hidden; display: flex; gap: calc(3 * var(--u)); }
 .bar > i { display: block; height: 100%; }
-#charge { display: none; flex: 1 1 0; min-width: 0; row-gap: calc(20 * var(--u)); column-gap: calc(56 * var(--u)); grid-template-rows: calc(60 * var(--u)) 1fr auto calc(150 * var(--u)); }
+#charge { display: none; flex: 1 1 0; min-width: 0; row-gap: calc(20 * var(--u)); column-gap: calc(56 * var(--u));
+          grid-template-columns: minmax(0, 1fr) var(--charge-span) minmax(0, 1fr); grid-template-rows: 1fr auto calc(150 * var(--u));
+          grid-template-areas: "split ring curve" "lim ring curve" "strip strip strip"; }
 #root.charging #charge { display: grid; }
-#charge[data-view="2"] { grid-template-columns: minmax(0, 1fr) var(--charge-span) minmax(0, 1fr); grid-template-rows: 1fr auto calc(150 * var(--u));
-                         grid-template-areas: "split ring curve" "lim ring curve" "strip strip strip"; }
 #cRing { grid-area: ring; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
 /* The ring and its readout are pinned to the screen centre, not to the grid cell. */
 #cRing svg { position: fixed; left: var(--charge-x); top: var(--charge-y); margin: 0; width: calc(var(--ring-charge) * 340 / 300); height: calc(var(--ring-charge) * 340 / 300); transform: translate(-50%, -50%); }
@@ -242,29 +242,21 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
         <div class="row"><span>Tyre sensors</span><b id="kTpms">--</b></div></div>
     </div>
     <div id="charge">
-      <div class="tile" id="cSplit" style="grid-area:split" data-v="02"><div class="cap">WHERE THE POWER GOES</div>
+      <div class="tile" id="cSplit" style="grid-area:split"><div class="cap">WHERE THE POWER GOES</div>
         <div class="row"><span>From charger</span><b id="gC">--</b></div>
         <div class="bar"><i id="gBb" style="background:#30D158"></i><i id="gHb" style="background:#FF8A3D"></i><i id="gLb" style="background:#3D8BFF"></i><i id="gOb" style="background:#59606B"></i></div>
         <div class="row"><span><span style="color:#30D158">●</span> Into battery</span><b id="gB">--</b></div>
         <div class="row"><span><span style="color:#FF8A3D">●</span> Battery heating</span><b id="gH">--</b></div>
         <div class="row"><span><span style="color:#3D8BFF">●</span> Low-voltage</span><b id="gL">--</b></div>
         <div class="row"><span><span style="color:#59606B">●</span> Cabin + losses</span><b id="gO">--</b></div></div>
-      <div class="tile" id="cLim" style="grid-area:lim" data-v="02"><div class="cap">LIMITED BY</div>
+      <div class="tile" id="cLim" style="grid-area:lim"><div class="cap">LIMITED BY</div>
         <div class="val" id="gLim" style="color:#FFB020">--</div><div class="row" id="gLimSub"></div></div>
-      <div id="cRing" data-v="02"><svg viewBox="0 0 340 340"><path d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#1B1E24" stroke-width="18" stroke-linecap="round"/>
+      <div id="cRing"><svg viewBox="0 0 340 340"><path d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#1B1E24" stroke-width="18" stroke-linecap="round"/>
         <path id="rArc" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#1F7A3E" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100"/>
         <path id="rAdd" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#30D158" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100" opacity="0"/></svg>
         <div id="cRingT"><div class="cap">INTO BATTERY</div><div class="xl" style="color:#30D158"><span id="rKw">--</span><small> kW</small></div>
           <div class="row" id="rCh"></div><div class="val" id="rSoc">--</div><div class="row" id="rTime"></div></div></div>
-      <div class="tile" style="grid-area:heat" data-v="0"><div class="cap">BATTERY HEATING</div>
-        <div class="xl" style="color:#FF8A3D"><span id="hKw">--</span><small> kW</small></div>
-        <div class="row"><span>Pack</span><b id="hPack">--</b></div><div class="row"><span>Cells</span><b id="hCells">--</b></div>
-        <div class="row"><span>Battery takes</span><b id="hTake">--</b></div></div>
-      <div class="tile" style="grid-area:batt" data-v="1"><div class="cap">BATTERY</div><div class="xl"><span id="bSoc">--</span><small>%</small></div>
-        <div class="bar"><i id="bSocBar" style="background:#30D158"></i></div><div class="row" id="bTime"></div></div>
-      <div class="tile" style="grid-area:now" data-v="1"><div class="cap">NOW</div><div class="xl" style="color:#30D158"><span id="nKw">--</span><small> kW to battery</small></div>
-        <div class="row" id="nCh"></div></div>
-      <div class="tile" id="cCurve" style="grid-area:curve" data-v="12"><div class="row"><span class="cap">THIS SESSION</span></div>
+      <div class="tile" id="cCurve" style="grid-area:curve"><div class="row"><span class="cap">THIS SESSION</span></div>
         <div style="flex:1; display:flex; gap:calc(12 * var(--u)); min-height:0"><div class="axis" style="flex-direction:column; padding-bottom:calc(30 * var(--u))"><span id="yTop">60</span><span id="yMid">30</span><span>0</span></div>
           <div style="flex:1; display:flex; flex-direction:column; min-width:0"><svg viewBox="0 0 700 300" preserveAspectRatio="none">
             <line x1="0" y1="150" x2="700" y2="150" stroke="#1B1E24" vector-effect="non-scaling-stroke"/><line x1="0" y1="300" x2="700" y2="300" stroke="#33363E" vector-effect="non-scaling-stroke"/>
@@ -273,7 +265,7 @@ svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dom
             <polyline id="lH" fill="none" stroke="#FF8A3D" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
             <div class="axis"><span>0</span><span id="xMid"></span><span id="xEnd"></span></div></div></div>
         <div class="legend"><span style="color:#8B919A">━</span> Charger&nbsp; <span style="color:#30D158">━</span> Battery&nbsp; <span style="color:#FF8A3D">━</span> Heating</div></div>
-      <div class="tile" id="cStrip" data-v="012">
+      <div class="tile" id="cStrip">
         <div><div class="cap">ADDED</div><div class="val"><span id="sAdd">--</span><small> kWh</small></div></div>
         <div><div class="cap">RANGE ADDED</div><div class="val"><span id="sRng">--</span><small id="sRngU"> km</small></div></div>
         <div><div class="cap" id="sPerC">PER 100 KM</div><div class="val"><span id="sPer">--</span><small> kWh</small></div></div>
@@ -748,11 +740,11 @@ function fitDrivePanels() {
 
 /* Speed-limit sign and traffic light start on the side-panel top line, beside the arc's
    upper corners and outside the ring. Sized in screen units. */
-// Parked typres viewBox matches the ring. Drive frames the full car plus the psi
+// Parked tyres viewBox matches the ring. Drive frames the full car plus the psi
 // columns, centred in the space above the lead panel, as large as that frame allows.
 const TYRES_VB_PARK = '0 -60 460 630';
 const TYRES_CAR = { cx: 230, cy: 255, left: 110, right: 350, top: 48, bottom: 455 };
-function typresTextWidth(node) {
+function tyresTextWidth(node) {
   if (!node) return 0;
   let w = 0;
   const spans = node.querySelectorAll ? node.querySelectorAll('tspan') : [];
@@ -762,11 +754,11 @@ function typresTextWidth(node) {
   if (!w && node.getComputedTextLength) w = node.getComputedTextLength();
   return w;
 }
-function typresLabelWidth() {
+function tyresLabelWidth() {
   let w = 0;
   for (const r of Object.values(T.wheels)) {
     if (!r) continue;
-    w = Math.max(w, typresTextWidth(r.p), typresTextWidth(r.t), typresTextWidth(r.b));
+    w = Math.max(w, tyresTextWidth(r.p), tyresTextWidth(r.t), tyresTextWidth(r.b));
   }
   return w > 20 ? w + 6 : 96;
 }
@@ -775,8 +767,8 @@ function fitTyres() {
   if (!svg || !root) return;
   const parked = root.classList.contains('parked') || root.classList.contains('charging');
   // End-anchor the left column and start-anchor the right so the text grows away
-  // from the body. Gap is typres units from the body/mirrors to the nearest glyph.
-  const textW = typresLabelWidth();
+  // from the body. Gap is tyres-SVG units from the body/mirrors to the nearest glyph.
+  const textW = tyresLabelWidth();
   const want = parked ? 16 : 28;
   let leftX = TYRES_CAR.left - want, rightX = TYRES_CAR.right + want;
   if (parked) {
@@ -799,7 +791,7 @@ function fitTyres() {
     svg.setAttribute('viewBox', TYRES_VB_PARK);
   } else {
     const box = wrap ? wrap.getBoundingClientRect() : { width: 0, height: 0 };
-    // Roof sits on the typresWrap top (same line as the left panel and signs).
+    // Roof sits on the tyresWrap top (same line as the left panel and signs).
     // Extra room hangs below so the car can stay as large as the width allows.
     const contentL = leftX - textW, contentR = rightX + textW;
     const contentT = TYRES_CAR.top, contentB = TYRES_CAR.bottom + 16;
@@ -871,7 +863,7 @@ function fitDetailLeft() {
 }
 
 // Grow the detailed left column until it meets the stop / traffic-light mark,
-// leaving the same gap as the speed-limit sign has to the typres column.
+// leaving the same gap as the speed-limit sign has to the tyres column.
 function layoutDetailLeft() {
   const root = $('root'), left = $('leftWrap'), right = $('right');
   clearDetailLeftLayout();
@@ -935,19 +927,19 @@ function placePowerBar() {
   const ctm = svg.getScreenCTM();
   if (!ctm) return;
   const inv = ctm.inverse();
-  const typres = (cssY) => {
+  const toSvgY = (cssY) => {
     const pt = svg.createSVGPoint();
     pt.x = box.left + box.width / 2;
     pt.y = cssY;
     return pt.matrixTransform(inv).y;
   };
-  const mid = typres((kw.bottom + rowTop) / 2);
+  const mid = toSvgY((kw.bottom + rowTop) / 2);
   const barH = 18, needleH = 34;
   // Bar centre at the mid-point; the needle stays centred on the bar.
   let barY = mid - barH / 2;
   let needleY = mid - needleH / 2;
   const pad = 1;
-  const kwBot = typres(kw.bottom), rowT = typres(rowTop);
+  const kwBot = toSvgY(kw.bottom), rowT = toSvgY(rowTop);
   if (needleY < kwBot + pad) {
     const d = kwBot + pad - needleY;
     barY += d; needleY += d;
@@ -1120,7 +1112,7 @@ function applyView() {
 
 /* ── Modes: drive; parked in P; charging (BMS_uiChargeStatus 3) ── */
 const WHEELS = ['FL', 'FR', 'RL', 'RR'];
-const Mode = { now: '', ready: false, view: 2 };
+const Mode = { now: '', ready: false };
 function json(key) { try { return JSON.parse(stored(key)); } catch (_) { return null; } }
 let Trip = json('sportTrip'), Park = json('sportPark'), Sess = json('sportCharge'), Last = json('sportLast');
 if (Trip && Trip.eng == null) Trip.eng = 0;
@@ -1156,6 +1148,18 @@ function isParked(c) {
   return g === 1 || ((g < 2 || g > 4) && num(c.egoSpeed, 0) < 1);
 }
 
+// LAST TRIP: distance and energy from the odometer and the pack's own count. A trip that ended while the page was
+// closed ends at its last save if the car has not moved since; if it has, the time is unknown (no time or average).
+function finishTrip(c, now) {
+  const km = odoKm(c) - Trip.odo;
+  if (!(Trip.odo > 0) || km <= 0.1) return;
+  const atSave = Trip.lastOdo > 0 && Math.abs(odoKm(c) - Trip.lastOdo) <= 0.5;
+  const ms = !Trip.cold ? now - Trip.t0 : atSave && Trip.last > Trip.t0 ? Trip.last - Trip.t0 : null;
+  const nom = Trip.cold && atSave && Trip.lastNom > 0 ? Trip.lastNom : num(c.nominalEnergyRemaining, 0);
+  Last = { km, ms, kwh: Trip.nom - nom };
+  store('sportLast', JSON.stringify(Last));
+}
+
 function updateMode(c, soc, rangeKm) {
   const mode = num(c.chargeStatus, 0) === 3 ? 'charging' : isParked(c) ? 'parked' : 'drive';
   const now = Date.now();
@@ -1169,13 +1173,10 @@ function updateMode(c, soc, rangeKm) {
   if (c.chargeStatus !== undefined && num(c.fullPackEnergy, 0) > 0 && (!Mode.ready || mode !== Mode.now)) {
     const load = !Mode.ready;
     Mode.ready = true;
-    // The trip that just ended: distance and energy from the odometer and the pack's own count.
-    if (Mode.now === 'drive' && Trip && Trip.odo) {
-      const km = odoKm(c) - Trip.odo;
-      if (km > 0.1) { Last = { km, ms: now - Trip.t0, kwh: Trip.nom - num(c.nominalEnergyRemaining, 0) }; store('sportLast', JSON.stringify(Last)); }
-    }
-    // A new trip, park or charge starts on a change; on page load the stored one goes on (a swipe rebuilds the page).
-    if (mode === 'drive' && (!load || !Trip || now - Trip.last > 600000)) Trip = null;
+    // A trip ends when the drive does. On page load a stored trip goes on only while still driving and saved in the last
+    // 10 min (a swipe rebuilds the page); otherwise it ended while the page was closed, and still becomes LAST TRIP.
+    if (Trip && (load ? mode !== 'drive' || now - Trip.last > 600000 : Mode.now === 'drive')) { Trip.done = true; Trip.cold = load; }
+    // A new park or charge starts on a change; on page load the stored one goes on.
     if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
     if (mode === 'charging' && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues the session
       Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
@@ -1186,16 +1187,24 @@ function updateMode(c, soc, rangeKm) {
     if (!Park.odo) { Park.odo = odoKm(c); store('sportPark', JSON.stringify(Park)); }
     else if (Math.abs(odoKm(c) - Park.odo) > 0.5) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
   }
+  // The odometer can arrive after the first frame: an ended trip is recorded once it is in.
+  if (Trip && Trip.done && odoKm(c) > 0) { finishTrip(c, now); Trip = null; store('sportTrip', ''); }
   if (mode === 'drive' && !Trip && odoKm(c) > 0 && num(c.fullPackEnergy, 0) > 0)
     Trip = { t0: now, odo: odoKm(c), nom: num(c.nominalEnergyRemaining, 0), p: null, last: 0, mov: 0, eng: 0 };
-  if (mode === 'drive' && Trip) {  // seconds moving, and of those with openpilot driving
+  // Seconds moving, and of those with the car driving itself: openpilot while a comma is connected, else Tesla's own
+  // TACC, Autosteer or FSD (DAS_autopilotState does not tell Autosteer and FSD apart).
+  if (mode === 'drive' && Trip && !Trip.done) {
     const dt = Mode.at ? clamp((now - Mode.at) / 1000, 0, 1) : 0;
-    if (num(c.egoSpeed, 0) > 1) { Trip.mov = (Trip.mov || 0) + dt; if (c.selfdriveActive) Trip.eng = (Trip.eng || 0) + dt; }
+    const on = c.commaConnected ? c.selfdriveActive : c.autosteerActive || c.adasOn;
+    if (num(c.egoSpeed, 0) > 1) { Trip.mov = (Trip.mov || 0) + dt; if (on) Trip.eng = (Trip.eng || 0) + dt; }
   }
   Mode.at = now;
   if (mode === 'drive' && Trip && !Trip.p && WHEELS.every((w) => psi(c, w) > 0))
     Trip.p = Object.fromEntries(WHEELS.map((w) => [w, psi(c, w)]));
-  if (mode === 'drive' && Trip && now - Trip.last > 30000) { Trip.last = now; store('sportTrip', JSON.stringify(Trip)); }
+  if (mode === 'drive' && Trip && !Trip.done && now - Trip.last > 30000) {
+    Object.assign(Trip, { last: now, lastOdo: odoKm(c), lastNom: num(c.nominalEnergyRemaining, 0) });
+    store('sportTrip', JSON.stringify(Trip));
+  }
   if (mode === Mode.now) return;
   Mode.now = mode;
   $('root').classList.toggle('parked', mode === 'parked');
@@ -1263,7 +1272,7 @@ function renderDrive(c, imperial) {
   setText($('dKm'), (km * mi).toFixed(1));
   setText($('dUnitT'), imperial ? ' mi · ' : ' km · ');
   setText($('dTime'), fmtDur(ms));  // the time is the same size and colour as the distance
-  // Share of moving time openpilot was actually controlling. 0% is a disengaged drive, not a missing value.
+  // Share of moving time openpilot (or without a comma TACC / Autosteer / FSD) was in control. 0% is a drive by hand.
   setText($('dEng'), Trip && Trip.mov > 10 ? String(Math.round((Trip.eng || 0) / Trip.mov * 100)) : '--');
   setText($('dEff'), km > 0.5 ? String(Math.round((Trip.nom - num(c.nominalEnergyRemaining, 0)) * 1000 / (km * mi))) : '--');
   setText($('dEffU'), imperial ? ' Wh/mi' : ' Wh/km');
@@ -1276,12 +1285,9 @@ function renderDrive(c, imperial) {
   setText($('dCab'), (cab ? Math.round(cab) + '°' : '--') + (out ? ' · ' + Math.round(out) + '°' : ''));
 }
 
-// "−2% since 14:05 · ≈1.5%/day"; the rate only after an hour, as the level moves in coarse steps.
+// "−2% since 14:05". The rate per day is the bottom bar's DRAIN.
 function drainText(drain) {
-  const hm = hhmm(Park.t0);
-  const h = (Date.now() - Park.t0) / 3600000;
-  const s = (drain >= 0.5 ? '−' + Math.round(drain) + '%' : 'No drain') + ' since ' + hm;
-  return h >= 1 && drain >= 1 ? s + ' · ≈' + (drain / h * 24).toFixed(1) + '%/day' : s;
+  return (drain >= 0.5 ? '−' + Math.round(drain) + '%' : 'No drain') + ' since ' + hhmm(Park.t0);
 }
 // What keeps the car awake while parked.
 function drainCauses(c) {
@@ -1337,10 +1343,10 @@ function renderParked(c, soc, rangeKm, imperial) {
   setText($('kOut'), out ? '  ' + Math.round(out) + '°' : '');
   setText($('kClim'), (num(c.hvacPowerState, 0) > 0 ? 'Climate on' : 'Climate off') + (num(c.cabinHumidity, 0) > 0 ? ' · humidity ' + Math.round(c.cabinHumidity) + '%' : ''));
   if (Last) {
-    const mi = imperial ? 0.621371 : 1, h = Last.ms / 3600000;
+    const mi = imperial ? 0.621371 : 1, h = Last.ms > 0 ? Last.ms / 3600000 : 0;
     setText($('tKm'), (Last.km * mi).toFixed(1));
     setText($('tKmU'), imperial ? ' mi' : ' km');
-    setText($('tTime'), fmtDur(Last.ms));
+    setText($('tTime'), Last.ms > 0 ? fmtDur(Last.ms) : '--');
     setText($('tKwh'), Last.kwh.toFixed(1) + ' kWh');
     setText($('tEff'), Math.round(Last.kwh * 1000 / (Last.km * mi)) + (imperial ? ' Wh/mi' : ' Wh/km'));
     setText($('tAvg'), h > 0 ? Math.round(Last.km * mi / h) + (imperial ? ' mph' : ' km/h') : '--');
@@ -1374,6 +1380,7 @@ function drawCurve() {
 // reading for 2 s so the pill, the From-charger line, Limited by and the ring text do not flip frame to frame.
 const CHARGER_HOLD_MS = 2000;
 const Charger = { kw: 0, at: 0 };
+let StationFlag = stored('sportStationFlag') === '1';  // this car reports the station's own limit
 function renderCharge(c, soc, rangeKm, imperial) {
   const now = Date.now(), S2 = Sess;
   const b = Math.max(0, -num(c.packCurrent, 0) * num(c.packVoltage, 0) / 1000), chRaw = Math.max(0, num(c.chargerPower, 0));
@@ -1392,13 +1399,6 @@ function renderCharge(c, soc, rangeKm, imperial) {
     drawCurve();
     if (!(now - S2.saved < 10000)) { S2.saved = now; store('sportCharge', JSON.stringify(S2)); }
   }
-  // One view: ring + curve.
-  const v = String(Mode.view);
-  const box = $('charge');
-  if (box.dataset.view !== v) {
-    box.dataset.view = v;
-    for (const e of box.children) e.hidden = !e.dataset.v.includes(v);
-  }
   const kw = (x) => x.toFixed(1);
   setText($('chipChg'), ch > 0 ? 'DC FAST CHARGING' : 'CHARGING');
   // Where the charger's power goes: battery, battery heating, low-voltage system, the rest (cabin, losses).
@@ -1409,11 +1409,14 @@ function renderCharge(c, soc, rangeKm, imperial) {
     $(bar).style.flex = x.toFixed(2);
   });
   const lim = num(c.chargeLimit, 0), cold = heat > 0 && toC(num(c.packTMin, 99), imperial) < 20;
-  // chargeStationLimited: the delivered current is at the station's own limit (legacy Model Y); that settles it when the
-  // battery's limit is close by. Without it (other cars, or no limits frame) the old guess stands.
-  // Station-limited (the delivered current is at the station's own limit) is Charger. Otherwise, while charging, the
-  // battery or its taper is the limit: a session at 41 kW with the battery nearly full read "Battery Almost Full" on the car.
-  setText($('gLim'), cold ? 'Cold battery' : c.chargeStationLimited ? 'Charger' : ch > 0 ? 'Battery' : '--');
+  // chargeStationLimited: the delivered current is at the station's own limit. Only the legacy Model Y DBC has the
+  // station's limit; elsewhere (Model 3, Juniper, iOS) the flag is always 0, so a 0 means "not limited" only on a car
+  // that has raised it before (remembered in sportStationFlag). There, anything else is the battery or its taper: a
+  // 41 kW session with the battery nearly full read "Battery Almost Full" on the car. Without the flag, a guess: the
+  // battery taking about what it can (within 2 kW), or tapering above 80%, is Battery; anything less is the Charger.
+  if (c.chargeStationLimited && !StationFlag) { StationFlag = true; store('sportStationFlag', '1'); }
+  const battLimited = StationFlag ? !c.chargeStationLimited : (lim > 0 && b >= lim - 2) || soc >= 80;
+  setText($('gLim'), cold ? 'Cold battery' : ch <= 0 ? '--' : battLimited ? 'Battery' : 'Charger');
   // What the battery takes, and the pack temperature that sets it.
   const pT0 = num(c.packTMin, 0), pT1 = num(c.packTMax, 0), deg = imperial ? '°F' : '°C';
   setText($('gLimSub'), [lim > 0 ? 'Up to ' + Math.round(lim) + ' kW' : '', pT1 ? 'pack ' + Math.round(pT0) + '–' + Math.round(pT1) + deg : ''].filter(Boolean).join(' · '));
@@ -1425,19 +1428,9 @@ function renderCharge(c, soc, rangeKm, imperial) {
   $('rAdd').setAttribute('stroke-dashoffset', (-soc0).toFixed(1));
   $('rAdd').setAttribute('opacity', add >= 0.5 ? 1 : 0);
   setText($('rKw'), String(Math.round(b)));
-  setText($('nKw'), String(Math.round(b)));
   setText($('rCh'), ch > 0 ? Math.round(ch) + ' kW from the charger' : '');
-  setText($('nCh'), ch > 0 ? Math.round(ch) + ' kW from the charger' : '');
   setText($('rSoc'), Math.round(soc) + '%');
   setText($('rTime'), add >= 0.5 ? '+' + Math.round(add) + '% in ' + fmtClock(sec) : fmtClock(sec) + ' charging');
-  setText($('bTime'), fmtClock(sec) + ' charging');
-  setText($('bSoc'), String(Math.round(soc)));
-  $('bSocBar').style.width = soc.toFixed(1) + '%';
-  setText($('hKw'), kw(heat));
-  const tmin = num(c.packTMin, 0), tmax = num(c.packTMax, 0), vmin = num(c.cellVoltMin, 0), vmax = num(c.cellVoltMax, 0);
-  setText($('hPack'), tmax ? Math.round(tmin) + '–' + Math.round(tmax) + deg : '--');
-  setText($('hCells'), vmax ? vmin.toFixed(2) + '–' + vmax.toFixed(2) + ' V' : '--');
-  setText($('hTake'), lim > 0 ? Math.round(lim) + ' kW' : '--');
   // Session: energy from the change in the pack's own count, range from the car's rated range; the charger's share
   // from the two integrated powers, so a page reload or a gap in frames does not skew it.
   const added = Math.max(0, num(c.nominalEnergyRemaining, 0) - S2.nom), gained = rangeKm - S2.range;

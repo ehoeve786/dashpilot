@@ -510,11 +510,12 @@ class ConnectionViewModel : ViewModel() {
         lastServerAddress = manualServerAddress
 
         _connectionStatus.value = ConnectionStatus.Connecting
-        appContext = context.applicationContext
+        // The session outlives the Activity it was started from (rebuilt on a dark-mode, language or font change), so
+        // nothing below may hold it. Swap it for the app context before the launch: a coroutine keeps every variable
+        // its block mentions for as long as it runs, so converting inside the block would still pin the Activity.
+        val context = context.applicationContext
+        appContext = context
         connectionJob = viewModelScope.launch(Dispatchers.IO) {
-            // The session outlives the Activity it was started from (rebuilt on a dark-mode, language or font change),
-            // so nothing below may hold it: the BLE manager, its bond receiver and the flows all get the app context.
-            val context = context.applicationContext
             val vehicleName = "tesla" // TODO: make configurable via UI
             val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
             val carModel = getCarModel(context)

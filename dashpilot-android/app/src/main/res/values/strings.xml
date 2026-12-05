@@ -295,7 +295,7 @@
     <string name="automations_ha_url_invalid">Use the https address ending in /api/webhook/ and the webhook ID.</string>
     <string name="automations_ha_save">Save</string>
     <string name="automations_ha_cancel">Cancel</string>
-    <string name="automations_ha_test">Test</string>
+    <string name="automations_ha_test">Send</string>
     <string name="automations_ha_replace">Replace URL</string>
     <string name="automations_ha_sent">Sent to Home Assistant</string>
     <string name="automations_ha_http_error">Home Assistant answered %1$d</string>

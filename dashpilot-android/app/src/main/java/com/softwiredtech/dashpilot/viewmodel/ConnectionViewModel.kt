@@ -176,7 +176,7 @@ class ConnectionViewModel : ViewModel() {
     private val _fingerActions = MutableStateFlow<Map<Int, String>>(emptyMap())
     val fingerActions = _fingerActions.asStateFlow()
 
-    // Home Assistant webhooks (Commands > Controls), offered as 3- and 4-finger tap actions.
+    // Home Assistant webhooks (Commands > Controls), offered as 3-, 4- and 5-finger tap actions.
     private val _haWebhooks = MutableStateFlow<List<HomeAssistantWebhooks.Hook>>(emptyList())
     val haWebhooks = _haWebhooks.asStateFlow()
 

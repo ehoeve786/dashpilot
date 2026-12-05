@@ -39,8 +39,8 @@ object HomeAssistantWebhooks {
     /** Binding control ids for a webhook start with this; the rest is the hook id. */
     const val CONTROL_PREFIX = "ha:"
 
-    /** Finger counts that can call a webhook. 5 is left off: a 5-finger hold is the DashKit's factory reset. */
-    val FINGER_COUNTS = 3..4
+    /** Finger counts that can call a webhook. A 5-finger hold long enough is also the DashKit's factory reset. */
+    val FINGER_COUNTS = 3..5
 
     private const val TAG = "HAWebhook"
     private const val PREFS = "ha_webhooks"

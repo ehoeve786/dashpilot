@@ -300,8 +300,8 @@ final class DemoDataSource: IDataSource {
         switch Int(phase / 4) % 7 {
         case 0: return Assist(adasOn: true, set: 90) // no comma, stalk ENABLED -> TACC
         case 1: return Assist(adasOn: true, comma: true, selfdrive: true, set: 90) // bit1 off -> CHILL
-        case 2: return Assist(adasOn: true, comma: true, selfdrive: true, experimental: true, set: 90)
-        case 3: return Assist(adasOn: true, comma: true, selfdrive: true, mads: true, set: 90) // cruise beats MADS
+        case 2: return Assist(adasOn: true, comma: true, experimental: true, selfdrive: true, set: 90)
+        case 3: return Assist(adasOn: true, comma: true, mads: true, selfdrive: true, set: 90) // cruise beats MADS
         case 4: return Assist(comma: true, mads: true) // MADS alone -> LATERAL
         case 5: return Assist(adasOn: true, autosteer: true, set: 90) // ACTIVE_*
         default: return Assist(comma: true, experimental: true, set: 90) // comma up, STANDBY -> hidden

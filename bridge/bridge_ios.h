@@ -121,6 +121,10 @@ typedef struct {
     double leadRelSpeed;
     double leadLeftDist;
     double leadRightDist;
+    // Multi-finger taps on the car's screen (TapGesture in car/cars/tesla.h): gestureSeq counts each completed 3-5
+    // finger tap, gestureFingers is the finger count of the latest one.
+    double gestureFingers;
+    double gestureSeq;
 } BridgeCarState;
 
 // Vehicle decoder

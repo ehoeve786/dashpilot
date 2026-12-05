@@ -66,6 +66,8 @@ struct ControlsView: View {
                 ForEach(ControlCategory.allCases) { category in
                     categorySection(category)
                 }
+                // Webhooks for multi-finger taps; they work without the DashKit connected (only the Send test).
+                HomeAssistantSection()
             }
 
             Spacer().frame(height: 20)

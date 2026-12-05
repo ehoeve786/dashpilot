@@ -103,6 +103,8 @@ static void carStateToBridge(const CarState& cs, BridgeCarState* out) {
     out->leadRelSpeed = cs.leadRelSpeed;
     out->leadLeftDist = cs.leadLeftDist;
     out->leadRightDist = cs.leadRightDist;
+    out->gestureFingers = cs.gestureFingers;
+    out->gestureSeq = cs.gestureSeq;
 }
 
 extern "C" {

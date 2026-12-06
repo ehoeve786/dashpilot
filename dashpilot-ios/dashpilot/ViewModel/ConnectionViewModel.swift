@@ -19,8 +19,19 @@ final class ConnectionViewModel {
     private(set) var connectionStatus: ConnectionStatus = .disconnected
 
     /// Most recent state of the session, replayed to new subscribers so a view
-    /// opened mid-session renders immediately.
-    private(set) var latestDashState: DashState?
+    /// opened mid-session renders immediately. Not observed: it changes every
+    /// 40 ms. Views that show a few values observe `homeSummary` instead.
+    @ObservationIgnored private(set) var latestDashState: DashState?
+
+    /// What the Home widgets show, published only when one of them changes.
+    private(set) var homeSummary = HomeSummary.empty
+
+    // Read once and refreshed on change, not per state (25 a second): display settings (13 UserDefaults
+    // lookups), the phone battery and the region for speed-limit units.
+    @ObservationIgnored private var cachedSettings = DisplaySettingsState.fromUserDefaults()
+    @ObservationIgnored private var cachedBattery = -1
+    @ObservationIgnored private var cachedSignsInKm = CarState.speedLimitSignsInKm()
+    @ObservationIgnored private var cacheObservers: [NSObjectProtocol] = []
 
     /// Live per-view subscriptions. AsyncStream is single-consumer and dies
     /// with its consuming task, so every view gets its own stream and the pump
@@ -271,7 +282,31 @@ final class ConnectionViewModel {
         bleManager = nil
         activeSourceType = nil
         latestDashState = nil
+        homeSummary = .empty
         connectionStatus = .disconnected
+    }
+
+    private func observeCachedInputs() {
+        guard cacheObservers.isEmpty else { return }
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        refreshBattery()
+        let center = NotificationCenter.default
+        cacheObservers = [
+            center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.cachedSettings = DisplaySettingsState.fromUserDefaults() }
+            },
+            center.addObserver(forName: UIDevice.batteryLevelDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshBattery() }
+            },
+            center.addObserver(forName: NSLocale.currentLocaleDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.cachedSignsInKm = CarState.speedLimitSignsInKm() }
+            },
+        ]
+    }
+
+    private func refreshBattery() {
+        let level = UIDevice.current.batteryLevel
+        cachedBattery = level >= 0 ? Int(level * 100) : -1
     }
 
     // MARK: - Private
@@ -283,7 +318,8 @@ final class ConnectionViewModel {
     private func startStreaming(_ ds: any IDataSource, resyncDashKit: Bool) {
         connectTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            UIDevice.current.isBatteryMonitoringEnabled = true
+            self.observeCachedInputs()
+            self.cachedSettings = DisplaySettingsState.fromUserDefaults()
             // Multi-finger taps bound to Home Assistant: the bridge counts each completed 3-5 finger tap
             // (gestureSeq); the DashKit's own slot for that count is cleared, so only the app acts on it.
             var lastGestureSeq: Int?
@@ -318,21 +354,53 @@ final class ConnectionViewModel {
                         self.resyncDashKitAutomations()
                     }
                 }
-                let settings = DisplaySettingsState.fromUserDefaults()
-                let converted = settings.useImperial ? carState.toImperial() : carState
-                let batteryLevel = UIDevice.current.batteryLevel
+                let settings = self.cachedSettings
+                let converted = settings.useImperial ? carState.toImperial(signsInKm: self.cachedSignsInKm) : carState
                 let state = DashState(
                     carState: converted,
                     displaySettings: settings,
-                    phoneBattery: batteryLevel >= 0 ? Int(batteryLevel * 100) : -1,
+                    phoneBattery: self.cachedBattery,
                     currentTime: Int64(Date().timeIntervalSince1970 * 1000),
                     dataSourceType: self.activeSourceType
                 )
                 self.latestDashState = state
+                let summary = HomeSummary(state)
+                if summary != self.homeSummary { self.homeSummary = summary }
                 for continuation in self.dashSubscribers.values {
                     continuation.yield(state)
                 }
             }
+        }
+    }
+}
+
+/// The Home widgets' text, compared as a whole so Home re-renders only when one of them changes.
+struct HomeSummary: Equatable {
+    var soc = "—"
+    var acTemp = "—"
+    var batteryTemp = "—"
+    var odometer = "—"
+
+    static let empty = HomeSummary()
+
+    init() {}
+
+    init(_ state: DashState) {
+        let car = state.carState
+        let fullPack = car.fullPackEnergy
+        let remaining = car.nominalEnergyRemaining
+        let buffer = car.energyBuffer
+        if fullPack > 0, remaining > 0, fullPack - buffer > 0 {
+            soc = "\(Int(((remaining - buffer) / (fullPack - buffer) * 100).rounded()))%"
+        }
+        if car.acTemp != 0 {
+            acTemp = "\(Int(car.acTemp.rounded()))°"
+        }
+        if car.packTMin != 0 || car.packTMax != 0 {
+            batteryTemp = "\(Int(((car.packTMin + car.packTMax) / 2).rounded()))°"
+        }
+        if car.odometer > 0 {
+            odometer = "\(Int(car.odometer.rounded())) \(state.displaySettings.useImperial ? "mi" : "km")"
         }
     }
 }

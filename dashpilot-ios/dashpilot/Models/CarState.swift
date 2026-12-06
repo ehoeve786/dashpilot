@@ -228,12 +228,14 @@ struct CarState: Codable {
 
     private static let milesCountries: Set<String> = ["US", "GB", "MM", "LR"]
 
-    private static func speedLimitSignsInKm() -> Bool {
+    /// Whether speed-limit signs are in km/h in the phone's region. Reads the locale: call it once and pass the
+    /// result to toImperial on a hot path.
+    static func speedLimitSignsInKm() -> Bool {
         let country = Locale.current.region?.identifier ?? ""
         return !milesCountries.contains(country)
     }
 
-    func toImperial() -> CarState {
+    func toImperial(signsInKm: Bool = CarState.speedLimitSignsInKm()) -> CarState {
         var c = self
         c.odometer = odometer * Self.kmToMiles
         c.packTMin = packTMin != 0 ? packTMin * 1.8 + 32 : 0
@@ -243,7 +245,7 @@ struct CarState: Codable {
         c.coolantBatIn = coolantBatIn != 0 ? coolantBatIn * 1.8 + 32 : 0
         c.outsideTemp = outsideTemp != 0 ? outsideTemp * 1.8 + 32 : 0
         c.cabinTemp = cabinTemp != 0 ? cabinTemp * 1.8 + 32 : 0
-        if Self.speedLimitSignsInKm() {
+        if signsInKm {
             c.fusedSpeedLimit = fusedSpeedLimit * Self.kmToMiles
         }
         return c

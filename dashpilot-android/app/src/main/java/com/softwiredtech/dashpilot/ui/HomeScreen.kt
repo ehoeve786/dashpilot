@@ -62,6 +62,8 @@ import com.softwiredtech.dashpilot.ui.theme.AccentColor
 import com.softwiredtech.dashpilot.ui.theme.DarkColors
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 import com.softwiredtech.dashpilot.R
@@ -146,9 +148,12 @@ private fun ConnectedHomeContent(
     onSettingsClick: () -> Unit
 ) {
     val idleDash = remember { MutableStateFlow(DashState()) }
-    val state by (dashState ?: idleDash).collectAsState()
-    val car = state.carState
-    val useImperial = state.displaySettings.useImperial
+    // Only what this screen shows: every DashState differs (currentTime), so collecting it whole recomposed
+    // 25 times a second.
+    val shown by remember(dashState) {
+        (dashState ?: idleDash).map { it.carState.homeFields() to it.displaySettings.useImperial }.distinctUntilChanged()
+    }.collectAsState(initial = CarState() to false)
+    val (car, useImperial) = shown
     val idleTesla = remember { MutableStateFlow(TeslaStatus.Idle) }
     val tesla by (teslaStatus ?: idleTesla).collectAsState()
     val idleReset = remember { MutableStateFlow(false) }
@@ -515,6 +520,17 @@ private fun ActionButton(
         Text(text = label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
+
+// The CarState fields this file reads; the rest stay at their defaults.
+private fun CarState.homeFields() = CarState(
+    fullPackEnergy = fullPackEnergy,
+    nominalEnergyRemaining = nominalEnergyRemaining,
+    energyBuffer = energyBuffer,
+    packTMin = packTMin,
+    packTMax = packTMax,
+    odometer = odometer,
+    acTemp = acTemp,
+)
 
 private fun socText(car: CarState): String {
     val fullPack = car.fullPackEnergy

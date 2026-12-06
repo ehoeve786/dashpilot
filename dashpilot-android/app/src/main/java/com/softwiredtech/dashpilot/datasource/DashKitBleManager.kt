@@ -330,12 +330,7 @@ class DashKitBleManager(context: Context) {
             Log.d(TAG, "Found DashKit: ${result.device.address}")
             crashlytics.log("BLE: found DashKit, connecting")
             stopScan()
-            handler.removeCallbacks(scanTimeoutRunnable)
-            pendingGatt = result.device.connectGatt(
-                context, false, gattCallback,
-                android.bluetooth.BluetoothDevice.TRANSPORT_LE
-            )
-            handler.postDelayed(connectTimeoutRunnable, CONNECT_TIMEOUT_MS)
+            connectTo(result.device)
         }
 
         override fun onScanFailed(errorCode: Int) {
@@ -619,6 +614,11 @@ class DashKitBleManager(context: Context) {
         }, 600)
     }
 
+    /** A DashKit the app's startup scan just found: [connect] goes straight to it instead of scanning again.
+     * Used once; a failed attempt falls back to the scan. */
+    @Volatile
+    var knownDevice: BluetoothDevice? = null
+
     fun connect() {
         if (_connectionState.value == ConnectionStatus.Connected ||
             _connectionState.value == ConnectionStatus.Connecting) return
@@ -629,7 +629,22 @@ class DashKitBleManager(context: Context) {
         bondResetDone = false
         userInitiatedDisconnect = false
         registerBondReceiver()
-        startScan()
+        val device = knownDevice
+        knownDevice = null
+        if (device != null) {
+            Log.d(TAG, "Connecting to the DashKit found at startup: ${device.address}")
+            crashlytics.log("BLE: connecting to the DashKit found at startup")
+            attemptCount++
+            connectTo(device)
+        } else {
+            startScan()
+        }
+    }
+
+    private fun connectTo(device: BluetoothDevice) {
+        handler.removeCallbacks(scanTimeoutRunnable)
+        pendingGatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        handler.postDelayed(connectTimeoutRunnable, CONNECT_TIMEOUT_MS)
     }
 
     /**

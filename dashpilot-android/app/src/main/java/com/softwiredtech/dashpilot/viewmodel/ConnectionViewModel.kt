@@ -5,12 +5,14 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
@@ -415,6 +417,16 @@ class ConnectionViewModel : ViewModel() {
         }
     }
 
+    // The bonded DashKit the startup scan found, for the first connect (STARTUP_DEVICE_MAX_AGE_MS at most).
+    @Volatile private var startupDevice: BluetoothDevice? = null
+    @Volatile private var startupDeviceAtMs = 0L
+
+    private fun takeStartupDevice(): BluetoothDevice? {
+        val device = startupDevice ?: return null
+        startupDevice = null
+        return device.takeIf { SystemClock.elapsedRealtime() - startupDeviceAtMs < STARTUP_DEVICE_MAX_AGE_MS }
+    }
+
     @SuppressLint("MissingPermission")
     private suspend fun scanForDashKit(context: Context): StartupRoute =
         suspendCancellableCoroutine { cont ->
@@ -431,6 +443,10 @@ class ConnectionViewModel : ViewModel() {
                     val name = result.device.name ?: result.scanRecord?.deviceName
                     if (name != DASHKIT_DEVICE_NAME) return
                     val bonded = result.device.bondState == BluetoothDevice.BOND_BONDED
+                    if (bonded) {
+                        startupDevice = result.device
+                        startupDeviceAtMs = SystemClock.elapsedRealtime()
+                    }
                     try { scanner.stopScan(this) } catch (_: Exception) {}
                     if (cont.isActive) {
                         cont.resume(
@@ -449,8 +465,10 @@ class ConnectionViewModel : ViewModel() {
             val settings = ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                 .build()
+            // Filtered on the name, as the BLE manager's scan: no callback for every other advertiser nearby.
+            val filters = listOf(ScanFilter.Builder().setDeviceName(DASHKIT_DEVICE_NAME).build())
             try {
-                scanner.startScan(null, settings, callback)
+                scanner.startScan(filters, settings, callback)
             } catch (e: Exception) {
                 Log.e("ConnectionViewModel", "Startup scan could not start: ${e.message}")
                 if (cont.isActive) cont.resume(StartupRoute.DEFAULT)
@@ -536,6 +554,8 @@ class ConnectionViewModel : ViewModel() {
             val ds = when (dataSourceType) {
                 DataSourceType.DASHKIT -> {
                     val manager = DashKitBleManager(context)
+                    // The startup scan just found it: connect to it instead of scanning for it again.
+                    takeStartupDevice()?.let { manager.knownDevice = it }
                     _bleManager.value = manager
                     // The session carries on while the app is closed: DashKitLinkService keeps the process in the
                     // foreground, and the manager keeps pinging and reconnecting in the background.
@@ -808,6 +828,7 @@ class ConnectionViewModel : ViewModel() {
 
     companion object {
         private const val DASHKIT_DEVICE_NAME = "DashKit"
+        private const val STARTUP_DEVICE_MAX_AGE_MS = 60_000L
         private const val STARTUP_SCAN_TIMEOUT_MS = 3000L
     }
 }

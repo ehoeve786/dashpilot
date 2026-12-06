@@ -32,7 +32,10 @@ class DashKitDataSource(
         private const val BACKGROUND_PERIOD_MS = 250L
     }
 
-    private val _incoming = MutableSharedFlow<CarState>(replay = 1)
+    // A new packet arrived (the value is only a counter). The CarState is built from the latest values when the
+    // throttle below lets one out, not per notification: the DashKit sends far more packets than are shown.
+    private val _incoming = MutableSharedFlow<Long>(replay = 1)
+    private var packets = 0L
 
     // At most one state per 40 ms on screen, 250 ms in the background (records and taps need no more). Unlike
     // sample(), which ticks every period even with no data, this waits only after a state went out: with no frames
@@ -40,14 +43,25 @@ class DashKitDataSource(
     // rather than collecting it several times.
     override val incomingMessages: Flow<CarState> = flow {
         _incoming.conflate().collect {
-            emit(it)
+            emit(snapshot())
             delay(if (background) BACKGROUND_PERIOD_MS else FOREGROUND_PERIOD_MS)
         }
     }
 
+    @Volatile private var latestValues: DoubleArray? = null
+    private var snapshotValues: DoubleArray? = null  // the array currentState was built from
     private var currentState = CarState()
 
-    @Volatile private var wanted: Set<Long> = emptySet()  // bus shl 32 or id, for every id the mapper reads
+    @Synchronized private fun snapshot(): CarState {
+        val values = latestValues
+        if (values != null && values !== snapshotValues) {
+            currentState = CanFrameDecoder.arrayToCarState(values)
+            snapshotValues = values
+        }
+        return currentState
+    }
+
+    @Volatile private var wanted = LongArray(0)  // bus shl 32 or id, sorted, for every id the mapper reads
 
     // Two CAN filters: everything the mapper reads, and the background subset (isBackgroundMessage in
     // can_subscriptions.h: what the Sport records and Home Assistant taps need). The app switches to the small one
@@ -115,7 +129,7 @@ class DashKitDataSource(
             Log.w(TAG, "No CAN filter for this vehicle; the DashKit sends its default set")
             return
         }
-        wanted = filterIds(payload)
+        wanted = wantedKeys(filterIds(payload))
         filterFull = payload
         filterBackground = decoder.backgroundCanFilterPayload()
         Log.d(TAG, "Subscribing to ${wanted.size} CAN ids (${filterIds(filterBackground).size} in the background)")
@@ -160,8 +174,8 @@ class DashKitDataSource(
         // have it send more, and running the mapper on every frame of a whole bus stalls this thread.
         val packet = parseCanPacket(payload, wanted)
         if (packet.count > 0) {
-            currentState = decoder.decodePacket(packet) ?: return
+            latestValues = decoder.decodeValues(packet) ?: return
         }
-        _incoming.tryEmit(currentState)
+        _incoming.tryEmit(++packets)
     }
 }

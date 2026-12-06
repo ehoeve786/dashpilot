@@ -5,8 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.Manifest
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -16,20 +20,27 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.softwiredtech.dashpilot.MainActivity
 import com.softwiredtech.dashpilot.R
+import com.softwiredtech.dashpilot.datamodel.dash.isOnboardingCompleted
 import com.softwiredtech.dashpilot.datasource.ConnectionStatus
 
 /**
  * Keeps DashPilot running while a DashKit session is open and the app is not on screen, so the BLE link, its
- * keepalive and the Sport trip / park records (SportRecords) carry on. It holds no connection of its own: the
- * ConnectionViewModel starts it with a DashKit session and stops it when the session ends. Swiping DashPilot away
- * from Recents ends it too. The notification reads like a car app's: "DashKit" and Connected / Connecting /
- * Disconnected, following the BLE link (setStatus).
+ * keepalive and the Sport trip / park records (SportRecords) carry on. The app's session (ConnectionViewModel) starts
+ * it and stops it when that session ends by the user's choice.
+ *
+ * It also runs on its own: BootReceiver starts it when the phone has booted (or the app was updated), and Android
+ * restarts it (START_STICKY) if the system kills it. With no app session it holds a headless one
+ * (DashKitBackgroundSession): autoConnect to the bonded DashKit, no screen. Swiping the app away from Recents hands
+ * the session over to it instead of ending it; the notification's Stop action ends it. Opening the app takes the
+ * link back (the DashKit has one connection slot). The notification reads like a car app's: "DashKit" and
+ * Connected / Connecting / Disconnected, following the BLE link (setStatus).
  */
 class DashKitLinkService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Promptly, whatever started us: boot, the app, or a sticky restart with a null intent.
         try {
             ServiceCompat.startForeground(
                 this, NOTIFICATION_ID, notification(this),
@@ -42,23 +53,31 @@ class DashKitLinkService : Service() {
             return START_NOT_STICKY
         }
         running = true
-        return START_NOT_STICKY
+        if (intent?.action == ACTION_STOP) {
+            Log.d(TAG, "stopped from the notification")
+            appSessionActive = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        // No app session (boot, a sticky restart, the app swiped away): hold the link ourselves.
+        if (!appSessionActive) startBackgroundSession(applicationContext)
+        return START_STICKY
     }
 
     override fun onDestroy() {
         running = false
+        releaseBackgroundSession()
         super.onDestroy()
-    }
-
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        super.onTaskRemoved(rootIntent)
-        stopSelf()
     }
 
     companion object {
         private const val TAG = "DashKitLinkService"
         private const val CHANNEL_ID = "dashkit_link"
         private const val NOTIFICATION_ID = 7101
+        private const val ACTION_STOP = "com.softwiredtech.dashpilot.action.STOP_LINK_SERVICE"
+
+        @Volatile private var appSessionActive = false
+        @Volatile private var backgroundSession: DashKitBackgroundSession? = null
 
         @Volatile private var running = false
         @Volatile private var status: ConnectionStatus = ConnectionStatus.Connecting
@@ -98,6 +117,14 @@ class DashKitLinkService : Service() {
                     else -> R.string.link_status_disconnected
                 }))
                 .setContentIntent(open)
+                .addAction(
+                    0, ctx.getString(R.string.link_service_stop),
+                    PendingIntent.getService(
+                        ctx, 1,
+                        Intent(ctx, DashKitLinkService::class.java).setAction(ACTION_STOP),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    ),
+                )
                 .setOngoing(true)
                 .setSilent(true)
                 .setOnlyAlertOnce(true)
@@ -106,18 +133,95 @@ class DashKitLinkService : Service() {
                 .build()
         }
 
+        /** The app opened a DashKit session: it takes the link, so any headless session lets go of it first. */
         fun start(context: Context) {
+            appSessionActive = true
+            releaseBackgroundSession()
             status = ConnectionStatus.Connecting  // a new session; the BLE state follows through setStatus
+            startService(context)
+        }
+
+        /** The user ended the session (Disconnect, a switch of source, a give-up): nothing keeps running. */
+        fun stop(context: Context) {
+            appSessionActive = false
+            releaseBackgroundSession()
+            context.stopService(Intent(context, DashKitLinkService::class.java))
+        }
+
+        /** The app's session ended with the app (swiped away, Back): the service carries on with a headless one. */
+        fun handOff(context: Context) {
+            appSessionActive = false
+            startService(context)
+        }
+
+        /** Phone boot or app update: start with no app session. Returns false if there is nothing to hold or start. */
+        fun startAtBoot(context: Context): Boolean {
+            if (!canRunInBackground(context)) return false
+            return startService(context)
+        }
+
+        /** Whether a headless session holds the DashKit (the app must not scan for it: it is not advertising). */
+        fun hasBackgroundSession(): Boolean = backgroundSession != null
+
+        /** Lets go of the DashKit if a headless session holds it. Returns whether there was one. */
+        fun releaseBackgroundSession(): Boolean {
+            val session = backgroundSession ?: return false
+            backgroundSession = null
+            session.stop()
+            return true
+        }
+
+        private fun startService(context: Context): Boolean =
             try {
                 ContextCompat.startForegroundService(context, Intent(context, DashKitLinkService::class.java))
+                true
             } catch (e: Exception) {
-                // Started from the background (a reconnect while the app is closed) is refused on Android 12+.
+                // Started from the background is refused on Android 12+ unless an exemption applies (boot does).
                 Log.w(TAG, "start refused: ${e.javaClass.simpleName}")
+                false
+            }
+
+        private fun startBackgroundSession(context: Context) {
+            if (backgroundSession != null) return
+            if (!canRunInBackground(context)) {
+                Log.w(TAG, "no Bluetooth permission, or no bonded DashKit; nothing to hold")
+                return
+            }
+            val device = bondedDashKit(context) ?: return
+            val session = DashKitBackgroundSession(context)
+            backgroundSession = session
+            Log.d(TAG, "holding the DashKit link without the app")
+            session.start(device) {
+                // The link gave up (Bluetooth off, permission revoked): stop, rather than hold nothing.
+                if (backgroundSession === session) {
+                    backgroundSession = null
+                    session.stop()
+                    stop(context)
+                }
             }
         }
 
-        fun stop(context: Context) {
-            context.stopService(Intent(context, DashKitLinkService::class.java))
+        private fun hasBluetoothPermission(context: Context): Boolean =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED)
+
+        /** Bluetooth permissions granted, onboarding done once, and a bonded DashKit: the app has been set up. */
+        private fun canRunInBackground(context: Context): Boolean =
+            hasBluetoothPermission(context) && isOnboardingCompleted(context) && bondedDashKit(context) != null
+
+        @android.annotation.SuppressLint("MissingPermission")
+        private fun bondedDashKit(context: Context): BluetoothDevice? {
+            if (!hasBluetoothPermission(context)) return null
+            val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return null
+            if (!adapter.isEnabled) return null
+            return try {
+                adapter.bondedDevices.firstOrNull { it.name == DASHKIT_DEVICE_NAME }
+            } catch (e: SecurityException) {
+                null
+            }
         }
+
+        private const val DASHKIT_DEVICE_NAME = "DashKit"
     }
 }

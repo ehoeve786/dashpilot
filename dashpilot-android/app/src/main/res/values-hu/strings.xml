@@ -380,4 +380,5 @@
     <string name="link_status_connected">Csatlakoztatva</string>
     <string name="link_status_connecting">Csatlakozás</string>
     <string name="link_status_disconnected">Nincs kapcsolat</string>
+    <string name="link_service_stop">Leállítás</string>
 </resources>

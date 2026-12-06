@@ -53,6 +53,18 @@ The DashKit firmware lives in its own repo: [softwiredtech/dashkit-firmware](htt
 - **Android:** open `dashpilot-android` in Android Studio and run. The dash apps are copied into the app automatically before each build.
 - **iOS:** open `dashpilot-ios/dashpilot.xcodeproj` in Xcode and run. An Xcode build phase copies the dash apps.
 
+## Start on boot (Android)
+
+After the first set-up (Bluetooth permission granted, onboarding done, DashKit paired), DashPilot starts its DashKit connection by itself when the phone finishes booting. It opens no screen: you see the ongoing **DashKit** notification (Connected / Connecting / Disconnected), and the app holds the DashKit link, the Sport records and your Home Assistant taps until you stop it with the notification's **Stop** button or the app's Disconnect. Swiping the app away from Recents no longer ends the connection. Opening the app takes the link over.
+
+Samsung (One UI) and some other makers stop background apps unless you allow it:
+
+- **Settings > Apps > DashPilot > Battery > Unrestricted**
+- **Settings > Device care > Battery > Background usage limits > Never sleeping apps > add DashPilot** (and take it off *Sleeping apps* / *Deep sleeping apps*)
+- Allow notifications for DashPilot (Android 13+), so the notification stays visible.
+
+It does not start if Bluetooth is off at boot, or after you force-stop the app in Settings (open it once). Whether a given phone lets a boot-started service run is up to the maker; this is untested on the Galaxy S23 Ultra.
+
 ## Contributing
 
 We're looking for bug fixes, performance improvements, good tests, and new dash apps.

@@ -632,6 +632,26 @@ class DashKitBleManager(context: Context) {
         startScan()
     }
 
+    /**
+     * Headless start (phone boot, or the app swiped away): no scan, no screen. Hands the connection straight to
+     * Android with connectGatt(autoConnect = true) on an already-bonded DashKit, which waits at low power until the
+     * car is in range, then runs the normal bond / discovery / keepalive sequence. Only meaningful with
+     * [keepAliveInBackground] set (so the pings and reconnects carry on with the app off screen).
+     */
+    fun connectInBackground(device: BluetoothDevice) {
+        if (_connectionState.value == ConnectionStatus.Connected ||
+            _connectionState.value == ConnectionStatus.Connecting) return
+        keepAliveInBackground = true
+        appInForeground = false
+        userInitiatedDisconnect = false
+        attemptCount = 0
+        quickDropCount = 0
+        bondResetDone = false
+        lastDevice = device
+        registerBondReceiver()
+        waitForDashKit()
+    }
+
     // BluetoothDevice.removeBond is a hidden API but stable since API 19 and
     // widely relied on (e.g. Nordic's BLE library) — there is no public way to
     // drop a bond programmatically.

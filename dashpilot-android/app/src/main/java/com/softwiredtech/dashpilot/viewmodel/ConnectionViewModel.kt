@@ -400,6 +400,13 @@ class ConnectionViewModel : ViewModel() {
             return
         }
 
+        // The DashKit link is held by the service (phone boot, or the app was swiped away): the DashKit is connected,
+        // so not advertising and a scan would not find it. Connect straight away; that takes the link over.
+        if (DashKitLinkService.hasBackgroundSession()) {
+            _startupTarget.value = StartupTarget(StartupRoute.AUTOCONNECT_DASHKIT, generation)
+            return
+        }
+
         viewModelScope.launch {
             val route = withTimeoutOrNull(STARTUP_SCAN_TIMEOUT_MS) {
                 scanForDashKit(context)
@@ -701,13 +708,19 @@ class ConnectionViewModel : ViewModel() {
     private var appContext: Context? = null
 
     override fun onCleared() {
-        // The activity is finishing (swiped from Recents, or closed with Back): end the session and the service.
-        teardownConnection()
+        // The activity is finishing (swiped from Recents, or closed with Back). A live DashKit session does not end
+        // with it: the service carries on with a headless session (autoConnect, records, taps) until the user stops it.
+        val ctx = appContext
+        val handOff = ctx != null &&
+            _activeSourceType.value == DataSourceType.DASHKIT &&
+            _connectionStatus.value !is ConnectionStatus.Error
+        teardownConnection(stopService = !handOff)
+        if (handOff && ctx != null) DashKitLinkService.handOff(ctx)
         super.onCleared()
     }
 
-    private fun teardownConnection() {
-        appContext?.let { DashKitLinkService.stop(it) }
+    private fun teardownConnection(stopService: Boolean = true) {
+        if (stopService) appContext?.let { DashKitLinkService.stop(it) }
         connectionJob?.cancel()
         connectionJob = null
         _dataSource.value?.disconnect()

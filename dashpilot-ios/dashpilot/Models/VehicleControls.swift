@@ -240,7 +240,23 @@ let vehicleControls: [ControlAction] = [
             VehicleControl.send(manager, opcode: VehicleControl.cmdGlovebox, value: 1)
         }
     )
-]
+] + DashKitFeatures.shared.commands.compactMap { command -> ControlAction? in
+    guard let category = command.category == "battery_charging"
+            ? ControlCategory.batteryCharging : ControlCategory(rawValue: command.category) else { return nil }
+    return ControlAction(
+        id: command.id,
+        category: category,
+        icon: category.icon,
+        label: { DashKitFeatures.text(command.title) },
+        active: { false },
+        // The firmware has no multi-finger action for it.
+        gestureValue: VehicleControl.gestureActionNone,
+        perform: { manager in
+            guard let manager else { return }
+            VehicleControl.send(manager, opcode: DashKitFeatures.opcode(command.opcode), value: command.value ?? 0)
+        }
+    )
+}
 
 /// Looks up a control by id, or nil if unknown.
 func controlById(_ id: String) -> ControlAction? {

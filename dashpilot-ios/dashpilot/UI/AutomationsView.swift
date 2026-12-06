@@ -43,6 +43,7 @@ struct AutomationsView: View {
                         subtitle: "Keep wipers disabled automatically",
                         isOn: $wiperOff
                     )
+                    FeatureAutomationRows(section: "wipers", icon: "drop.fill")
 
                     Spacer().frame(height: 28)
 
@@ -61,6 +62,7 @@ struct AutomationsView: View {
                         subtitle: "Cancel a turn signal left on when you shift into Park",
                         isOn: $signalOff
                     )
+                    FeatureAutomationRows(section: "lights", icon: "headlight.high.beam.fill")
 
                     Spacer().frame(height: 28)
 
@@ -84,6 +86,7 @@ struct AutomationsView: View {
                     }
                     Spacer().frame(height: 8)
                     AcSwingRow()
+                    FeatureAutomationRows(section: "climate", icon: "fanblades.fill")
 
                     Spacer().frame(height: 28)
 
@@ -105,6 +108,7 @@ struct AutomationsView: View {
                             )
                         }
                     }
+                    FeatureAutomationRows(section: "driving", icon: "gauge.with.needle")
                 }
                 .padding(DashMetrics.screenPadding)
             }
@@ -256,6 +260,46 @@ struct AutomationRow<Footer: View>: View {
 extension AutomationRow where Footer == EmptyView {
     init(icon: String, title: LocalizedStringKey, subtitle: LocalizedStringKey?, isOn: Binding<Bool>) {
         self.init(icon: icon, title: title, subtitle: subtitle, isOn: isOn) { EmptyView() }
+    }
+}
+
+/// The automations of `section` in dashkit-features.json.
+struct FeatureAutomationRows: View {
+    let section: String
+    let icon: String
+
+    var body: some View {
+        ForEach(DashKitFeatures.shared.automations.filter { $0.section == section }) { feature in
+            Spacer().frame(height: 8)
+            FeatureAutomationRow(feature: feature, icon: icon)
+        }
+    }
+}
+
+private struct FeatureAutomationRow: View {
+    @Environment(ConnectionViewModel.self) private var connectionVM
+    let feature: DashKitFeatures.Automation
+    let icon: String
+    @AppStorage private var isOn: Bool
+
+    init(feature: DashKitFeatures.Automation, icon: String) {
+        self.feature = feature
+        self.icon = icon
+        _isOn = AppStorage(wrappedValue: false, feature.prefKey)
+    }
+
+    var body: some View {
+        AutomationRow(
+            icon: icon,
+            title: LocalizedStringKey(DashKitFeatures.text(feature.title)),
+            subtitle: feature.subtitle.map { LocalizedStringKey(DashKitFeatures.text($0)) },
+            isOn: $isOn
+        )
+        .onChange(of: isOn) { _, newValue in
+            if let manager = connectionVM.bleManager {
+                VehicleControl.send(manager, opcode: DashKitFeatures.opcode(feature.opcode), value: newValue ? 1 : 0)
+            }
+        }
     }
 }
 

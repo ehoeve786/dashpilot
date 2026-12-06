@@ -65,6 +65,7 @@ if [ -n "${BUILT_PRODUCTS_DIR:-}" ] && [ -n "${CONTENTS_FOLDER_PATH:-}" ]; then
     fi
   done
   echo "Copied rive dashboards -> app bundle"
+  cp -f "$REPO_ROOT/dashkit-features.json" "${BUILT_PRODUCTS_DIR}/${CONTENTS_FOLDER_PATH}/dashkit-features.json"
 fi
 
 echo "Done."

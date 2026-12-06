@@ -72,6 +72,8 @@ import com.softwiredtech.dashpilot.datasource.DashKitBleManager
 import com.softwiredtech.dashpilot.datasource.DashKitDataSource
 import com.softwiredtech.dashpilot.datasource.DemoDataSource
 import com.softwiredtech.dashpilot.datasource.WebsocketDataSource
+import com.softwiredtech.dashpilot.ble.DashKitFeatures
+import com.softwiredtech.dashpilot.ble.FeatureAutomation
 import com.softwiredtech.dashpilot.ble.VehicleControl
 import com.softwiredtech.dashpilot.jni.VehicleBridge
 import com.softwiredtech.dashpilot.vehicle.CanFrameDecoder
@@ -161,6 +163,10 @@ class ConnectionViewModel : ViewModel() {
     private val _acSwing = MutableStateFlow(AcSwingSettings())
     val acSwing = _acSwing.asStateFlow()
 
+    // On/off of each automation in dashkit-features.json, by id.
+    private val _featureAutomations = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val featureAutomations = _featureAutomations.asStateFlow()
+
     private val _fingerActions = MutableStateFlow<Map<Int, String>>(emptyMap())
     val fingerActions = _fingerActions.asStateFlow()
 
@@ -178,6 +184,16 @@ class ConnectionViewModel : ViewModel() {
         _sportKickdownPercent.value = getSportKickdownPercent(context)
         _acSwing.value = getAcSwing(context)
         _fingerActions.value = getFingerActions(context)
+        val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
+        _featureAutomations.value =
+            DashKitFeatures.automations.associate { it.id to prefs.getBoolean(it.prefKey, false) }
+    }
+
+    fun updateFeatureAutomation(context: Context, feature: FeatureAutomation, value: Boolean) {
+        context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(feature.prefKey, value).apply()
+        _featureAutomations.value += (feature.id to value)
+        _bleManager.value?.let { VehicleControl.send(it, feature.opcode, if (value) 1 else 0) }
     }
 
     /** Switch cars. The DBC/mapper is picked in connect(), so a live session is restarted. */
@@ -544,6 +560,10 @@ class ConnectionViewModel : ViewModel() {
                     val touchAutoHighBeam = getTouchAutoHighBeamAutomation(context)
                     _touchAutoHighBeamAutomation.value = touchAutoHighBeam
                     VehicleControl.sendTouchAutoHighBeamEnable(mgr, touchAutoHighBeam)
+                    for (feature in DashKitFeatures.automations) {
+                        val on = _featureAutomations.value[feature.id] == true
+                        VehicleControl.send(mgr, feature.opcode, if (on) 1 else 0)
+                    }
 
                     // Re-sync the climate-keep automation the same way.
                     val climateKeep = getClimateKeepAutomation(context)

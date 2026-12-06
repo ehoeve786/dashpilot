@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.softwiredtech.dashpilot.ble.DashKitFeatures
 import com.softwiredtech.dashpilot.ble.VehicleControl
 import com.softwiredtech.dashpilot.datasource.DashKitBleManager
 import com.softwiredtech.dashpilot.ui.theme.AccentColor
@@ -84,7 +85,9 @@ data class ControlAction(
     val gestureValue: Int,
     // Nullable manager: when null (e.g. debug testing without a DashKit) the
     // command is simulated — toggle state still flips, momentary actions no-op.
-    val perform: (DashKitBleManager?) -> Unit
+    val perform: (DashKitBleManager?) -> Unit,
+    // Set for a command from dashkit-features.json; shown instead of [labelRes].
+    val label: String? = null
 )
 
 /** Shared registry of vehicle controls used by both Controls and Home screens. */
@@ -252,7 +255,23 @@ val vehicleControls: List<ControlAction> = listOf(
             manager?.let { VehicleControl.send(it, VehicleControl.CMD_GLOVEBOX, 1) }
         }
     )
-)
+) + DashKitFeatures.commands.mapNotNull { command ->
+    val category = ControlCategory.entries.firstOrNull { it.name.equals(command.category, ignoreCase = true) }
+        ?: return@mapNotNull null
+    ControlAction(
+        id = command.id,
+        category = category,
+        icon = category.icon,
+        labelRes = { 0 },
+        active = { false },
+        // The firmware has no multi-finger action for it.
+        gestureValue = VehicleControl.GESTURE_ACTION_NONE,
+        perform = { manager ->
+            manager?.let { VehicleControl.send(it, command.opcode, command.value) }
+        },
+        label = command.title
+    )
+}
 
 /** Looks up a control by id, or null if [id] is null/unknown. */
 fun controlById(id: String?): ControlAction? =
@@ -314,7 +333,7 @@ fun ControlActionButton(
             }
             Spacer(modifier = Modifier.size(12.dp))
             Text(
-                text = stringResource(action.labelRes()),
+                text = action.label ?: stringResource(action.labelRes()),
                 color = Color.White,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,

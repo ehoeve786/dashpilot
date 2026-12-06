@@ -168,6 +168,10 @@ final class ConnectionViewModel {
         VehicleControl.sendTouchAutoHighBeamEnable(manager, enabled: touchAutoHighBeamEnabled)
         let signalOff = UserDefaults.standard.bool(forKey: "signal_off_automation")
         VehicleControl.sendSignalOff(manager, enabled: signalOff)
+        for feature in DashKitFeatures.shared.automations {
+            let on = UserDefaults.standard.bool(forKey: feature.prefKey)
+            VehicleControl.send(manager, opcode: DashKitFeatures.opcode(feature.opcode), value: on ? 1 : 0)
+        }
         let climateKeep = UserDefaults.standard.bool(forKey: "climate_keep_automation")
         VehicleControl.sendClimateKeep(manager, enabled: climateKeep)
         let climateKeepMinutes = UserDefaults.standard.integer(forKey: "climate_keep_minutes")

@@ -22,6 +22,8 @@ resource_name() {
   echo "$1" | tr '[:upper:]-' '[:lower:]_'
 }
 
+cp -f "$REPO_ROOT/dashkit-features.json" "$ASSETS_DIR/dashkit-features.json"
+
 if [ $# -gt 0 ]; then
   FOLDERS=("$@")
 else

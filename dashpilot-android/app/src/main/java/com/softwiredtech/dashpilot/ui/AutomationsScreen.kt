@@ -51,6 +51,8 @@ import com.softwiredtech.dashpilot.ui.theme.AccentColor
 import com.softwiredtech.dashpilot.ui.theme.DarkColors
 import androidx.compose.ui.res.stringResource
 import com.softwiredtech.dashpilot.R
+import com.softwiredtech.dashpilot.ble.DashKitFeatures
+import com.softwiredtech.dashpilot.ble.FeatureAutomation
 
 // Firmware clamp.
 internal val CLIMATE_KEEP_MINUTE_RANGE = 1..60
@@ -77,6 +79,8 @@ fun AutomationsScreen(
     onSportKickdownChange: (Boolean) -> Unit,
     sportKickdownPercent: Int,
     onSportKickdownPercentChange: (Int) -> Unit,
+    featureAutomations: Map<String, Boolean>,
+    onFeatureAutomationChange: (FeatureAutomation, Boolean) -> Unit,
     onBack: () -> Unit,
     isRoot: Boolean = false
 ) {
@@ -106,6 +110,7 @@ fun AutomationsScreen(
                 checked = wiperOffEnabled,
                 onToggle = { onWiperOffChange(!wiperOffEnabled) }
             )
+            FeatureAutomationRows("wipers", Icons.Rounded.WaterDrop, featureAutomations, onFeatureAutomationChange)
 
             Spacer(modifier = Modifier.height(28.dp))
 
@@ -126,6 +131,7 @@ fun AutomationsScreen(
                 checked = signalOffEnabled,
                 onToggle = { onSignalOffChange(!signalOffEnabled) }
             )
+            FeatureAutomationRows("lights", Icons.Rounded.Highlight, featureAutomations, onFeatureAutomationChange)
 
             Spacer(modifier = Modifier.height(28.dp))
 
@@ -151,6 +157,7 @@ fun AutomationsScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             AcSwingRow(acSwing, onAcSwingChange)
+            FeatureAutomationRows("climate", Icons.Rounded.AcUnit, featureAutomations, onFeatureAutomationChange)
 
             Spacer(modifier = Modifier.height(28.dp))
 
@@ -175,7 +182,29 @@ fun AutomationsScreen(
                     }
                 } else null
             )
+            FeatureAutomationRows("driving", Icons.Rounded.Speed, featureAutomations, onFeatureAutomationChange)
         }
+    }
+}
+
+/** The automations of [section] in dashkit-features.json. */
+@Composable
+private fun FeatureAutomationRows(
+    section: String,
+    icon: ImageVector,
+    enabled: Map<String, Boolean>,
+    onChange: (FeatureAutomation, Boolean) -> Unit
+) {
+    DashKitFeatures.automations.filter { it.section == section }.forEach { feature ->
+        val checked = enabled[feature.id] == true
+        Spacer(modifier = Modifier.height(8.dp))
+        AutomationRow(
+            icon = icon,
+            title = feature.title,
+            subtitle = feature.subtitle,
+            checked = checked,
+            onToggle = { onChange(feature, !checked) }
+        )
     }
 }
 

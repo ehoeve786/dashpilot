@@ -53,6 +53,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.startup.AppInitializer
 import app.rive.runtime.kotlin.RiveInitializer
+import com.softwiredtech.dashpilot.ble.DashKitFeatures
 import com.softwiredtech.dashpilot.ble.FirmwareUpdateManager
 import com.softwiredtech.dashpilot.ble.OtaState
 import com.softwiredtech.dashpilot.ble.TeslaStatusSource
@@ -139,6 +140,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        DashKitFeatures.load(applicationContext)
         loadDashboardManifests()
 
         connectionVM.blePermissionGate = { onGranted -> ensureBluetoothPermission(onGranted) }
@@ -195,6 +197,7 @@ class MainActivity : ComponentActivity() {
                 val pinnedControl by connectionVM.pinnedControl.collectAsState()
                 val wiperOffAutomation by connectionVM.wiperOffAutomation.collectAsState()
                 val signalOffAutomation by connectionVM.signalOffAutomation.collectAsState()
+                val featureAutomations by connectionVM.featureAutomations.collectAsState()
                 val touchAutoHighBeamAutomation by connectionVM.touchAutoHighBeamAutomation.collectAsState()
                 val carModel by connectionVM.carModel.collectAsState()
                 val climateKeepAutomation by connectionVM.climateKeepAutomation.collectAsState()
@@ -444,6 +447,10 @@ class MainActivity : ComponentActivity() {
                             composable<AutomationsRoute> {
                                 AutomationsScreen(
                                     isRoot = true,
+                                    featureAutomations = featureAutomations,
+                                    onFeatureAutomationChange = { feature, value ->
+                                        connectionVM.updateFeatureAutomation(context, feature, value)
+                                    },
                                     wiperOffEnabled = wiperOffAutomation,
                                     onWiperOffChange = {
                                         connectionVM.updateWiperOffAutomation(context, it)

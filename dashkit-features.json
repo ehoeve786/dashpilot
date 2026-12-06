@@ -1,0 +1,20 @@
+{
+  "//": [
+    "Automations and commands added without app code. Both apps read this file.",
+    "The opcode is the one the DashKit firmware takes for the feature (main/features.c there).",
+    "title and subtitle: text per language; en is used where a language is missing.",
+    "",
+    "automations: a switch on the Automations screen. Sends the opcode with 1 (on) or 0 (off),",
+    "and again each time the DashKit connects. Off by default.",
+    "  { \"id\": \"my_rule\", \"opcode\": \"0x60\", \"section\": \"lights\",",
+    "    \"title\": { \"en\": \"My rule\" }, \"subtitle\": { \"en\": \"What it does\" } }",
+    "  section: wipers, lights, climate or driving.",
+    "",
+    "commands: a button on the Controls screen. Sends the opcode with value (0 if left out).",
+    "  { \"id\": \"my_button\", \"opcode\": \"0x61\", \"value\": 1, \"category\": \"storage\",",
+    "    \"title\": { \"en\": \"My button\" } }",
+    "  category: doors, storage, mirrors, climate or battery_charging."
+  ],
+  "automations": [],
+  "commands": []
+}

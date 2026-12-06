@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.softwiredtech.dashpilot.R
+import com.softwiredtech.dashpilot.ble.VehicleControl
 import com.softwiredtech.dashpilot.ui.controls.controlById
 import com.softwiredtech.dashpilot.ui.controls.vehicleControls
 import com.softwiredtech.dashpilot.ui.theme.AccentColor
@@ -113,7 +114,7 @@ private fun FingerActionRow(
         Spacer(modifier = Modifier.size(6.dp))
         DropdownPicker(
             selectedLabel = controlById(controlId)?.let { stringResource(it.labelRes()) } ?: controlId,
-            options = vehicleControls,
+            options = vehicleControls.filter { it.gestureValue != VehicleControl.GESTURE_ACTION_NONE },
             optionLabel = { stringResource(it.labelRes()) },
             onSelect = { onActionChange(it.id) },
             modifier = Modifier.weight(1f)

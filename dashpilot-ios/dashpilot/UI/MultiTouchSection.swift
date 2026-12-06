@@ -141,7 +141,7 @@ private struct FingerActionRow: View {
 
             DropdownPicker(
                 selectedLabel: controlById(action.controlId)?.label() ?? action.controlId,
-                options: vehicleControls,
+                options: vehicleControls.filter { $0.gestureValue != VehicleControl.gestureActionNone },
                 optionLabel: { $0.label() },
                 onSelect: { action.controlId = $0.id }
             )

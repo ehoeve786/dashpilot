@@ -149,6 +149,8 @@ final class DashKitBleManager: NSObject {
                 self.appInForeground = false
                 self.pingTask?.cancel()
                 self.pingTask = nil
+                // Stop the CAN stream; nothing reads it off screen
+                self.setCanNotify(false)
             }
         }
         NotificationCenter.default.addObserver(
@@ -158,7 +160,11 @@ final class DashKitBleManager: NSObject {
             guard let self else { return }
             self.queue.async {
                 self.appInForeground = true
-                if self.state == .connected { self.schedulePing() }
+                if self.state == .connected {
+                    self.schedulePing()
+                    // Resubscribing also resends the CAN filter; an OTA upload resumes CAN itself
+                    if !self.suppressPings { self.setCanNotify(true) }
+                }
             }
         }
     }
@@ -225,13 +231,16 @@ final class DashKitBleManager: NSObject {
     /// or nil when the link is down or discovery hasn't finished. Callable
     /// from any thread except the manager's own BLE queue.
     func characteristic(service: CBUUID, characteristic: CBUUID) -> CBCharacteristic? {
-        queue.sync {
-            guard let p = peripheral, state == .connected else { return nil }
-            return p.services?
-                .first { $0.uuid == service }?
-                .characteristics?
-                .first { $0.uuid == characteristic }
-        }
+        queue.sync { lookup(service: service, characteristic: characteristic) }
+    }
+
+    // On `queue` only.
+    private func lookup(service: CBUUID, characteristic: CBUUID) -> CBCharacteristic? {
+        guard let p = peripheral, state == .connected else { return nil }
+        return p.services?
+            .first { $0.uuid == service }?
+            .characteristics?
+            .first { $0.uuid == characteristic }
     }
 
     // MARK: - Internals (all on `queue`)
@@ -270,6 +279,32 @@ final class DashKitBleManager: NSObject {
         pingTask = schedule(after: Self.pingInterval) { [weak self] in
             guard let self, self.state == .connected else { return }
             self.schedulePing()
+        }
+    }
+
+    /// Turns the CAN notifications on or off on the live link; does nothing before discovery or if already so.
+    private func setCanNotify(_ on: Bool) {
+        guard let p = peripheral,
+              let c = lookup(service: DashKitGatt.canService, characteristic: DashKitGatt.canCharacteristic),
+              c.isNotifying != on else { return }
+        print("[DashKitBleManager] CAN notifications \(on ? "on (foreground)" : "off (background)")")
+        p.setNotifyValue(on, for: c)
+    }
+
+    /// Connects to a known peripheral (found by a scan, or the one that just dropped), with the connect timeout.
+    private func connectPeripheral(_ p: CBPeripheral) {
+        guard let central else { return }
+        peripheral = p
+        p.delegate = self
+        central.connect(p, options: nil)
+        connectTimeoutTask?.cancel()
+        connectTimeoutTask = schedule(after: Self.connectTimeout) { [weak self] in
+            guard let self, let pending = self.peripheral,
+                  self.state == .connecting else { return }
+            print("[DashKitBleManager] connect attempt timed out")
+            self.central?.cancelPeripheralConnection(pending)
+            self.peripheral = nil
+            self.retryOrFail(String(localized: "Could not connect to DashKit"))
         }
     }
 
@@ -357,18 +392,7 @@ extension DashKitBleManager: CBCentralManagerDelegate {
         guard peripheral == nil else { return }
         print("[DashKitBleManager] found DashKit, connecting")
         stopScan()
-        peripheral = discovered
-        discovered.delegate = self
-        central.connect(discovered, options: nil)
-        connectTimeoutTask?.cancel()
-        connectTimeoutTask = schedule(after: Self.connectTimeout) { [weak self] in
-            guard let self, let pending = self.peripheral,
-                  self.state == .connecting else { return }
-            print("[DashKitBleManager] connect attempt timed out")
-            self.central?.cancelPeripheralConnection(pending)
-            self.peripheral = nil
-            self.retryOrFail(String(localized: "Could not connect to DashKit"))
-        }
+        connectPeripheral(discovered)
     }
 
     func centralManager(_ central: CBCentralManager, didConnect connected: CBPeripheral) {
@@ -443,15 +467,12 @@ extension DashKitBleManager: CBCentralManagerDelegate {
             forEachListener { $0.onDisconnected() }
             return
         }
-        // Unexpected drop after a healthy connection (typically a DashKit
-        // reboot). The pairing survives the reboot, so restart the scan: it
-        // reconnects, re-discovers services and the data source re-subscribes
-        // via onServicesReady.
+        // Unexpected drop (e.g. DashKit reboot): reconnect to the same peripheral; retryOrFail falls back to a scan.
         print("[DashKitBleManager] link dropped after connect; auto-reconnecting")
         setState(.connecting)
         forEachListener { $0.onDisconnected() }
-        attemptCount = 0  // fresh retry budget for the reconnect
-        startScan()
+        attemptCount = 1  // fresh retry budget; this direct attempt counts as the first
+        connectPeripheral(dropped)
     }
 }
 
@@ -513,5 +534,10 @@ extension DashKitBleManager: CBPeripheralDelegate {
                     didUpdateNotificationStateFor characteristic: CBCharacteristic,
                     error: Error?) {
         forEachListener { $0.onNotificationStateUpdated(characteristic, error: error) }
+        // A CAN subscribe that finished off screen: stop it again (once; a failed change is left alone)
+        if !appInForeground, error == nil, characteristic.uuid == DashKitGatt.canCharacteristic,
+           characteristic.isNotifying {
+            setCanNotify(false)
+        }
     }
 }

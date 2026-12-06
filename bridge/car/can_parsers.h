@@ -3,6 +3,7 @@
 #include <chrono>
 #include <deque>
 #include <map>
+#include <memory>
 #include <set>
 #include <unordered_map>
 #include <utility>
@@ -14,19 +15,24 @@
 
 class CANParsers {
 public:
-    ~CANParsers() {
-        for (auto& [_, dbc] : busDbcFiles_) {
-            delete dbc;
-        }
-    }
-
+    // Buses given the same DBC text share one parsed DBCFile: the DashKit's two buses use one DBC, and parsing it
+    // is most of the cost of creating a decoder.
     void addBus(int busIndex, const std::string& dbcContent) {
-        busDbcFiles_[busIndex] = new DBCFile("bus_" + std::to_string(busIndex), dbcContent);
+        for (const auto& [content, dbc] : parsed_) {
+            if (content == dbcContent) {
+                busDbcFiles_[busIndex] = dbc;
+                return;
+            }
+        }
+        auto dbc = std::make_shared<DBCFile>("bus_" + std::to_string(busIndex), dbcContent);
+        parsed_.emplace_back(dbcContent, dbc);
+        busDbcFiles_[busIndex] = dbc;
     }
 
     // Pre-resolve all (msgName, sigName) pairs per bus to avoid expensive runtime lookups.
     // Must be called once after all addBus() calls.
     void buildCache() {
+        parsed_.clear();  // only needed while buses are added
         busSignalCache_.clear();
         for (const auto& [busIdx, dbc] : busDbcFiles_) {
             auto& cache = busSignalCache_[busIdx & 3];
@@ -197,7 +203,8 @@ private:
         bool nonzero = false;
     };
 
-    std::map<int, DBCFile*> busDbcFiles_;
+    std::map<int, std::shared_ptr<DBCFile>> busDbcFiles_;
+    std::vector<std::pair<std::string, std::shared_ptr<DBCFile>>> parsed_;  // DBC text -> parsed, until buildCache()
     std::map<uint64_t, std::vector<uint8_t>> latestFrames_;
     std::deque<FrameEvent> commaArrivals_;
     std::unordered_map<uint64_t, std::chrono::steady_clock::time_point> lastSeen_;

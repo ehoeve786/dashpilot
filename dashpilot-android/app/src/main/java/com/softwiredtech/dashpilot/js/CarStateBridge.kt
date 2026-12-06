@@ -382,13 +382,21 @@ class CarStateBridge(
     }
 }
 
-// DashState.dashValues() as JSON, with currentTime in epoch milliseconds as getCurrentTime() returns it.
-private fun stateJson(state: DashState): String =
-    (state.dashValues() + ("currentTime" to state.currentTime) + ("localSeconds" to secondsSinceLocalMidnight(state.currentTime))).entries.joinToString(",", "{", "}") { (k, v) ->
-        val json = when (v) {
-            is Float -> if (v.isFinite()) v.toString() else "null"
-            is Boolean, is Number -> v.toString()
-            else -> JSONObject.quote(v.toString())
+// DashState.dashValues() as JSON, with currentTime in epoch milliseconds as getCurrentTime() returns it. Written
+// straight from the one map (no copies of its ~115 entries to override or add the two time keys).
+private fun stateJson(state: DashState): String {
+    val sb = StringBuilder(4096).append('{')
+    fun put(k: String, v: Any) {
+        if (sb.length > 1) sb.append(',')
+        sb.append('"').append(k).append("\":")
+        when (v) {
+            is Float -> sb.append(if (v.isFinite()) v.toString() else "null")
+            is Boolean, is Number -> sb.append(v.toString())
+            else -> sb.append(JSONObject.quote(v.toString()))
         }
-        "\"$k\":$json"
     }
+    for ((k, v) in state.dashValues()) if (k != "currentTime") put(k, v)
+    put("currentTime", state.currentTime)
+    put("localSeconds", secondsSinceLocalMidnight(state.currentTime))
+    return sb.append('}').toString()
+}

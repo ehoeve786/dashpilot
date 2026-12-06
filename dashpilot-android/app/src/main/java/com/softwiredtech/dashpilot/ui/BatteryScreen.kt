@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,7 +38,9 @@ import com.softwiredtech.dashpilot.ui.controls.controlById
 import com.softwiredtech.dashpilot.ui.theme.AccentColor
 import com.softwiredtech.dashpilot.ui.theme.DarkColors
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 import com.softwiredtech.dashpilot.R
@@ -48,9 +51,10 @@ fun BatteryScreen(
     bleManager: DashKitBleManager?,
     onBack: () -> Unit
 ) {
-    val fallback = DashState()
-    val state by (dashState ?: flowOf(fallback)).collectAsState(initial = fallback)
-    val car = state.carState
+    // Only the fields shown: every DashState differs (currentTime), so collecting it whole recomposed 25 times a second.
+    val car by remember(dashState) {
+        (dashState ?: flowOf(DashState())).map { it.carState.batteryFields() }.distinctUntilChanged()
+    }.collectAsState(initial = CarState())
 
     Box(
         modifier = Modifier
@@ -219,6 +223,20 @@ private fun InfoSection(title: String, rows: List<Pair<String, String>>) {
 
 private fun hasSoc(car: CarState): Boolean =
     car.fullPackEnergy > 0f && car.nominalEnergyRemaining > 0f && car.fullPackEnergy - car.energyBuffer > 0f
+
+// The CarState fields this file reads; the rest stay at their defaults.
+private fun CarState.batteryFields() = CarState(
+    fullPackEnergy = fullPackEnergy,
+    nominalEnergyRemaining = nominalEnergyRemaining,
+    energyBuffer = energyBuffer,
+    maxRegenPower = maxRegenPower,
+    maxDischargePower = maxDischargePower,
+    packVoltage = packVoltage,
+    packCurrent = packCurrent,
+    packTMin = packTMin,
+    packTMax = packTMax,
+    batteryHeatPower = batteryHeatPower,
+)
 
 private fun socFraction(car: CarState): Float {
     if (!hasSoc(car)) return 0f

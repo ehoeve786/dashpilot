@@ -11,8 +11,11 @@ class CanPacket(
     val count: Int get() = buses.size
 }
 
-// Fills a CanPacket, skipping frames not in `wanted` (bus shl 32 or id) unless it is empty.
-private class PacketBuilder(capacity: Int, dataSize: Int, private val wanted: Set<Long>) {
+// The (bus, id) keys a decoder reads, as `bus shl 32 or id`, sorted for binarySearch: no boxed Long per frame.
+fun wantedKeys(keys: Collection<Long>): LongArray = keys.toLongArray().also { it.sort() }
+
+// Fills a CanPacket, skipping frames not in `wanted` (sorted, see wantedKeys) unless it is empty.
+private class PacketBuilder(capacity: Int, dataSize: Int, private val wanted: LongArray) {
     private val buses = IntArray(capacity)
     private val addresses = IntArray(capacity)
     private val lengths = IntArray(capacity)
@@ -21,7 +24,7 @@ private class PacketBuilder(capacity: Int, dataSize: Int, private val wanted: Se
     private var dataLen = 0
 
     fun add(bus: Int, addr: Int, src: ByteArray, offset: Int, len: Int) {
-        if (wanted.isNotEmpty() && (bus.toLong() shl 32 or addr.toLong()) !in wanted) return
+        if (wanted.isNotEmpty() && wanted.binarySearch(bus.toLong() shl 32 or addr.toLong()) < 0) return
         buses[n] = bus
         addresses[n] = addr
         lengths[n] = len
@@ -43,7 +46,9 @@ private class PacketBuilder(capacity: Int, dataSize: Int, private val wanted: Se
 //     [addr         : LE32]
 //     [len          : 1]
 //     [data         : len bytes]
-internal fun parseCanPacket(payload: ByteArray, wanted: Set<Long> = emptySet()): CanPacket {
+private val NO_KEYS = LongArray(0)
+
+internal fun parseCanPacket(payload: ByteArray, wanted: LongArray = NO_KEYS): CanPacket {
     if (payload.isNotEmpty() && payload[0] == COMPACT_MARK) return parseCompact(payload, wanted)
     val count = if (payload.isEmpty()) 0 else payload[0].toInt() and 0xFF
     val packet = PacketBuilder(count, payload.size, wanted)
@@ -74,7 +79,7 @@ internal fun parseCanPacket(payload: ByteArray, wanted: Set<Long> = emptySet()):
 // [0x80][id | bus << 11 (LE16), len, data]...  The original format starts with a frame count below 0x80.
 private const val COMPACT_MARK = 0x80.toByte()
 
-private fun parseCompact(p: ByteArray, wanted: Set<Long>): CanPacket {
+private fun parseCompact(p: ByteArray, wanted: LongArray): CanPacket {
     val packet = PacketBuilder((p.size - 1) / 3, p.size, wanted)
     var o = 1
     while (o + 3 <= p.size) {

@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,7 +34,9 @@ import com.softwiredtech.dashpilot.datamodel.dash.DashState
 import com.softwiredtech.dashpilot.ui.theme.AccentColor
 import com.softwiredtech.dashpilot.ui.theme.DarkColors
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 import com.softwiredtech.dashpilot.R
@@ -49,10 +52,12 @@ fun ClimateScreen(
     onAcSwingChange: (AcSwingSettings) -> Unit,
     onBack: () -> Unit
 ) {
-    val fallback = DashState()
-    val state by (dashState ?: flowOf(fallback)).collectAsState(initial = fallback)
-    val car = state.carState
-    val imperial = state.displaySettings.useImperial
+    // Only the fields shown: every DashState differs (currentTime), so collecting it whole recomposed 25 times a second.
+    val shown by remember(dashState) {
+        (dashState ?: flowOf(DashState())).map { it.carState.climateFields() to it.displaySettings.useImperial }
+            .distinctUntilChanged()
+    }.collectAsState(initial = CarState() to false)
+    val (car, imperial) = shown
     // A real setpoint is never 0, so 0 means no UI_hvacRequest seen yet.
     val live = car.acTemp != 0f
 
@@ -127,6 +132,17 @@ fun ClimateScreen(
         }
     }
 }
+
+// The CarState fields this file reads; the rest stay at their defaults.
+private fun CarState.climateFields() = CarState(
+    acTemp = acTemp,
+    acTempRight = acTempRight,
+    hvacFanLevel = hvacFanLevel,
+    hvacPowerState = hvacPowerState,
+    hvacAcMode = hvacAcMode,
+    hvacRecirc = hvacRecirc,
+    hvacKeepClimateOn = hvacKeepClimateOn,
+)
 
 @Composable
 private fun SetpointCard(car: CarState, imperial: Boolean) {

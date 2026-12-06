@@ -112,6 +112,9 @@ enum VehicleControl {
     // 1=enable, 0=disable. Persisted in NVS by the firmware.
     static let cmdTouchAutoHighBeamEnable = 0x51
 
+    /// Compact CAN packets on this connection (1=on). Handled by the firmware's BLE layer, never persisted.
+    static let cmdCompact = 0x52
+
     /// Bind (or clear, with actionValue 0) an N-finger tap to a control action.
     @discardableResult
     static func sendFingerAction(_ manager: DashKitBleManager, fingers: Int, actionValue: Int) -> Bool {

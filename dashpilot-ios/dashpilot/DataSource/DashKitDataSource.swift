@@ -24,6 +24,9 @@ final class DashKitDataSource: IDataSource {
     private var decoder: UnsafeMutableRawPointer?
     private let decoderLock = NSLock()
     private var lastEmit: TimeInterval = 0
+    /// The DashKit's preheat report last sent to the main thread, and when (BLE queue only).
+    private var lastPreheat: Bool?
+    private var lastPreheatSync: TimeInterval = 0
 
     init(manager: DashKitBleManager, vehicleType: String = "dashkit", dbcResource: String = "bus_1_tesla_vehicle") {
         self.manager = manager
@@ -42,16 +45,15 @@ final class DashKitDataSource: IDataSource {
         // config_juniper.json on Android); the mapper reads buses 0 and 1. Buses 2 and 3
         // (the comma 3X's, forwarded by the DashKit) have no DBC since upstream removed
         // bus_2_tesla_party.dbc; the mapper reads nothing on them.
+        // One file for both buses: read it once (the bridge parses identical text once too).
         var dbcContents: [String] = []
         var busIndices: [CInt] = []
-        for (bus, resource) in [(0, dbcResource), (1, dbcResource)] {
-            guard let url = Bundle.main.url(forResource: resource, withExtension: "dbc"),
-                  let content = try? String(contentsOf: url) else {
-                print("[DashKitDataSource] failed to load \(resource).dbc")
-                continue
-            }
-            dbcContents.append(content)
-            busIndices.append(CInt(bus))
+        if let url = Bundle.main.url(forResource: dbcResource, withExtension: "dbc"),
+           let content = try? String(contentsOf: url) {
+            dbcContents = [content, content]
+            busIndices = [0, 1]
+        } else {
+            print("[DashKitDataSource] failed to load \(dbcResource).dbc")
         }
         decoder = dbcContents.withCStringArray { dbcPtrs in
             busIndices.withUnsafeBufferPointer { busBuf in
@@ -74,45 +76,56 @@ final class DashKitDataSource: IDataSource {
         decoderLock.unlock()
     }
 
-    // Wire format from firmware (build_ble_packet):
-    //   [count : 1]
-    //   per frame:
-    //     [timestamp_us : LE32]
-    //     [bus          : 1]
-    //     [addr         : LE32]
-    //     [len          : 1]
-    //     [data         : len bytes]
+    // Wire formats from firmware (ble_stream.h):
+    //   original: [count : 1] then per frame [timestamp_us : LE32][bus : 1][addr : LE32][len : 1][data]
+    //   compact:  [0x80] then per frame [id | bus << 11 : LE16][len : 1][data]   (after cmdCompact; no timestamp)
+    // The original format's count is below 0x80, so the first byte tells them apart.
+    private static let compactMark: UInt8 = 0x80
+
     private func parseAndEmit(_ payload: Data) {
         decoderLock.lock()
         defer { decoderLock.unlock() }
         guard let decoder, !payload.isEmpty else { return }
-        let bytes = [UInt8](payload)
-        let count = Int(bytes[0])
-        var offset = 1
         var state = BridgeCarState()
-        var decodedAny = false
-        for _ in 0..<count {
-            guard offset + 4 <= bytes.count else { break }
-            // Timestamp is currently unused by the decoder; skip it.
-            offset += 4
-            guard offset < bytes.count else { break }
-            let bus = Int(bytes[offset])
-            offset += 1
-            guard offset + 4 <= bytes.count else { break }
-            let addr = UInt32(bytes[offset])
-                | (UInt32(bytes[offset + 1]) << 8)
-                | (UInt32(bytes[offset + 2]) << 16)
-                | (UInt32(bytes[offset + 3]) << 24)
-            offset += 4
-            guard offset < bytes.count else { break }
-            let len = Int(bytes[offset])
-            offset += 1
-            guard offset + len <= bytes.count else { break }
-            bytes[offset..<(offset + len)].withUnsafeBufferPointer { buf in
-                bridge_add_can_frame(decoder, Int32(bus), addr, buf.baseAddress, Int32(len))
+        let decodedAny: Bool = payload.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> Bool in
+            let bytes = raw.bindMemory(to: UInt8.self)
+            guard let base = bytes.baseAddress else { return false }
+            let size = bytes.count
+            var any = false
+            if bytes[0] == Self.compactMark {
+                var offset = 1
+                while offset + 3 <= size {
+                    let h = Int(bytes[offset]) | (Int(bytes[offset + 1]) << 8)
+                    let len = Int(bytes[offset + 2])
+                    offset += 3
+                    guard len <= 8, offset + len <= size else { break }
+                    bridge_add_can_frame(decoder, Int32(h >> 11), UInt32(h & 0x7FF), base + offset, Int32(len))
+                    any = true
+                    offset += len
+                }
+                return any
             }
-            decodedAny = true
-            offset += len
+            let count = Int(bytes[0])
+            var offset = 1
+            for _ in 0..<count {
+                // Timestamp is unused by the decoder; skip it.
+                guard offset + 4 + 1 + 4 + 1 <= size else { break }
+                offset += 4
+                let bus = Int(bytes[offset])
+                offset += 1
+                let addr = UInt32(bytes[offset])
+                    | (UInt32(bytes[offset + 1]) << 8)
+                    | (UInt32(bytes[offset + 2]) << 16)
+                    | (UInt32(bytes[offset + 3]) << 24)
+                offset += 4
+                let len = Int(bytes[offset])
+                offset += 1
+                guard offset + len <= size else { break }
+                bridge_add_can_frame(decoder, Int32(bus), addr, base + offset, Int32(len))
+                any = true
+                offset += len
+            }
+            return any
         }
         guard decodedAny else { return }
         bridge_finish_can_packet(decoder, &state)
@@ -121,10 +134,15 @@ final class DashKitDataSource: IDataSource {
         guard now - lastEmit >= Self.emitInterval else { return }
         lastEmit = now
         let carState = CarState(from: state)
-        // The Preheat button follows the DashKit when it reports its state (reconnect, app restart, gesture).
+        // The Preheat button follows the DashKit when it reports its state (reconnect, app restart, gesture). Only
+        // hop to the main thread when the report changes, or once a second to correct a toggle the DashKit refused.
         if carState.dashkitPreheat >= 0 {
             let on = carState.dashkitPreheat > 0
-            DispatchQueue.main.async { if ControlsState.shared.preheatOn != on { ControlsState.shared.preheatOn = on } }
+            if on != lastPreheat || now - lastPreheatSync >= 1 {
+                lastPreheat = on
+                lastPreheatSync = now
+                DispatchQueue.main.async { if ControlsState.shared.preheatOn != on { ControlsState.shared.preheatOn = on } }
+            }
         }
         continuation?.yield(carState)
     }
@@ -190,6 +208,12 @@ extension DashKitDataSource: DashKitGattListener {
         }
         print("[DashKitDataSource] writing the CAN filter (\(length) bytes)")
         peripheral.writeValue(Data(buffer[0..<length]), for: filter, type: .withResponse)
+        // Compact packets: 11 bytes a frame instead of 18 (no timestamp). Firmware without it rejects the write and
+        // keeps the original format, which parseAndEmit still reads.
+        if let control = service.characteristics?
+            .first(where: { $0.uuid == DashKitGatt.controlCharacteristic }) {
+            peripheral.writeValue(Data([UInt8(VehicleControl.cmdCompact), 1, 0]), for: control, type: .withResponse)
+        }
     }
 }
 

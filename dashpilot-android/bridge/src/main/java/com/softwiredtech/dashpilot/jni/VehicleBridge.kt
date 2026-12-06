@@ -15,4 +15,7 @@ class VehicleBridge {
     external fun nativeDestroyVehicleDecoder(decoderHandle: Long)
     // DashKit CAN filter payload: the (bus, id) list this decoder's mapper reads.
     external fun nativeCanFilterPayload(decoderHandle: Long): ByteArray
+
+    // The background subset of nativeCanFilterPayload (see isBackgroundMessage in can_subscriptions.h).
+    external fun nativeBackgroundCanFilterPayload(decoderHandle: Long): ByteArray
 }

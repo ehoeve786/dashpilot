@@ -141,6 +141,17 @@ public:
         return std::chrono::steady_clock::now() - seen->second <= maxAge;
     }
 
+    // The DBC name of a message on a bus, or "" if none of that bus's DBCs has it.
+    std::string messageName(int bus, uint32_t address) const {
+        for (const auto& [busIdx, dbc] : busDbcFiles_) {
+            if ((busIdx & 3) != (bus & 3)) continue;
+            const auto& msgs = dbc->getMessages();
+            auto it = msgs.find(address);
+            if (it != msgs.end()) return it->second.name;
+        }
+        return "";
+    }
+
     // Subscription discovery (see car/can_subscriptions.h): between begin and
     // end, every message a get()/getRaw() resolves in the DBC is remembered,
     // whether or not a frame for it has arrived. Returns (bus, address) pairs

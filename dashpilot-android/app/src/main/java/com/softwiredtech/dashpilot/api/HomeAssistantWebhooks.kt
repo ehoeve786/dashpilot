@@ -23,7 +23,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Home Assistant webhooks: set up in Commands > Controls (Home Assistant section), then offered as actions for
- * 3- and 4-finger taps in Commands > Multi-touch. A binding's control id is "ha:<hook id>".
+ * 3-, 4- and 5-finger taps in Commands > Multi-touch. A binding's control id is "ha:<hook id>".
  *
  * A Home Assistant webhook trigger URL (https://<host>/api/webhook/<id>) is a bearer secret: anyone holding it can
  * fire the automation. So the URL is:
@@ -42,8 +42,8 @@ object HomeAssistantWebhooks {
     /** The single-webhook binding id used by the first build; migrated to a named hook on load. */
     const val LEGACY_CONTROL_ID = "home_assistant"
 
-    /** Finger counts that can call a webhook. 5 is left off: a 5-finger hold is the DashKit's factory reset. */
-    val FINGER_COUNTS = 3..4
+    /** Finger counts that can call a webhook. A 5-finger hold long enough is also the DashKit's factory reset. */
+    val FINGER_COUNTS = 3..5
 
     private const val TAG = "HAWebhook"
     private const val PREFS = "ha_webhooks"

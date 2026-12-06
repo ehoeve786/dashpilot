@@ -1160,50 +1160,69 @@ function finishTrip(c, now) {
   store('sportLast', JSON.stringify(Last));
 }
 
+// Records from the app, cached by their JSON text; null when the app does not send them (iOS, an older app).
+let recText = '', recObj = null;
+function nativeRecords(c) {
+  const t = c.sportRecords;
+  if (typeof t !== 'string' || !t) return null;
+  if (t !== recText) { try { recObj = JSON.parse(t); recText = t; } catch (_) { return null; } }
+  return recObj && recObj.v === 1 ? recObj : null;
+}
+
 function updateMode(c, soc, rangeKm) {
   const mode = num(c.chargeStatus, 0) === 3 ? 'charging' : isParked(c) ? 'parked' : 'drive';
   const now = Date.now();
-  // A trip whose odometer went backwards, or further than 300 km/h since it started, began on another car's
-  // odometer (the demo's, kept in storage or still on screen when the DashKit connected): start a new one.
-  if (Trip && Trip.odo && odoKm(c) > 0) {
-    const km = odoKm(c) - Trip.odo;
-    if (km < -0.5 || km > (now - Trip.t0) / 3600000 * 300 + 1) Trip = null;
-  }
-  // A real frame with the pack's energy in it: page load or a change.
-  if (c.chargeStatus !== undefined && num(c.fullPackEnergy, 0) > 0 && (!Mode.ready || mode !== Mode.now)) {
-    const load = !Mode.ready;
-    Mode.ready = true;
-    // A trip ends when the drive does. On page load a stored trip goes on only while still driving and saved in the last
-    // 10 min (a swipe rebuilds the page); otherwise it ended while the page was closed, and still becomes LAST TRIP.
-    if (Trip && (load ? mode !== 'drive' || now - Trip.last > 600000 : Mode.now === 'drive')) { Trip.done = true; Trip.cold = load; }
-    // A new park or charge starts on a change; on page load the stored one goes on.
-    if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
-    if (mode === 'charging' && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues the session
+  // The app keeps the trip, park and last-trip records itself (getSportRecords, Android): use them, so they are right
+  // even for what happened while the dash was closed. The charge session stays the page's own.
+  const rec = nativeRecords(c);
+  if (rec) {
+    Trip = rec.trip; Park = rec.park; Last = rec.last;
+    Mode.ready = true; Mode.at = now;
+    if (mode === 'charging' && num(c.fullPackEnergy, 0) > 0 && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues
       Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
-  }
-  // The stored park goes on across a page load only if the car has not moved since: the dash may have been closed (or
-  // another dashboard shown) for a whole drive. The odometer can arrive after the first frame; take it then.
-  if (mode === 'parked' && Park && Mode.ready && odoKm(c) > 0) {
-    if (!Park.odo) { Park.odo = odoKm(c); store('sportPark', JSON.stringify(Park)); }
-    else if (Math.abs(odoKm(c) - Park.odo) > 0.5) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
-  }
-  // The odometer can arrive after the first frame: an ended trip is recorded once it is in.
-  if (Trip && Trip.done && odoKm(c) > 0) { finishTrip(c, now); Trip = null; store('sportTrip', ''); }
-  if (mode === 'drive' && !Trip && odoKm(c) > 0 && num(c.fullPackEnergy, 0) > 0)
-    Trip = { t0: now, odo: odoKm(c), nom: num(c.nominalEnergyRemaining, 0), p: null, last: 0, mov: 0, eng: 0 };
-  // Seconds moving, and of those with the car driving itself: openpilot while a comma is connected, else Tesla's own
-  // TACC, Autosteer or FSD (DAS_autopilotState does not tell Autosteer and FSD apart).
-  if (mode === 'drive' && Trip && !Trip.done) {
-    const dt = Mode.at ? clamp((now - Mode.at) / 1000, 0, 1) : 0;
-    const on = c.commaConnected ? c.selfdriveActive : c.autosteerActive || c.adasOn;
-    if (num(c.egoSpeed, 0) > 1) { Trip.mov = (Trip.mov || 0) + dt; if (on) Trip.eng = (Trip.eng || 0) + dt; }
-  }
-  Mode.at = now;
-  if (mode === 'drive' && Trip && !Trip.p && WHEELS.every((w) => psi(c, w) > 0))
-    Trip.p = Object.fromEntries(WHEELS.map((w) => [w, psi(c, w)]));
-  if (mode === 'drive' && Trip && !Trip.done && now - Trip.last > 30000) {
-    Object.assign(Trip, { last: now, lastOdo: odoKm(c), lastNom: num(c.nominalEnergyRemaining, 0) });
-    store('sportTrip', JSON.stringify(Trip));
+  } else {
+    // A trip whose odometer went backwards, or further than 300 km/h since it started, began on another car's
+    // odometer (the demo's, kept in storage or still on screen when the DashKit connected): start a new one.
+    if (Trip && Trip.odo && odoKm(c) > 0) {
+      const km = odoKm(c) - Trip.odo;
+      if (km < -0.5 || km > (now - Trip.t0) / 3600000 * 300 + 1) Trip = null;
+    }
+    // A real frame with the pack's energy in it: page load or a change.
+    if (c.chargeStatus !== undefined && num(c.fullPackEnergy, 0) > 0 && (!Mode.ready || mode !== Mode.now)) {
+      const load = !Mode.ready;
+      Mode.ready = true;
+      // A trip ends when the drive does. On page load a stored trip goes on only while still driving and saved in the last
+      // 10 min (a swipe rebuilds the page); otherwise it ended while the page was closed, and still becomes LAST TRIP.
+      if (Trip && (load ? mode !== 'drive' || now - Trip.last > 600000 : Mode.now === 'drive')) { Trip.done = true; Trip.cold = load; }
+      // A new park or charge starts on a change; on page load the stored one goes on.
+      if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
+      if (mode === 'charging' && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues the session
+        Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
+    }
+    // The stored park goes on across a page load only if the car has not moved since: the dash may have been closed (or
+    // another dashboard shown) for a whole drive. The odometer can arrive after the first frame; take it then.
+    if (mode === 'parked' && Park && Mode.ready && odoKm(c) > 0) {
+      if (!Park.odo) { Park.odo = odoKm(c); store('sportPark', JSON.stringify(Park)); }
+      else if (Math.abs(odoKm(c) - Park.odo) > 0.5) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
+    }
+    // The odometer can arrive after the first frame: an ended trip is recorded once it is in.
+    if (Trip && Trip.done && odoKm(c) > 0) { finishTrip(c, now); Trip = null; store('sportTrip', ''); }
+    if (mode === 'drive' && !Trip && odoKm(c) > 0 && num(c.fullPackEnergy, 0) > 0)
+      Trip = { t0: now, odo: odoKm(c), nom: num(c.nominalEnergyRemaining, 0), p: null, last: 0, mov: 0, eng: 0 };
+    // Seconds moving, and of those with the car driving itself: openpilot while a comma is connected, else Tesla's own
+    // TACC, Autosteer or FSD (DAS_autopilotState does not tell Autosteer and FSD apart).
+    if (mode === 'drive' && Trip && !Trip.done) {
+      const dt = Mode.at ? clamp((now - Mode.at) / 1000, 0, 1) : 0;
+      const on = c.commaConnected ? c.selfdriveActive : c.autosteerActive || c.adasOn;
+      if (num(c.egoSpeed, 0) > 1) { Trip.mov = (Trip.mov || 0) + dt; if (on) Trip.eng = (Trip.eng || 0) + dt; }
+    }
+    Mode.at = now;
+    if (mode === 'drive' && Trip && !Trip.p && WHEELS.every((w) => psi(c, w) > 0))
+      Trip.p = Object.fromEntries(WHEELS.map((w) => [w, psi(c, w)]));
+    if (mode === 'drive' && Trip && !Trip.done && now - Trip.last > 30000) {
+      Object.assign(Trip, { last: now, lastOdo: odoKm(c), lastNom: num(c.nominalEnergyRemaining, 0) });
+      store('sportTrip', JSON.stringify(Trip));
+    }
   }
   if (mode === Mode.now) return;
   Mode.now = mode;
@@ -1796,7 +1815,7 @@ NATIVE_KEYS.push('cellVoltMin', 'cellVoltMax', 'coolantBatIn', 'outsideTemp', 'c
 window.onCarStateUpdate = function () {
   // One call for every value; an app without it gets them a getter at a time.
   const json = readNative('getStateJson', null);
-  if (json) { receiveMessage(JSON.parse(json)); return; }
+  if (json) { const st = JSON.parse(json); st.sportRecords = readNative('getSportRecords', ''); receiveMessage(st); return; }
   const s = {};
   for (const k of NATIVE_KEYS) s[k] = readNative('get' + k[0].toUpperCase() + k.slice(1), undefined);
   s.adasOn = readNative('isAdasOn', false);
@@ -1808,6 +1827,7 @@ window.onCarStateUpdate = function () {
   s.chargeStationLimited = readNative('isChargeStationLimited', false);
   s.changingLane = readNative('isChangingLane', false);
   s.isImperial = readNative('isImperial', false);
+  s.sportRecords = readNative('getSportRecords', '');
   receiveMessage(s);
 };
 window.receiveMessage = receiveMessage;

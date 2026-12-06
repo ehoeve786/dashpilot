@@ -40,7 +40,10 @@ interface GattListener {
 class BleConnectionException(message: String) : Exception(message)
 
 @SuppressLint("MissingPermission")
-class DashKitBleManager(internal val context: Context) {
+class DashKitBleManager(context: Context) {
+    // The app context, whatever is passed: the manager lives as long as the connection, longer than any Activity,
+    // and registers its bond receiver on this context.
+    internal val context: Context = context.applicationContext
 
     companion object {
         private const val TAG = "DashKitBleManager"
@@ -55,6 +58,8 @@ class DashKitBleManager(internal val context: Context) {
         private const val SCAN_TIMEOUT_MS = 15_000L
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val RETRY_DELAY_MS = 2_000L
+        private const val REWAIT_DELAY_MS = 10_000L
+        private const val LOW_POWER_AFTER_CONNECT_MS = 5_000L
 
         // A drop this soon after reaching Connected is treated as a setup
         // failure rather than a mid-session loss. Encryption is only initiated
@@ -110,6 +115,15 @@ class DashKitBleManager(internal val context: Context) {
     @Volatile
     private var pendingGatt: BluetoothGatt? = null
 
+    // Background wait: when the scans give up while the app runs in the background (keepAliveInBackground), the
+    // manager does not fail. It hands the reconnect to Android instead: connectGatt(autoConnect = true) on the
+    // DashKit last connected, which waits without scanning, at low power, for as long as it takes (the car out of
+    // range, the DashKit off). State is Disconnected while waiting; it reconnects when the DashKit is back.
+    @Volatile
+    private var lastDevice: BluetoothDevice? = null
+    @Volatile
+    private var waitingInBackground = false
+
     // Scan+connect cycles used so far for the current connection intent.
     // Reset on connect(), on a successful connection, and when starting an
     // auto-reconnect after an unexpected drop.
@@ -153,7 +167,7 @@ class DashKitBleManager(internal val context: Context) {
     // Keepalive: reschedules itself while Connected and in the foreground.
     private val pingRunnable = object : Runnable {
         override fun run() {
-            if (!appInForeground || _connectionState.value != ConnectionStatus.Connected) return
+            if (!(appInForeground || keepAliveInBackground) || _connectionState.value != ConnectionStatus.Connected) return
             if (!suppressPings) {
                 VehicleControl.sendPing(this@DashKitBleManager)
             }
@@ -166,8 +180,15 @@ class DashKitBleManager(internal val context: Context) {
     @Volatile
     private var appInForeground = true
 
+    // Set while DashKitLinkService keeps the app running: the session (pings, auto-reconnect) carries on in the
+    // background, holding the DashKit slot, so the Sport records keep up while the app is closed.
+    @Volatile
+    var keepAliveInBackground = false
+
     fun onAppForegrounded() {
         appInForeground = true
+        // Back on screen: the dash wants every frame promptly.
+        gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
         if (_connectionState.value == ConnectionStatus.Connected) {
             handler.removeCallbacks(pingRunnable)
             handler.post(pingRunnable)
@@ -176,8 +197,18 @@ class DashKitBleManager(internal val context: Context) {
 
     fun onAppBackgrounded() {
         appInForeground = false
-        handler.removeCallbacks(pingRunnable)
+        if (!keepAliveInBackground) handler.removeCallbacks(pingRunnable)
+        else lowPowerIfBackground()
     }
+
+    // In the background only a few CAN ids flow (DashKitDataSource's background filter), so the link can use the
+    // longest connection interval: the radio wakes about 10 times a second instead of about 130.
+    private fun lowPowerIfBackground() {
+        if (!appInForeground && keepAliveInBackground) {
+            gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER)
+        }
+    }
+    private val lowPowerRunnable = Runnable { lowPowerIfBackground() }
 
     private val retryRunnable = Runnable {
         if (!userInitiatedDisconnect && _connectionState.value == ConnectionStatus.Connecting) {
@@ -210,11 +241,36 @@ class DashKitBleManager(internal val context: Context) {
             handler.postDelayed(retryRunnable, RETRY_DELAY_MS)
             return
         }
+        if (keepAliveInBackground && !appInForeground && lastDevice != null) {
+            Log.d(TAG, "$errorMessage; waiting in the background for DashKit to come back")
+            crashlytics.log("BLE: scans gave up in the background; waiting with autoConnect")
+            waitForDashKit()
+            return
+        }
         crashlytics.recordException(
             BleConnectionException("$errorMessage (after $attemptCount attempts)")
         )
         _connectionState.value = ConnectionStatus.Error(errorMessage)
         forEachListener { it.onDisconnected() }
+    }
+
+    private fun waitForDashKit() {
+        val device = lastDevice ?: return
+        if (userInitiatedDisconnect || gatt != null) return
+        stopScan()
+        handler.removeCallbacks(retryRunnable)
+        handler.removeCallbacks(connectTimeoutRunnable)
+        pendingGatt?.let { try { it.close() } catch (_: Exception) {} }
+        waitingInBackground = true
+        _connectionState.value = ConnectionStatus.Disconnected
+        forEachListener { it.onDisconnected() }
+        // No connect timeout: an autoConnect attempt is meant to wait indefinitely.
+        pendingGatt = device.connectGatt(context, true, gattCallback, BluetoothDevice.TRANSPORT_LE)
+    }
+
+    // An autoConnect wait that ended without connecting (Bluetooth restarted, status 133): wait again shortly.
+    private val rewaitRunnable = Runnable {
+        if (waitingInBackground && pendingGatt == null && gatt == null) waitForDashKit()
     }
 
     // DashKit uses "Just Works" pairing. Android must bond before it can touch
@@ -301,6 +357,14 @@ class DashKitBleManager(internal val context: Context) {
                 }
                 handler.removeCallbacks(connectTimeoutRunnable)
                 pendingGatt = null
+                if (waitingInBackground) {
+                    // The DashKit is back: the normal bond / discovery sequence follows, with a fresh retry budget.
+                    waitingInBackground = false
+                    attemptCount = 0
+                    _connectionState.value = ConnectionStatus.Connecting
+                    crashlytics.log("BLE: DashKit back in range; reconnecting")
+                }
+                lastDevice = g.device
                 Log.d(TAG, "Connected to GATT server")
                 crashlytics.log("BLE: GATT connected (bondState=${g.device.bondState})")
                 gatt = g
@@ -339,6 +403,11 @@ class DashKitBleManager(internal val context: Context) {
                 if (wasPending) {
                     handler.removeCallbacks(connectTimeoutRunnable)
                     pendingGatt = null
+                }
+                if (wasPending && waitingInBackground) {
+                    try { g.close() } catch (_: Exception) {}
+                    handler.postDelayed(rewaitRunnable, REWAIT_DELAY_MS)
+                    return
                 }
                 if (!wasPending && g !== gatt) {
                     // A client we already abandoned or closed; nothing to do
@@ -383,7 +452,7 @@ class DashKitBleManager(internal val context: Context) {
                         forEachListener { it.onDisconnected() }
                         return
                     }
-                    if (!appInForeground) {
+                    if (!appInForeground && !keepAliveInBackground) {
                         // Likely our own keepalive eviction; reconnecting from
                         // the background would squat on the slot without
                         // pinging. Foregrounding restores the session.
@@ -470,6 +539,10 @@ class DashKitBleManager(internal val context: Context) {
             // one arrives.
             handler.removeCallbacks(pingRunnable)
             handler.post(pingRunnable)
+            // Connected while in the background (a reconnect): drop to low power once the subscriptions and the
+            // CAN filter writes are through.
+            handler.removeCallbacks(lowPowerRunnable)
+            handler.postDelayed(lowPowerRunnable, LOW_POWER_AFTER_CONNECT_MS)
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
@@ -550,6 +623,7 @@ class DashKitBleManager(internal val context: Context) {
         if (_connectionState.value == ConnectionStatus.Connected ||
             _connectionState.value == ConnectionStatus.Connecting) return
         _connectionState.value = ConnectionStatus.Connecting
+        waitingInBackground = false
         attemptCount = 0
         quickDropCount = 0
         bondResetDone = false
@@ -580,6 +654,7 @@ class DashKitBleManager(internal val context: Context) {
 
     fun disconnect() {
         userInitiatedDisconnect = true
+        waitingInBackground = false
         // Drops pending timeouts, scheduled retries and the discovery delay.
         handler.removeCallbacksAndMessages(null)
         stopScan()
@@ -622,8 +697,9 @@ class DashKitBleManager(internal val context: Context) {
             _connectionState.value = ConnectionStatus.Error(context.getString(R.string.ble_scanner_unavailable))
             return
         }
+        // Foreground: find the DashKit at once. Background reconnect: a quarter of the radio time.
         val settings = ScanSettings.Builder()
-            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .setScanMode(if (appInForeground) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_BALANCED)
             .build()
         // Filter on the device name: filtered scans are exempt from most of
         // Android's unfiltered-scan restrictions (screen-off suspension and

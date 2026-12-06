@@ -19,6 +19,7 @@ import com.softwiredtech.dashpilot.datamodel.dash.DASH_PREFS_NAME
 import com.softwiredtech.dashpilot.datamodel.dash.getAutoStartDrive
 import com.softwiredtech.dashpilot.datamodel.dash.setAutoStartDrive
 import com.softwiredtech.dashpilot.navigation.AutoStartDriveGate
+import com.softwiredtech.dashpilot.datamodel.dash.CarState
 import com.softwiredtech.dashpilot.datamodel.dash.DashState
 import com.softwiredtech.dashpilot.datamodel.dash.DisplaySettings
 import com.softwiredtech.dashpilot.datamodel.dash.PREF_ALWAYS_ON_BLIND_SPOT_MONITOR
@@ -78,18 +79,25 @@ import com.softwiredtech.dashpilot.datasource.DemoDataSource
 import com.softwiredtech.dashpilot.datasource.WebsocketDataSource
 import com.softwiredtech.dashpilot.ble.VehicleControl
 import com.softwiredtech.dashpilot.jni.VehicleBridge
+import com.softwiredtech.dashpilot.datamodel.dash.SportRecords
+import com.softwiredtech.dashpilot.service.DashKitLinkService
 import com.softwiredtech.dashpilot.vehicle.CanFrameDecoder
 import com.softwiredtech.dashpilot.vehicle.VehicleProfileLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -168,7 +176,7 @@ class ConnectionViewModel : ViewModel() {
     private val _fingerActions = MutableStateFlow<Map<Int, String>>(emptyMap())
     val fingerActions = _fingerActions.asStateFlow()
 
-    // Home Assistant webhooks (Commands > Controls), offered as 3- and 4-finger tap actions.
+    // Home Assistant webhooks (Commands > Controls), offered as 3-, 4- and 5-finger tap actions.
     private val _haWebhooks = MutableStateFlow<List<HomeAssistantWebhooks.Hook>>(emptyList())
     val haWebhooks = _haWebhooks.asStateFlow()
 
@@ -329,10 +337,10 @@ class ConnectionViewModel : ViewModel() {
         setFingerAction(context, fingers, null)
     }
 
-    private suspend fun watchHomeAssistantTaps(appContext: Context, ds: IDataSource) {
+    private suspend fun watchHomeAssistantTaps(appContext: Context, ds: IDataSource, messages: Flow<CarState>) {
         var lastSeq: Int? = null
         var lastFiredAt = 0L
-        ds.incomingMessages.collect { state ->
+        messages.collect { state ->
             if (_dataSource.value !== ds) return@collect
             val seq = state.gestureSeq
             val previous = lastSeq
@@ -460,6 +468,9 @@ class ConnectionViewModel : ViewModel() {
     private fun phoneBatteryFlow(context: Context): Flow<Int> = flow {
         val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         while (true) {
+            // Only the dash shows it: off screen the loop waits here instead of waking every 30 s (the dash state is
+            // collected eagerly, so the flow itself never stops).
+            _inForeground.first { it }
             val level = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
             emit(level)
             delay(30_000)
@@ -499,6 +510,11 @@ class ConnectionViewModel : ViewModel() {
         lastServerAddress = manualServerAddress
 
         _connectionStatus.value = ConnectionStatus.Connecting
+        // The session outlives the Activity it was started from (rebuilt on a dark-mode, language or font change), so
+        // nothing below may hold it. Swap it for the app context before the launch: a coroutine keeps every variable
+        // its block mentions for as long as it runs, so converting inside the block would still pin the Activity.
+        val context = context.applicationContext
+        appContext = context
         connectionJob = viewModelScope.launch(Dispatchers.IO) {
             val vehicleName = "tesla" // TODO: make configurable via UI
             val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
@@ -514,6 +530,10 @@ class ConnectionViewModel : ViewModel() {
                 DataSourceType.DASHKIT -> {
                     val manager = DashKitBleManager(context)
                     _bleManager.value = manager
+                    // The session carries on while the app is closed: DashKitLinkService keeps the process in the
+                    // foreground, and the manager keeps pinging and reconnecting in the background.
+                    manager.keepAliveInBackground = true
+                    DashKitLinkService.start(context.applicationContext)
                     launch {
                         var bleStarted = false
                         manager.connectionState.collect { st ->
@@ -523,22 +543,28 @@ class ConnectionViewModel : ViewModel() {
                             } else if (!bleStarted) {
                                 return@collect
                             }
+                            // Given up (DashKit not found, refused): stop running in the background until the app
+                            // is opened again, rather than scanning for a car that is not there.
+                            if (st is ConnectionStatus.Error) DashKitLinkService.stop(context.applicationContext)
+                            DashKitLinkService.setStatus(context.applicationContext, st)
                             if (st !is ConnectionStatus.Connected && _connectionStatus.value != st) {
                                 _connectionStatus.value = st
                             }
                         }
                     }
                     val decoder = CanFrameDecoder(bridge, profile)
-                    DashKitDataSource(manager, decoder)
+                    DashKitDataSource(manager, decoder).also { it.setBackground(!_inForeground.value) }
                 }
                 DataSourceType.WEBSOCKET -> WebsocketDataSource()
                 else -> DemoDataSource()
             }
 
             _dataSource.value = ds
+            // One upstream for every reader below: each collection of incomingMessages runs its own throttle.
+            val messages = ds.incomingMessages.shareIn(this, SharingStarted.WhileSubscribed(), replay = 1)
 
             launch {
-                ds.incomingMessages
+                messages
                     .map { it.vin }
                     .filter { it.isNotEmpty() }
                     .distinctUntilChanged()
@@ -547,7 +573,14 @@ class ConnectionViewModel : ViewModel() {
 
             // Multi-finger taps bound to Home Assistant: the bridge counts each completed 3-5 finger tap
             // (gestureSeq); the DashKit's own slot for that count is cleared, so only the app acts on it.
-            launch { watchHomeAssistantTaps(context.applicationContext, ds) }
+            launch { watchHomeAssistantTaps(context.applicationContext, ds, messages) }
+
+            // Sport trip / park / last-trip records, kept by the app so they stay right while the dash is not on
+            // screen. Only a real car: the demo's odometer would start trips of its own.
+            if (dataSourceType == DataSourceType.DASHKIT) launch {
+                val records = SportRecords.get(context)
+                messages.collect { if (_dataSource.value === ds) records.update(it, System.currentTimeMillis()) }
+            }
 
             _displaySettings.value = DisplaySettings(
                 showPhoneBattery = prefs.getBoolean(PREF_SHOW_PHONE_BATTERY, DEFAULT_SHOW_PHONE_BATTERY),
@@ -560,8 +593,12 @@ class ConnectionViewModel : ViewModel() {
                 darkModeBackgroundGray = prefs.getInt(PREF_DARK_MODE_BACKGROUND_GRAY, DEFAULT_DARK_MODE_BACKGROUND_GRAY),
             )
 
+            // The dashboard state only feeds the screen: while the app is in the background nothing is built
+            // (the records, Home Assistant taps and connection status read messages directly).
+            @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+            val onScreen = _inForeground.flatMapLatest { if (it) messages else emptyFlow() }
             val combined = combine(
-                ds.incomingMessages,
+                onScreen,
                 phoneBatteryFlow(context),
                 _displaySettings,
                 _speedCameraDistance
@@ -584,7 +621,7 @@ class ConnectionViewModel : ViewModel() {
             )
 
             launch(Dispatchers.IO) { ds.connect(manualServerAddress) }
-            ds.incomingMessages.collect {
+            messages.collect {
                 if (_dataSource.value !== ds ||
                     _connectionStatus.value == ConnectionStatus.Connected ||
                     (dataSourceType == DataSourceType.DASHKIT &&
@@ -646,13 +683,31 @@ class ConnectionViewModel : ViewModel() {
         _displaySettings.value = settings
     }
 
+    // Called from MainActivity.onCreate, again on every Activity rebuild; this ViewModel outlives those, so bind once.
+    private var speedCameraBound = false
+
     fun bindSpeedCamera(flow: StateFlow<Pair<*, Int>?>) {
+        if (speedCameraBound) return
+        speedCameraBound = true
         viewModelScope.launch {
             flow.collect { _speedCameraDistance.value = it?.second ?: -1 }
         }
     }
 
+    // Whether the app is on screen (onStart / onStop): the background runs a lighter session.
+    private val _inForeground = MutableStateFlow(true)
+
+    // Application context of the current session, to stop DashKitLinkService when it ends.
+    private var appContext: Context? = null
+
+    override fun onCleared() {
+        // The activity is finishing (swiped from Recents, or closed with Back): end the session and the service.
+        teardownConnection()
+        super.onCleared()
+    }
+
     private fun teardownConnection() {
+        appContext?.let { DashKitLinkService.stop(it) }
         connectionJob?.cancel()
         connectionJob = null
         _dataSource.value?.disconnect()
@@ -676,6 +731,8 @@ class ConnectionViewModel : ViewModel() {
     }
 
     fun onAppForegrounded(context: Context, hasBlePermission: Boolean) {
+        _inForeground.value = true
+        (_dataSource.value as? DashKitDataSource)?.setBackground(false)
         // Restart the keepalive before the firmware's timeout evicts a
         // surviving link.
         _bleManager.value?.onAppForegrounded()
@@ -724,6 +781,8 @@ class ConnectionViewModel : ViewModel() {
     }
 
     fun onAppBackgrounded() {
+        _inForeground.value = false
+        (_dataSource.value as? DashKitDataSource)?.setBackground(true)
         _bleManager.value?.onAppBackgrounded()
     }
 

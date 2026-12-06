@@ -162,6 +162,45 @@ void probing_does_not_disturb_decoding() {
     CHECK(probeCanSubscriptions(rig.cp, probe2) == first);
 }
 
+// While the app runs in the background it narrows the filter to what the Sport records and Home Assistant taps read
+// (isBackgroundMessage). Checked on the legacy Model Y's own per-bus DBCs, as config_dashkit.json loads them.
+void background_filter_keeps_only_what_the_records_need() {
+    CANParsers cp;
+    cp.addBus(0, readFile(std::string(DBC_DIR) + "/tesla_legacy_model_y_chassis.dbc"));
+    cp.addBus(1, readFile(std::string(DBC_DIR) + "/tesla_legacy_model_y_vehicle.dbc"));
+    cp.addBus(2, readFile(std::string(DBC_DIR) + "/tesla_legacy_model_y_party.dbc"));
+    cp.addBus(3, readFile(std::string(DBC_DIR) + "/tesla_legacy_model_y_party.dbc"));
+    cp.buildCache();
+    TeslaDashKitMapper probe;
+    Subs all = probeCanSubscriptions(cp, probe);
+    Subs bg;
+    std::map<std::string, int> names;
+    for (const auto& s : all) {
+        const std::string n = cp.messageName(s.first, s.second);
+        if (isBackgroundMessage(n)) { bg.push_back(s); names[n] = s.first; }
+    }
+    for (const char* m : {"DI_systemStatus", "DI_speed", "DAS_status", "DAS_status2", "UI_status2"}) {
+        CHECK(names.count(m) && names[m] == 0);
+    }
+    for (const char* m : {"DI_odometerStatus", "BMS_energyStatus", "BMS_status", "VCSEC_TPMSData", "COMMA_status"}) {
+        CHECK(names.count(m) && names[m] == 1);
+    }
+    CHECK(names.count("UI_range") || names.count("UI_rangeSOC"));
+    CHECK(names.count("DI_locStatus"));                             // the cruise stalk, with a comma connected
+    CHECK(!names.count("VCLEFT_doorStatus") && !names.count("UI_hvacRequest") && !names.count("DAS_carLog"));
+    CHECK(bg.size() * 2 < all.size());                              // well under half the ids
+    CHECK(!encodeCanFilter(bg).empty());
+    std::printf("background filter: %zu of %zu ids\n", bg.size(), all.size());
+
+    // Juniper: the same names resolve in its single DBC.
+    Rig j("new_gen_juniper.dbc");
+    TeslaJuniperMapper jm;
+    size_t kept = 0;
+    for (const auto& s : probeCanSubscriptions(j.cp, jm)) kept += isBackgroundMessage(j.cp.messageName(s.first, s.second));
+    CHECK(kept >= 6);
+    CHECK(cp.messageName(0, 0x7FFF) == "");
+}
+
 void filter_wire_format() {
     // Per bus: [bus][count][id LE32]...
     Subs subs = {{0, 0x118}, {0, 0x129}, {1, 0x405}};
@@ -187,6 +226,7 @@ int main() {
     juniper_mapper_has_its_own_list();
     probing_does_not_disturb_decoding();
     filter_wire_format();
+    background_filter_keeps_only_what_the_records_need();
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

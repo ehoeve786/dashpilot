@@ -24,12 +24,20 @@ struct MultiTouchSection: View {
                 .foregroundColor(.dashTextMuted)
                 .font(.system(size: 13))
                 .padding(.leading, 4)
+            if connectionVM.haHooks.isEmpty {
+                Spacer().frame(height: 4)
+                Text("Add Home Assistant webhooks in Controls to use them here (3, 4 or 5 fingers).")
+                    .foregroundColor(.dashTextSubtle)
+                    .font(.system(size: 12))
+                    .padding(.leading, 4)
+            }
             Spacer().frame(height: 12)
 
             ForEach($fingerActions) { $action in
                 FingerActionRow(
                     action: $action,
                     fingerOptions: fingerOptions(for: action),
+                    haHooks: connectionVM.haHooks,
                     onRemove: { removeAction(action) }
                 )
                 Spacer().frame(height: 12)
@@ -41,7 +49,10 @@ struct MultiTouchSection: View {
                 }
             }
         }
-        .onAppear(perform: loadFingerActions)
+        .onAppear {
+            connectionVM.reloadHaWebhooks()
+            loadFingerActions()
+        }
         .onChange(of: fingerActions) { oldValue, newValue in
             saveFingerActions()
             pushChangedBindings(from: oldValue, to: newValue)
@@ -92,6 +103,8 @@ struct MultiTouchSection: View {
     }
 
     static func parseFingerActions(_ raw: String) -> [FingerAction] {
+        // A binding to a Home Assistant webhook (ha:<id>) stays while that webhook exists.
+        let hookControlIds = Set(HomeAssistantWebhooks.list().map { HomeAssistantWebhooks.controlId($0.id) })
         var seen = Set<Int>()
         var result: [FingerAction] = []
         for entry in raw.split(separator: ";") {
@@ -100,7 +113,7 @@ struct MultiTouchSection: View {
                   let fingers = Int(parts[0]),
                   fingerCounts.contains(fingers),
                   !seen.contains(fingers),
-                  controlById(String(parts[1])) != nil
+                  controlById(String(parts[1])) != nil || hookControlIds.contains(String(parts[1]))
             else { continue }
             seen.insert(fingers)
             result.append(FingerAction(fingerCount: fingers, controlId: String(parts[1])))
@@ -119,7 +132,23 @@ struct MultiTouchSection: View {
 private struct FingerActionRow: View {
     @Binding var action: FingerAction
     let fingerOptions: [Int]
+    let haHooks: [HomeAssistantWebhooks.Hook]
     let onRemove: () -> Void
+
+    /// Every control, then the saved Home Assistant webhooks (offered on 3 to 5 fingers).
+    private var actionOptions: [String] {
+        let hooks = HomeAssistantWebhooks.fingerCounts.contains(action.fingerCount)
+            ? haHooks.map { HomeAssistantWebhooks.controlId($0.id) } : []
+        return vehicleControls.map(\.id) + hooks
+    }
+
+    private func actionLabel(_ controlId: String) -> String {
+        if let hookId = HomeAssistantWebhooks.hookId(of: controlId) {
+            let label = haHooks.first { $0.id == hookId }?.label ?? ""
+            return label.isEmpty ? String(localized: "Home Assistant webhook") : String(localized: "Home Assistant: \(label)")
+        }
+        return controlById(controlId)?.label() ?? controlId
+    }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -140,10 +169,10 @@ private struct FingerActionRow: View {
                 .font(.system(size: 14))
 
             DropdownPicker(
-                selectedLabel: controlById(action.controlId)?.label() ?? action.controlId,
-                options: vehicleControls,
-                optionLabel: { $0.label() },
-                onSelect: { action.controlId = $0.id }
+                selectedLabel: actionLabel(action.controlId),
+                options: actionOptions,
+                optionLabel: actionLabel,
+                onSelect: { action.controlId = $0 }
             )
             .frame(maxWidth: .infinity, alignment: .leading)
 

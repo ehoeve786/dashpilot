@@ -3,7 +3,7 @@
     <string name="connection_device_ip">Device IP</string>
     <string name="setup_select_data_source">Select data source</string>
     <string name="setup_connect">Connect</string>
-    <string name="setup_connecting">Connecting…</string>
+    <string name="setup_connecting">Connecting</string>
     <string name="setup_cancel">Cancel</string>
     <string name="setup_disconnect">Disconnect</string>
     <string name="setup_next">Next</string>
@@ -62,7 +62,7 @@
     <string name="settings_section_firmware">Firmware</string>
     <string name="settings_firmware_update">Update DashKit Firmware</string>
     <string name="settings_firmware_scanning">Scanning for DashKit…</string>
-    <string name="settings_firmware_connecting">Connecting…</string>
+    <string name="settings_firmware_connecting">Connecting</string>
     <string name="settings_firmware_uploading">Uploading firmware… %1$d%%</string>
     <string name="settings_firmware_rebooting">Update complete! Rebooting DashKit…</string>
     <string name="settings_firmware_error">Update failed: %1$s</string>
@@ -299,16 +299,16 @@
     <string name="automations_ha_url_invalid">Use the https address ending in /api/webhook/ and the webhook ID.</string>
     <string name="automations_ha_save">Save</string>
     <string name="automations_ha_cancel">Cancel</string>
-    <string name="automations_ha_test">Test</string>
+    <string name="automations_ha_test">Send</string>
     <string name="automations_ha_replace">Replace URL</string>
     <string name="automations_ha_sent">Sent to Home Assistant</string>
     <string name="automations_ha_http_error">Home Assistant answered %1$d</string>
     <string name="automations_ha_failed">Could not reach Home Assistant</string>
     <string name="automations_ha_not_set">No webhook URL saved</string>
     <string name="automations_ha_action_named">Home Assistant: %1$s</string>
-    <string name="automations_ha_hint">Add Home Assistant webhooks in Controls to use them here (3 or 4 fingers).</string>
+    <string name="automations_ha_hint">Add Home Assistant webhooks in Controls to use them here (3, 4 or 5 fingers).</string>
     <string name="commands_ha_title">Home Assistant</string>
-    <string name="commands_ha_subtitle">Webhooks saved here can be bound to 3- or 4-finger taps in Multi-touch.</string>
+    <string name="commands_ha_subtitle">Webhooks saved here can be bound to 3-, 4- or 5-finger taps in Multi-touch.</string>
     <string name="commands_ha_add">Add webhook</string>
     <string name="commands_ha_unnamed">Unnamed webhook</string>
     <string name="commands_ha_edit">Edit</string>
@@ -410,4 +410,9 @@
 
     <!-- Navigation, dashboard gallery, and command categories -->
     <string name="dashboard_gallery_position">%1$d of %2$d</string>
+    <string name="link_service_channel">DashKit connection</string>
+    <string name="link_service_title">DashKit</string>
+    <string name="link_status_connected">Connected</string>
+    <string name="link_status_connecting">Connecting</string>
+    <string name="link_status_disconnected">Disconnected</string>
 </resources>

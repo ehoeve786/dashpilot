@@ -9,10 +9,11 @@ import com.softwiredtech.dashpilot.ble.VehicleControl
 import com.softwiredtech.dashpilot.datamodel.dash.CarState
 import com.softwiredtech.dashpilot.datamodel.dash.getDashKitControl
 import com.softwiredtech.dashpilot.vehicle.CanFrameDecoder
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flow
 import java.util.UUID
 
 @SuppressLint("MissingPermission")
@@ -27,15 +28,49 @@ class DashKitDataSource(
         private val CHAR_UUID = UUID.fromString("CADA0001-CA00-B1E0-B0D6-C000AA0100A1")
         // CAN filter (write): the (bus, id) list the DashKit forwards.
         private val FILTER_UUID = UUID.fromString("CADA0002-CA00-B1E0-B0D6-C000AA0100A1")
+        private const val FOREGROUND_PERIOD_MS = 40L
+        private const val BACKGROUND_PERIOD_MS = 250L
     }
 
     private val _incoming = MutableSharedFlow<CarState>(replay = 1)
-    @OptIn(FlowPreview::class)
-    override val incomingMessages: Flow<CarState> = _incoming.sample(40)
+
+    // At most one state per 40 ms on screen, 250 ms in the background (records and taps need no more). Unlike
+    // sample(), which ticks every period even with no data, this waits only after a state went out: with no frames
+    // (disconnected, waiting for the DashKit) the collector just suspends. Share it (ConnectionViewModel shareIn)
+    // rather than collecting it several times.
+    override val incomingMessages: Flow<CarState> = flow {
+        _incoming.conflate().collect {
+            emit(it)
+            delay(if (background) BACKGROUND_PERIOD_MS else FOREGROUND_PERIOD_MS)
+        }
+    }
 
     private var currentState = CarState()
 
     @Volatile private var wanted: Set<Long> = emptySet()  // bus shl 32 or id, for every id the mapper reads
+
+    // Two CAN filters: everything the mapper reads, and the background subset (isBackgroundMessage in
+    // can_subscriptions.h: what the Sport records and Home Assistant taps need). The app switches to the small one
+    // while it is not on screen, so the DashKit sends about a third of the ids: less radio time, less decoding.
+    @Volatile private var filterFull = ByteArray(0)
+    @Volatile private var filterBackground = ByteArray(0)
+    @Volatile private var filterSent = false
+    @Volatile private var background = false
+
+    /** The app went to the background (true) or came back (false): send the matching CAN filter. */
+    fun setBackground(bg: Boolean) {
+        if (background == bg) return
+        background = bg
+        if (filterSent) writeFilter()
+    }
+
+    private fun writeFilter() {
+        val small = background && filterBackground.isNotEmpty()
+        val payload = if (small) filterBackground else filterFull
+        if (payload.isEmpty()) return
+        Log.d(TAG, if (small) "Background CAN filter" else "Full CAN filter")
+        manager.writeCommandWithRetry(SERVICE_UUID, FILTER_UUID, payload, TAG, if (small) "background CAN filter" else "CAN filter")
+    }
 
     override fun connect(address: String) {
         manager.addGattListener(this)
@@ -81,8 +116,11 @@ class DashKitDataSource(
             return
         }
         wanted = filterIds(payload)
-        Log.d(TAG, "Subscribing to ${wanted.size} CAN ids")
-        manager.writeCommandWithRetry(SERVICE_UUID, FILTER_UUID, payload, TAG, "CAN filter")
+        filterFull = payload
+        filterBackground = decoder.backgroundCanFilterPayload()
+        Log.d(TAG, "Subscribing to ${wanted.size} CAN ids (${filterIds(filterBackground).size} in the background)")
+        filterSent = true
+        writeFilter()
         manager.writeCommandWithRetry(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
             VehicleControl.payload(VehicleControl.CMD_COMPACT, 1), TAG, "compact packets"

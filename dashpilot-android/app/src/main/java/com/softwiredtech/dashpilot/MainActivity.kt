@@ -57,6 +57,7 @@ import com.softwiredtech.dashpilot.ble.FirmwareUpdateManager
 import com.softwiredtech.dashpilot.ble.TeslaStatusSource
 import com.softwiredtech.dashpilot.datamodel.dash.DashboardType
 import com.softwiredtech.dashpilot.datamodel.dash.ManifestLoader
+import com.softwiredtech.dashpilot.datamodel.dash.DASH_PREFS_NAME
 import com.softwiredtech.dashpilot.datamodel.dash.availableDashboards
 import com.softwiredtech.dashpilot.datamodel.dash.getSelectedDashboard
 import com.softwiredtech.dashpilot.datamodel.dash.setOnboardingCompleted
@@ -87,6 +88,8 @@ import com.softwiredtech.dashpilot.ui.tesla.TeslaEnrollFlow
 import com.softwiredtech.dashpilot.ui.theme.DashPilotTheme
 import com.softwiredtech.dashpilot.viewmodel.ConnectionViewModel
 import com.softwiredtech.dashpilot.viewmodel.SpeedCameraViewModel
+
+private const val PREF_ASKED_NOTIFICATIONS = "asked_notification_permission"
 
 class MainActivity : ComponentActivity() {
     // Activity-owned: all tabs and live dashboards share this connection and its state.
@@ -122,6 +125,24 @@ class MainActivity : ComponentActivity() {
             speedCameraVM.startUpdating(this)
         }
         connectionVM.runStartupDiscovery(this, hasBluetoothPermission())
+        askNotificationPermissionOnce()
+    }
+
+    // The DashKit background service shows an ongoing notification; without this permission (Android 13+) the
+    // service still runs, but its notification is hidden. Asked once, after the startup permissions.
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
+    private fun askNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        val prefs = getSharedPreferences(DASH_PREFS_NAME, MODE_PRIVATE)
+        if (prefs.getBoolean(PREF_ASKED_NOTIFICATIONS, false)) return
+        prefs.edit().putBoolean(PREF_ASKED_NOTIFICATIONS, true).apply()
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun loadDashboardManifests() {
@@ -167,6 +188,7 @@ class MainActivity : ComponentActivity() {
             if (hasLocationPermission()) {
                 speedCameraVM.startUpdating(this)
             }
+            askNotificationPermissionOnce()
         } else {
             startupPermissionLauncher.launch(startupPermissions.toTypedArray())
         }
@@ -542,11 +564,15 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         connectionVM.onAppForegrounded(this, hasBluetoothPermission())
+        // Speed cameras only matter on screen (stopped in onStop).
+        if (hasLocationPermission()) speedCameraVM.startUpdating(this)
     }
 
     override fun onStop() {
         super.onStop()
         connectionVM.onAppBackgrounded()
+        // No GPS fixes or camera lookups while nothing shows them: the biggest background drain after the BLE link.
+        speedCameraVM.stopUpdating()
     }
 
     private fun hasBluetoothPermission(): Boolean {

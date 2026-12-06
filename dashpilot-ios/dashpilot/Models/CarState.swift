@@ -114,6 +114,11 @@ struct CarState: Codable {
     var leadLeftDist: Float = 0
     var leadRightDist: Float = 0
 
+    // Multi-finger taps on the car's screen: gestureSeq goes up by one for each completed 3-5 finger tap, and
+    // gestureFingers is that tap's finger count (Home Assistant webhooks, ConnectionViewModel).
+    var gestureFingers: Int = 0
+    var gestureSeq: Int = 0
+
     init() {}
 
     init(from bridge: BridgeCarState) {
@@ -215,6 +220,8 @@ struct CarState: Codable {
         leadRelSpeed = Float(bridge.leadRelSpeed)
         leadLeftDist = Float(bridge.leadLeftDist)
         leadRightDist = Float(bridge.leadRightDist)
+        gestureFingers = Int(bridge.gestureFingers)
+        gestureSeq = Int(bridge.gestureSeq)
     }
 
     private static let kmToMiles: Float = 0.621371

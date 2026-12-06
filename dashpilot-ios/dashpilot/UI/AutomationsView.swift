@@ -1,27 +1,15 @@
 import SwiftUI
 
-// Firmware clamp.
-let climateKeepMinuteRange = 1...60
-
-// Firmware clamp.
-private let sportKickdownPercentOptions = Array(stride(from: 10, through: 95, by: 5))
+private let sections: [(id: String, title: LocalizedStringKey)] = [
+    ("wipers", "Wipers"), ("lights", "Lights"), ("climate", "Climate"), ("driving", "Driving")
+]
 
 struct AutomationsView: View {
     var isRoot = false
     @Environment(\.dismiss) private var dismiss
-    @Environment(ConnectionViewModel.self) private var connectionVM
 
-    @AppStorage("wiper_off_automation") private var wiperOff: Bool = false
-    @AppStorage("auto_high_beam_hold_automation") private var touchAutoHighBeamEnabled: Bool = false
-    @AppStorage("signal_off_automation") private var signalOff: Bool = false
-    @AppStorage("climate_keep_automation") private var climateKeep: Bool = false
-    @AppStorage("climate_keep_minutes") private var climateKeepMinutes: Int = 5
-    @AppStorage("sport_kickdown_automation") private var sportKickdown: Bool = false
-    @AppStorage("sport_kickdown_percent") private var sportKickdownPercent: Int = 80
-    @State private var minutesPushTask: Task<Void, Never>?
-    @State private var minutesWheelExpanded = false
-    @State private var percentPushTask: Task<Void, Never>?
-    @State private var percentWheelExpanded = false
+    /// The setting whose wheel is open.
+    @State private var expandedSetting: String?
 
     var body: some View {
         ZStack {
@@ -35,80 +23,13 @@ struct AutomationsView: View {
                         Spacer().frame(height: 24)
                     }
 
-                    SectionLabel("Wipers")
-                    Spacer().frame(height: 8)
-                    AutomationRow(
-                        icon: "drop.fill",
-                        title: "Wiper Off",
-                        subtitle: "Keep wipers disabled automatically",
-                        isOn: $wiperOff
-                    )
-                    FeatureAutomationRows(section: "wipers", icon: "drop.fill")
-
-                    Spacer().frame(height: 28)
-
-                    SectionLabel("Lights")
-                    Spacer().frame(height: 8)
-                    AutomationRow(
-                        icon: "headlight.high.beam.fill",
-                        title: "Touch to Re-Enable Auto High Beams",
-                        subtitle: "Touch (not press) the high-beam button for 1.5s to re-enable auto high beams. (Useful for re-enabling high beams after flashing them on stalkless vehicles)",
-                        isOn: $touchAutoHighBeamEnabled
-                    )
-                    Spacer().frame(height: 8)
-                    AutomationRow(
-                        icon: "parkingsign",
-                        title: "Signal Off in Park",
-                        subtitle: "Cancel a turn signal left on when you shift into Park",
-                        isOn: $signalOff
-                    )
-                    FeatureAutomationRows(section: "lights", icon: "headlight.high.beam.fill")
-
-                    Spacer().frame(height: 28)
-
-                    SectionLabel("Climate")
-                    Spacer().frame(height: 8)
-                    AutomationRow(
-                        icon: "fanblades.fill",
-                        title: "Keep climate on",
-                        subtitle: "Keep the climate on when you leave the car. The automation stops after the set time, or when you return to the car.",
-                        isOn: $climateKeep
-                    ) {
-                        if climateKeep {
-                            ValuePickerFooter(
-                                label: "Stop after",
-                                unit: String(localized: "min"),
-                                options: Array(climateKeepMinuteRange),
-                                value: $climateKeepMinutes,
-                                expanded: $minutesWheelExpanded
-                            )
+                    ForEach(sections, id: \.id) { section in
+                        if section.id != sections[0].id {
+                            Spacer().frame(height: 28)
                         }
+                        SectionLabel(section.title)
+                        FeatureAutomationRows(section: section.id, expanded: $expandedSetting)
                     }
-                    Spacer().frame(height: 8)
-                    AcSwingRow()
-                    FeatureAutomationRows(section: "climate", icon: "fanblades.fill")
-
-                    Spacer().frame(height: 28)
-
-                    SectionLabel("Driving")
-                    Spacer().frame(height: 8)
-                    AutomationRow(
-                        icon: "gauge.with.needle",
-                        title: "Kick-down",
-                        subtitle: "Switch from Chill to Standard while the accelerator is pressed past the threshold. Reverts when you ease off.",
-                        isOn: $sportKickdown
-                    ) {
-                        if sportKickdown {
-                            ValuePickerFooter(
-                                label: "Pedal threshold",
-                                unit: "%",
-                                options: sportKickdownPercentOptions,
-                                value: $sportKickdownPercent,
-                                expanded: $percentWheelExpanded
-                            )
-                        }
-                    }
-                    FeatureAutomationRows(section: "driving", icon: "gauge.with.needle")
                 }
                 .padding(DashMetrics.screenPadding)
             }
@@ -116,66 +37,10 @@ struct AutomationsView: View {
         // Only sees taps on empty space; collapses open wheels.
         .contentShape(Rectangle())
         .onTapGesture {
-            withAnimation {
-                minutesWheelExpanded = false
-                percentWheelExpanded = false
-            }
+            withAnimation { expandedSetting = nil }
         }
         .navigationBarHidden(true)
-        .onChange(of: wiperOff) { _, newValue in
-            if let manager = connectionVM.bleManager {
-                VehicleControl.sendWiperOff(manager, enabled: newValue)
-            }
-        }
-        .onChange(of: touchAutoHighBeamEnabled) { _, newValue in
-            if let manager = connectionVM.bleManager {
-                VehicleControl.sendTouchAutoHighBeamEnable(manager, enabled: newValue)
-            }
-        }
-        .onChange(of: signalOff) { _, newValue in
-            if let manager = connectionVM.bleManager {
-                VehicleControl.sendSignalOff(manager, enabled: newValue)
-            }
-        }
-        .onChange(of: climateKeep) { _, newValue in
-            if !newValue {
-                minutesWheelExpanded = false
-            }
-            if let manager = connectionVM.bleManager {
-                VehicleControl.sendClimateKeep(manager, enabled: newValue)
-            }
-        }
-        .onChange(of: climateKeepMinutes) { _, newValue in
-            // Debounced: the wheel fires once per detent.
-            minutesPushTask?.cancel()
-            minutesPushTask = Task {
-                try? await Task.sleep(for: .milliseconds(400))
-                guard !Task.isCancelled else { return }
-                if let manager = connectionVM.bleManager {
-                    VehicleControl.sendClimateKeepDuration(manager, minutes: newValue)
-                }
-            }
-        }
-        .onChange(of: sportKickdown) { _, newValue in
-            if !newValue {
-                percentWheelExpanded = false
-            }
-            if let manager = connectionVM.bleManager {
-                VehicleControl.sendSportKickdown(manager, enabled: newValue)
-            }
-        }
-        .onChange(of: sportKickdownPercent) { _, newValue in
-            percentPushTask?.cancel()
-            percentPushTask = Task {
-                try? await Task.sleep(for: .milliseconds(400))
-                guard !Task.isCancelled else { return }
-                if let manager = connectionVM.bleManager {
-                    VehicleControl.sendSportKickdownThreshold(manager, percent: newValue)
-                }
-            }
-        }
     }
-
 }
 
 struct SectionLabel: View {
@@ -263,15 +128,15 @@ extension AutomationRow where Footer == EmptyView {
     }
 }
 
-/// The automations of `section` in dashkit-features.json.
+/// The automations of `section` in dashkit-features.json, 8pt above each.
 struct FeatureAutomationRows: View {
     let section: String
-    let icon: String
+    @Binding var expanded: String?
 
     var body: some View {
         ForEach(DashKitFeatures.shared.automations.filter { $0.section == section }) { feature in
             Spacer().frame(height: 8)
-            FeatureAutomationRow(feature: feature, icon: icon)
+            FeatureAutomationRow(feature: feature, expanded: $expanded)
         }
     }
 }
@@ -279,54 +144,82 @@ struct FeatureAutomationRows: View {
 private struct FeatureAutomationRow: View {
     @Environment(ConnectionViewModel.self) private var connectionVM
     let feature: DashKitFeatures.Automation
-    let icon: String
+    @Binding var expanded: String?
     @AppStorage private var isOn: Bool
 
-    init(feature: DashKitFeatures.Automation, icon: String) {
+    init(feature: DashKitFeatures.Automation, expanded: Binding<String?>) {
         self.feature = feature
-        self.icon = icon
+        _expanded = expanded
         _isOn = AppStorage(wrappedValue: false, feature.prefKey)
     }
 
     var body: some View {
         AutomationRow(
-            icon: icon,
+            icon: feature.icon.ios,
             title: LocalizedStringKey(DashKitFeatures.text(feature.title)),
             subtitle: feature.subtitle.map { LocalizedStringKey(DashKitFeatures.text($0)) },
-            isOn: $isOn
-        )
+            isOn: feature.opcode == nil ? nil : $isOn
+        ) {
+            if isOn || feature.opcode == nil {
+                ForEach(feature.settings ?? []) { setting in
+                    FeatureSettingFooter(setting: setting, expanded: $expanded)
+                }
+            }
+        }
         .onChange(of: isOn) { _, newValue in
-            if let manager = connectionVM.bleManager {
-                VehicleControl.send(manager, opcode: DashKitFeatures.opcode(feature.opcode), value: newValue ? 1 : 0)
+            if !newValue {
+                expanded = nil
+            }
+            if let manager = connectionVM.bleManager, let opcode = feature.opcode {
+                VehicleControl.send(manager, opcode: DashKitFeatures.opcode(opcode), value: newValue ? 1 : 0)
             }
         }
     }
 }
 
-struct AcSwingRow: View {
+private struct FeatureSettingFooter: View {
     @Environment(ConnectionViewModel.self) private var connectionVM
+    let setting: DashKitFeatures.Setting
+    @Binding var expanded: String?
+    @AppStorage private var value: Int
+    @State private var pushTask: Task<Void, Never>?
 
-    @AppStorage("ac_swing_side") private var side: Int = 0
-    @AppStorage("ac_swing_intensity") private var intensity: Int = 2
+    init(setting: DashKitFeatures.Setting, expanded: Binding<String?>) {
+        self.setting = setting
+        _expanded = expanded
+        _value = AppStorage(wrappedValue: setting.default, setting.id)
+    }
 
     var body: some View {
-        AutomationRow(
-            icon: "wind",
-            title: "AC swing mode",
-            subtitle: "Start it from Controls or a multi-finger tap. Stops when you move a vent, leave the car, turn climate off, or after 30 minutes.",
-            isOn: nil
-        ) {
-            ChoiceFooter(label: "Side", options: ["Driver", "Passenger", "Both"], selection: $side)
-            ChoiceFooter(label: "Intensity", options: ["Low", "Medium", "Full"], selection: $intensity)
-        }
-        .onChange(of: side) { _, newValue in
-            if let manager = connectionVM.bleManager {
-                VehicleControl.sendAcSwingSide(manager, side: newValue)
+        Group {
+            if let options = setting.options {
+                ChoiceFooter(
+                    label: LocalizedStringKey(DashKitFeatures.text(setting.label)),
+                    options: options.map { LocalizedStringKey(DashKitFeatures.text($0)) },
+                    selection: $value
+                )
+            } else {
+                ValuePickerFooter(
+                    label: LocalizedStringKey(DashKitFeatures.text(setting.label)),
+                    unit: setting.unit.map(DashKitFeatures.text) ?? "",
+                    options: Array(stride(from: setting.min ?? 0, through: setting.max ?? 0, by: setting.step ?? 1)),
+                    value: $value,
+                    expanded: Binding(
+                        get: { expanded == setting.id },
+                        set: { expanded = $0 ? setting.id : nil }
+                    )
+                )
             }
         }
-        .onChange(of: intensity) { _, newValue in
-            if let manager = connectionVM.bleManager {
-                VehicleControl.sendAcSwingIntensity(manager, intensity: newValue)
+        .onChange(of: value) { _, newValue in
+            // Debounced: the wheel fires once per detent.
+            pushTask?.cancel()
+            pushTask = Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled else { return }
+                if let manager = connectionVM.bleManager {
+                    VehicleControl.send(manager, opcode: DashKitFeatures.opcode(setting.opcode), value: newValue)
+                }
             }
         }
     }

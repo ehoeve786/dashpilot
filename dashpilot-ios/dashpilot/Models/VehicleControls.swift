@@ -10,18 +10,16 @@ import Observation
 final class ControlsState {
     static let shared = ControlsState()
 
-    var preheatOn = false
-    var chargePortOpen = false
-    var mirrorsFolded = false
-    /// Cosmetic only: whether our rear-fan override is active.
-    var rearFanOn = false
+    /// Command id -> on.
+    var active: [String: Bool] = [:]
 
     private init() {}
 }
 
 /// Categories change presentation only; command IDs and gesture codes stay stable.
 enum ControlCategory: String, CaseIterable, Identifiable {
-    case doors, storage, mirrors, climate, batteryCharging
+    case doors, storage, mirrors, climate
+    case batteryCharging = "battery_charging"
 
     var id: String { rawValue }
     var title: LocalizedStringKey {
@@ -48,8 +46,8 @@ enum ControlCategory: String, CaseIterable, Identifiable {
 /// they reflect the latest `ControlsState` on each render.
 ///
 /// `gestureValue` is the action code sent to the firmware when this control is
-/// bound to a multi-finger infotainment gesture (must match
-/// `multi_finger_action_t` in the firmware's multi_finger.h).
+/// bound to a multi-finger infotainment gesture (`gesture` in
+/// dashkit-features.json).
 struct ControlAction: Identifiable {
     let id: String
     let category: ControlCategory
@@ -63,197 +61,32 @@ struct ControlAction: Identifiable {
     let perform: (DashKitBleManager?) -> Void
 }
 
-/// Shared registry of vehicle controls used by both Controls and Home screens.
-/// Ids, gestureValues and command opcodes match the Android app exactly.
-let vehicleControls: [ControlAction] = [
-    ControlAction(
-        id: "battery_preheat",
-        category: .batteryCharging,
-        icon: "thermometer",
-        label: { ControlsState.shared.preheatOn ? String(localized: "Battery Preheat: On") : String(localized: "Battery Preheat: Off") },
-        active: { ControlsState.shared.preheatOn },
-        gestureValue: 2,
-        perform: { manager in
-            let next = !ControlsState.shared.preheatOn
-            if manager == nil ||
-                VehicleControl.send(manager!, opcode: VehicleControl.cmdBatteryPreheat, value: next ? 1 : 0) {
-                ControlsState.shared.preheatOn = next
-            }
-        }
-    ),
-    ControlAction(
-        id: "frunk",
-        category: .storage,
-        icon: "car.fill",
-        label: { String(localized: "Frunk") },
-        active: { false },
-        gestureValue: 4,
-        perform: { manager in
-            guard let manager else { return }
-            VehicleControl.send(manager, opcode: VehicleControl.cmdClosure, value: VehicleControl.closureFrontTrunk)
-        }
-    ),
-    ControlAction(
-        id: "trunk",
-        category: .storage,
-        icon: "shippingbox.fill",
-        label: { String(localized: "Trunk") },
-        active: { false },
-        gestureValue: 5,
-        perform: { manager in
-            guard let manager else { return }
-            VehicleControl.send(manager, opcode: VehicleControl.cmdClosure, value: VehicleControl.closureRearTrunk)
-        }
-    ),
-    ControlAction(
-        id: "charge_port",
-        category: .batteryCharging,
-        icon: "bolt.car.fill",
-        label: { ControlsState.shared.chargePortOpen ? String(localized: "Charge Port: Open") : String(localized: "Charge Port: Closed") },
-        active: { ControlsState.shared.chargePortOpen },
-        gestureValue: 6,
-        perform: { manager in
-            let opcode = ControlsState.shared.chargePortOpen
-                ? VehicleControl.cmdChargePortClose
-                : VehicleControl.cmdChargePortOpen
-            if manager == nil || VehicleControl.send(manager!, opcode: opcode, value: 1) {
-                ControlsState.shared.chargePortOpen.toggle()
-            }
-        }
-    ),
-    ControlAction(
-        id: "mirror_fold",
-        category: .mirrors,
-        icon: "arrow.left.arrow.right",
-        label: { ControlsState.shared.mirrorsFolded ? String(localized: "Mirrors: Folded") : String(localized: "Mirrors: Unfolded") },
-        active: { ControlsState.shared.mirrorsFolded },
-        gestureValue: 3,
-        perform: { manager in
-            let value = ControlsState.shared.mirrorsFolded
-                ? VehicleControl.mirrorUnfold
-                : VehicleControl.mirrorFold
-            if manager == nil ||
-                VehicleControl.send(manager!, opcode: VehicleControl.cmdMirrorFold, value: value) {
-                ControlsState.shared.mirrorsFolded.toggle()
-            }
-        }
-    ),
-    ControlAction(
-        id: "rear_fan",
-        category: .climate,
-        icon: "wind",
-        label: { ControlsState.shared.rearFanOn ? String(localized: "Rear Fan: On") : String(localized: "Rear Fan: Off") },
-        active: { ControlsState.shared.rearFanOn },
-        gestureValue: 7,
-        perform: { manager in
-            if manager == nil || VehicleControl.sendRearFanToggle(manager!) {
-                ControlsState.shared.rearFanOn.toggle()
-            }
-        }
-    ),
-    ControlAction(
-        id: "ac_swing",
-        category: .climate,
-        icon: "arrow.left.and.right",
-        label: { String(localized: "Toggle AC Swing") },
-        active: { false },
-        gestureValue: 9,
-        perform: { manager in
-            guard let manager else { return }
-            VehicleControl.sendAcSwingToggle(manager)
-        }
-    ),
-    // Momentary: the firmware only acts in reverse and drops the override when
-    // the car leaves reverse, so there is no stable on/off state to show.
-    ControlAction(
-        id: "mirror_dip",
-        category: .mirrors,
-        icon: "arrow.down.right",
-        label: { String(localized: "Toggle Mirror Dip") },
-        active: { false },
-        gestureValue: 8,
-        perform: { manager in
-            guard let manager else { return }
-            VehicleControl.sendMirrorDipToggle(manager)
-        }
-    ),
-    // Door unlatch: a momentary latch release per door, like the Tesla app's
-    // "Unlatch Door". The firmware refuses it in R/N/D or while moving.
-    ControlAction(
-        id: "unlatch_front_left",
-        category: .doors,
-        icon: "door.left.hand.open",
-        label: { String(localized: "Unlatch Driver Door") },
-        active: { false },
-        gestureValue: 10,
-        perform: { manager in
-            guard let manager else { return }
-            VehicleControl.sendDoorUnlatch(manager, door: VehicleControl.doorFrontLeft)
-        }
-    ),
-    ControlAction(
-        id: "unlatch_front_right",
-        category: .doors,
-        icon: "door.right.hand.open",
-        label: { String(localized: "Unlatch Passenger Door") },
-        active: { false },
-        gestureValue: 11,
-        perform: { manager in
-            guard let manager else { return }
-            VehicleControl.sendDoorUnlatch(manager, door: VehicleControl.doorFrontRight)
-        }
-    ),
-    ControlAction(
-        id: "unlatch_rear_left",
-        category: .doors,
-        icon: "door.left.hand.open",
-        label: { String(localized: "Unlatch Rear Left Door") },
-        active: { false },
-        gestureValue: 12,
-        perform: { manager in
-            guard let manager else { return }
-            VehicleControl.sendDoorUnlatch(manager, door: VehicleControl.doorRearLeft)
-        }
-    ),
-    ControlAction(
-        id: "unlatch_rear_right",
-        category: .doors,
-        icon: "door.right.hand.open",
-        label: { String(localized: "Unlatch Rear Right Door") },
-        active: { false },
-        gestureValue: 13,
-        perform: { manager in
-            guard let manager else { return }
-            VehicleControl.sendDoorUnlatch(manager, door: VehicleControl.doorRearRight)
-        }
-    ),
-    // Glovebox is an electronic latch release: open only (closed by hand).
-    ControlAction(
-        id: "glovebox",
-        category: .storage,
-        icon: "tray.fill",
-        label: { String(localized: "Open Glovebox") },
-        active: { false },
-        gestureValue: 1,
-        perform: { manager in
-            guard let manager else { return }
-            VehicleControl.send(manager, opcode: VehicleControl.cmdGlovebox, value: 1)
-        }
-    )
-] + DashKitFeatures.shared.commands.compactMap { command -> ControlAction? in
-    guard let category = command.category == "battery_charging"
-            ? ControlCategory.batteryCharging : ControlCategory(rawValue: command.category) else { return nil }
+/// Shared registry of vehicle controls used by both Controls and Home screens:
+/// the commands in dashkit-features.json.
+let vehicleControls: [ControlAction] = DashKitFeatures.shared.commands.compactMap { command -> ControlAction? in
+    guard let category = ControlCategory(rawValue: command.category) else { return nil }
+    let opcode = DashKitFeatures.opcode(command.opcode)
+    let value = command.value ?? 0
+    let isOn = { ControlsState.shared.active[command.id] == true }
     return ControlAction(
         id: command.id,
         category: category,
-        icon: category.icon,
-        label: { DashKitFeatures.text(command.title) },
-        active: { false },
-        // The firmware has no multi-finger action for it.
-        gestureValue: VehicleControl.gestureActionNone,
+        icon: command.icon.ios,
+        label: { DashKitFeatures.text(isOn() ? command.active?.title ?? command.title : command.title) },
+        active: isOn,
+        gestureValue: command.gesture ?? VehicleControl.gestureActionNone,
         perform: { manager in
-            guard let manager else { return }
-            VehicleControl.send(manager, opcode: DashKitFeatures.opcode(command.opcode), value: command.value ?? 0)
+            let on = isOn()
+            let sent = manager.map {
+                VehicleControl.send(
+                    $0,
+                    opcode: on ? command.active?.opcode.map(DashKitFeatures.opcode) ?? opcode : opcode,
+                    value: on ? command.active?.value ?? value : value
+                )
+            } ?? true
+            if sent, command.active != nil {
+                ControlsState.shared.active[command.id] = !on
+            }
         }
     )
 }

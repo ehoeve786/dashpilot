@@ -208,7 +208,6 @@
     <string name="common_back">Vissza</string>
     <string name="common_cancel">Mégse</string>
     <string name="common_ok">OK</string>
-    <string name="unit_min">perc</string>
 
     <!-- Home -->
     <string name="home_pinned">Rögzítve</string>
@@ -236,45 +235,12 @@
     <string name="controls_tab_controls">Parancsok</string>
     <string name="controls_tab_multitouch">Többujjas</string>
     <string name="control_pinned_cd">Rögzítve</string>
-    <string name="control_battery_preheat_on">Akku előfűtés: Be</string>
-    <string name="control_battery_preheat_off">Akku előfűtés: Ki</string>
-    <string name="control_frunk">Első csomagtartó</string>
-    <string name="control_trunk">Csomagtartó</string>
-    <string name="control_charge_port_open">Töltőcsatlakozó: Nyitva</string>
-    <string name="control_charge_port_closed">Töltőcsatlakozó: Zárva</string>
-    <string name="control_mirrors_folded">Tükrök: Behajtva</string>
-    <string name="control_mirrors_unfolded">Tükrök: Kihajtva</string>
-    <string name="control_rear_fan_on">Hátsó ventilátor: Be</string>
-    <string name="control_rear_fan_off">Hátsó ventilátor: Ki</string>
-    <string name="control_mirror_dip">Tükördöntés váltása</string>
-    <string name="control_ac_swing">Klíma legyező mód váltása</string>
-    <string name="control_glovebox">Kesztyűtartó nyitása</string>
-    <string name="control_unlatch_front_left">Vezetőajtó kioldása</string>
-    <string name="control_unlatch_front_right">Utasajtó kioldása</string>
-    <string name="control_unlatch_rear_left">Bal hátsó ajtó kioldása</string>
-    <string name="control_unlatch_rear_right">Jobb hátsó ajtó kioldása</string>
 
     <!-- Automations -->
     <string name="automations_title">Automatizációk</string>
     <string name="automations_section_wipers">Ablaktörlők</string>
-    <string name="automations_wiper_off_title">Ablaktörlő ki</string>
-    <string name="automations_wiper_off_subtitle">Az ablaktörlők automatikus kikapcsolva tartása miközben aktív az Autopilot.</string>
     <string name="automations_section_climate">Klíma</string>
-    <string name="automations_keep_climate_title">Klíma bekapcsolva tartása</string>
-    <string name="automations_keep_climate_subtitle">A klíma bekapcsolva marad, amikor kiszállsz az autóból. Az automatizáció a beállított idő letelte után, vagy amikor visszatérsz az autóhoz, leáll.</string>
-    <string name="automations_stop_after">Leállítás ennyi idő után</string>
-    <string name="automations_ac_swing_title">Klíma legyező mód</string>
-    <string name="automations_ac_swing_subtitle">Indítsd a Parancsokból vagy többujjas koppintással. Leáll, ha állítasz egy szellőzőt, kiszállsz, kikapcsolod a klímát, vagy 30 perc után.</string>
-    <string name="automations_ac_swing_side">Oldal</string>
-    <string name="automations_ac_swing_both">Mindkettő</string>
-    <string name="automations_ac_swing_intensity">Intenzitás</string>
-    <string name="automations_ac_swing_low">Alacsony</string>
-    <string name="automations_ac_swing_medium">Közepes</string>
-    <string name="automations_ac_swing_full">Teljes</string>
     <string name="automations_section_driving">Vezetés</string>
-    <string name="automations_kickdown_title">Kick-down</string>
-    <string name="automations_kickdown_subtitle">Chill módról Standardra vált, amíg a gázpedál a küszöbérték fölött van lenyomva. Visszaáll Chill-re, amikor felengeded a pedált.</string>
-    <string name="automations_pedal_threshold">Pedálküszöb</string>
     <string name="automations_multitouch_title">Többujjas infotainment parancs</string>
     <string name="automations_multitouch_subtitle">Rendelj parancsokat az infotainment képernyő 3, 4, vagy 5 ujjal történő megérintéséhez (Pl.: kesztyűtartó nyitás 3 ujjas érintésre).</string>
     <string name="automations_fingers">ujjas</string>

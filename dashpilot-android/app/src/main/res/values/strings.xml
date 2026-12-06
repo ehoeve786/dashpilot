@@ -209,7 +209,6 @@
     <string name="common_back">Back</string>
     <string name="common_cancel">Cancel</string>
     <string name="common_ok">OK</string>
-    <string name="unit_min">min</string>
 
     <!-- Home -->
     <string name="home_pinned">Pinned</string>
@@ -237,50 +236,13 @@
     <string name="controls_tab_controls">Controls</string>
     <string name="controls_tab_multitouch">Multi-touch</string>
     <string name="control_pinned_cd">Pinned</string>
-    <string name="control_battery_preheat_on">Battery Preheat: On</string>
-    <string name="control_battery_preheat_off">Battery Preheat: Off</string>
-    <string name="control_frunk">Frunk</string>
-    <string name="control_trunk">Trunk</string>
-    <string name="control_charge_port_open">Charge Port: Open</string>
-    <string name="control_charge_port_closed">Charge Port: Closed</string>
-    <string name="control_mirrors_folded">Mirrors: Folded</string>
-    <string name="control_mirrors_unfolded">Mirrors: Unfolded</string>
-    <string name="control_rear_fan_on">Rear Fan: On</string>
-    <string name="control_rear_fan_off">Rear Fan: Off</string>
-    <string name="control_mirror_dip">Toggle Mirror Dip</string>
-    <string name="control_ac_swing">Toggle AC Swing</string>
-    <string name="control_glovebox">Open Glovebox</string>
-    <string name="control_unlatch_front_left">Unlatch Driver Door</string>
-    <string name="control_unlatch_front_right">Unlatch Passenger Door</string>
-    <string name="control_unlatch_rear_left">Unlatch Rear Left Door</string>
-    <string name="control_unlatch_rear_right">Unlatch Rear Right Door</string>
 
     <!-- Automations -->
     <string name="automations_title">Automations</string>
     <string name="automations_section_wipers">Wipers</string>
-    <string name="automations_wiper_off_title">Wiper Off</string>
-    <string name="automations_wiper_off_subtitle">Keep wipers disabled automatically</string>
     <string name="automations_section_lights">Lights</string>
-    <string name="automations_touch_auto_high_beam_title">Touch to Re-Enable Auto High Beams</string>
-    <string name="automations_touch_auto_high_beam_subtitle">Touch (not press) the high-beam button for 1.5s to re-enable auto high beams. (Useful for re-enabling high beams after flashing them on stalkless vehicles)</string>
-    <string name="automations_signal_off_title">Signal Off in Park</string>
-    <string name="automations_signal_off_subtitle">Cancel a turn signal left on when you shift into Park</string>
     <string name="automations_section_climate">Climate</string>
-    <string name="automations_keep_climate_title">Keep climate on</string>
-    <string name="automations_keep_climate_subtitle">Keep the climate on when you leave the car. The automation stops after the set time, or when you return to the car.</string>
-    <string name="automations_stop_after">Stop after</string>
-    <string name="automations_ac_swing_title">AC swing mode</string>
-    <string name="automations_ac_swing_subtitle">Start it from Controls or a multi-finger tap. Stops when you move a vent, leave the car, turn climate off, or after 30 minutes.</string>
-    <string name="automations_ac_swing_side">Side</string>
-    <string name="automations_ac_swing_both">Both</string>
-    <string name="automations_ac_swing_intensity">Intensity</string>
-    <string name="automations_ac_swing_low">Low</string>
-    <string name="automations_ac_swing_medium">Medium</string>
-    <string name="automations_ac_swing_full">Full</string>
     <string name="automations_section_driving">Driving</string>
-    <string name="automations_kickdown_title">Kick-down</string>
-    <string name="automations_kickdown_subtitle">Switch from Chill to Standard while the accelerator is pressed past the threshold. Reverts when you ease off.</string>
-    <string name="automations_pedal_threshold">Pedal threshold</string>
     <string name="automations_multitouch_title">Multi-touch infotainment trigger</string>
     <string name="automations_multitouch_subtitle">Bind 3-, 4-, or 5-finger infotainment taps to a control</string>
     <string name="automations_fingers">fingers</string>

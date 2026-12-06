@@ -1,26 +1,59 @@
 import Foundation
 
-/// The automations and commands in dashkit-features.json (repo root, copied
-/// into the app bundle by scripts/sync-to-ios.sh).
+/// Every DashKit automation and command: dashkit-features.json (repo root,
+/// copied into the app bundle by scripts/sync-to-ios.sh).
 struct DashKitFeatures: Decodable {
-    /// A switch on the Automations screen.
-    struct Automation: Decodable, Identifiable {
-        let id: String
-        let opcode: String
-        let section: String
-        let title: [String: String]
-        let subtitle: [String: String]?
-
-        var prefKey: String { "feature_\(id)" }
+    struct Icon: Decodable {
+        let ios: String
     }
 
-    /// A button on the Controls screen.
-    struct Command: Decodable {
+    /// A value under an automation, sent with its own opcode: a choice if
+    /// `options` is set, else a number.
+    struct Setting: Decodable, Identifiable {
+        /// Also the name the value is saved under.
         let id: String
         let opcode: String
-        let value: Int?
-        let category: String
+        let label: [String: String]
+        let `default`: Int
+        let options: [[String: String]]?
+        let min: Int?
+        let max: Int?
+        let step: Int?
+        let unit: [String: String]?
+    }
+
+    /// A card on the Automations screen.
+    struct Automation: Decodable, Identifiable {
+        let id: String
+        /// Nil: no switch.
+        let opcode: String?
+        let section: String
+        let icon: Icon
         let title: [String: String]
+        let subtitle: [String: String]?
+        let settings: [Setting]?
+
+        var prefKey: String { "\(id)_automation" }
+    }
+
+    /// What a toggle command shows and sends while it is on.
+    struct Active: Decodable {
+        let opcode: String?
+        let value: Int?
+        let title: [String: String]
+    }
+
+    /// A button on the Controls screen. With `active` it is a toggle.
+    struct Command: Decodable {
+        let id: String
+        let category: String
+        let icon: Icon
+        /// The firmware's multi-finger tap code.
+        let gesture: Int?
+        let opcode: String
+        let value: Int?
+        let title: [String: String]
+        let active: Active?
     }
 
     let automations: [Automation]

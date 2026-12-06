@@ -27,7 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.softwiredtech.dashpilot.datamodel.dash.AcSwingSettings
+import com.softwiredtech.dashpilot.ble.FeatureAutomation
+import com.softwiredtech.dashpilot.ble.FeatureSetting
 import com.softwiredtech.dashpilot.datamodel.dash.CarState
 import com.softwiredtech.dashpilot.datamodel.dash.DashState
 import com.softwiredtech.dashpilot.ui.theme.AccentColor
@@ -41,12 +42,10 @@ import com.softwiredtech.dashpilot.R
 @Composable
 fun ClimateScreen(
     dashState: Flow<DashState>?,
-    climateKeepEnabled: Boolean,
-    onClimateKeepChange: (Boolean) -> Unit,
-    climateKeepMinutes: Int,
-    onClimateKeepMinutesChange: (Int) -> Unit,
-    acSwing: AcSwingSettings,
-    onAcSwingChange: (AcSwingSettings) -> Unit,
+    switches: Map<String, Boolean>,
+    onSwitchChange: (FeatureAutomation, Boolean) -> Unit,
+    settings: Map<String, Int>,
+    onSettingChange: (FeatureSetting, Int) -> Unit,
     onBack: () -> Unit
 ) {
     val fallback = DashState()
@@ -78,26 +77,7 @@ fun ClimateScreen(
 
             SectionTitle(stringResource(R.string.climate_section_automation))
             Spacer(modifier = Modifier.height(8.dp))
-            AutomationRow(
-                icon = Icons.Rounded.AcUnit,
-                title = stringResource(R.string.automations_keep_climate_title),
-                subtitle = stringResource(R.string.automations_keep_climate_subtitle),
-                checked = climateKeepEnabled,
-                onToggle = { onClimateKeepChange(!climateKeepEnabled) },
-                extraContent = if (climateKeepEnabled) {
-                    {
-                        NumberPickerFooter(
-                            label = stringResource(R.string.automations_stop_after),
-                            value = climateKeepMinutes,
-                            unit = stringResource(R.string.unit_min),
-                            range = CLIMATE_KEEP_MINUTE_RANGE,
-                            onValueChange = onClimateKeepMinutesChange
-                        )
-                    }
-                } else null
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            AcSwingRow(acSwing, onAcSwingChange)
+            FeatureAutomationRows("climate", switches, onSwitchChange, settings, onSettingChange)
 
             Spacer(modifier = Modifier.height(28.dp))
 

@@ -29,24 +29,10 @@ const val PREF_ONBOARDING_COMPLETED = "onboarding_completed"
 const val PREF_PINNED_CONTROL = "pinned_control"
 
 // Automations
-const val PREF_WIPER_OFF_AUTOMATION = "wiper_off_automation"
-const val PREF_SIGNAL_OFF_AUTOMATION = "signal_off_automation"
-const val PREF_TOUCH_AUTO_HIGH_BEAM_AUTOMATION = "auto_high_beam_hold_automation"
-const val PREF_CLIMATE_KEEP_AUTOMATION = "climate_keep_automation"
-const val PREF_CLIMATE_KEEP_MINUTES = "climate_keep_minutes"
-const val PREF_SPORT_KICKDOWN_AUTOMATION = "sport_kickdown_automation"
-const val PREF_SPORT_KICKDOWN_PERCENT = "sport_kickdown_percent"
-const val PREF_AC_SWING_SIDE = "ac_swing_side"
-const val PREF_AC_SWING_INTENSITY = "ac_swing_intensity"
 // Map of finger count (3..5) -> control id, serialized as "3=glovebox;4=frunk".
 const val PREF_FINGER_ACTIONS = "finger_actions"
 // Legacy single three-finger binding, migrated into PREF_FINGER_ACTIONS.
 const val PREF_THREE_FINGER_ACTION = "three_finger_action"
-const val DEFAULT_WIPER_OFF_AUTOMATION = false
-const val DEFAULT_CLIMATE_KEEP_AUTOMATION = false
-const val DEFAULT_CLIMATE_KEEP_MINUTES = 5
-const val DEFAULT_SPORT_KICKDOWN_AUTOMATION = false
-const val DEFAULT_SPORT_KICKDOWN_PERCENT = 80
 
 // Display settings defaults
 const val DEFAULT_SHOW_PHONE_BATTERY = true
@@ -187,85 +173,6 @@ fun getCarModel(context: Context): CarModel {
 fun setCarModel(context: Context, model: CarModel) {
     context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
         .edit { putInt(PREF_CAR_MODEL, model.id) }
-}
-
-fun getWiperOffAutomation(context: Context): Boolean =
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .getBoolean(PREF_WIPER_OFF_AUTOMATION, DEFAULT_WIPER_OFF_AUTOMATION)
-
-fun setWiperOffAutomation(context: Context, value: Boolean) {
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .edit { putBoolean(PREF_WIPER_OFF_AUTOMATION, value) }
-}
-
-fun getSignalOffAutomation(context: Context): Boolean =
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .getBoolean(PREF_SIGNAL_OFF_AUTOMATION, false)
-
-fun setSignalOffAutomation(context: Context, value: Boolean) {
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .edit { putBoolean(PREF_SIGNAL_OFF_AUTOMATION, value) }
-}
-
-fun getTouchAutoHighBeamAutomation(context: Context): Boolean =
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .getBoolean(PREF_TOUCH_AUTO_HIGH_BEAM_AUTOMATION, false)
-
-fun setTouchAutoHighBeamAutomation(context: Context, value: Boolean) {
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .edit { putBoolean(PREF_TOUCH_AUTO_HIGH_BEAM_AUTOMATION, value) }
-}
-
-fun getClimateKeepAutomation(context: Context): Boolean =
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .getBoolean(PREF_CLIMATE_KEEP_AUTOMATION, DEFAULT_CLIMATE_KEEP_AUTOMATION)
-
-fun setClimateKeepAutomation(context: Context, value: Boolean) {
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .edit { putBoolean(PREF_CLIMATE_KEEP_AUTOMATION, value) }
-}
-
-fun getClimateKeepMinutes(context: Context): Int =
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .getInt(PREF_CLIMATE_KEEP_MINUTES, DEFAULT_CLIMATE_KEEP_MINUTES)
-
-fun setClimateKeepMinutes(context: Context, value: Int) {
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .edit { putInt(PREF_CLIMATE_KEEP_MINUTES, value) }
-}
-
-fun getSportKickdownAutomation(context: Context): Boolean =
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .getBoolean(PREF_SPORT_KICKDOWN_AUTOMATION, DEFAULT_SPORT_KICKDOWN_AUTOMATION)
-
-fun setSportKickdownAutomation(context: Context, value: Boolean) {
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .edit { putBoolean(PREF_SPORT_KICKDOWN_AUTOMATION, value) }
-}
-
-fun getSportKickdownPercent(context: Context): Int =
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .getInt(PREF_SPORT_KICKDOWN_PERCENT, DEFAULT_SPORT_KICKDOWN_PERCENT)
-
-fun setSportKickdownPercent(context: Context, value: Int) {
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        .edit { putInt(PREF_SPORT_KICKDOWN_PERCENT, value) }
-}
-
-fun getAcSwing(context: Context): AcSwingSettings {
-    val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-    val defaults = AcSwingSettings()
-    return AcSwingSettings(
-        side = prefs.getInt(PREF_AC_SWING_SIDE, defaults.side),
-        intensity = prefs.getInt(PREF_AC_SWING_INTENSITY, defaults.intensity),
-    )
-}
-
-fun setAcSwing(context: Context, value: AcSwingSettings) {
-    context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE).edit {
-        putInt(PREF_AC_SWING_SIDE, value.side)
-        putInt(PREF_AC_SWING_INTENSITY, value.intensity)
-    }
 }
 
 /**

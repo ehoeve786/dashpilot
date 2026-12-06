@@ -162,27 +162,16 @@ final class ConnectionViewModel {
                 ?? VehicleControl.gestureActionNone
             VehicleControl.sendFingerAction(manager, fingers: fingers, actionValue: actionValue)
         }
-        let wiperOff = UserDefaults.standard.bool(forKey: "wiper_off_automation")
-        VehicleControl.sendWiperOff(manager, enabled: wiperOff)
-        let touchAutoHighBeamEnabled = UserDefaults.standard.bool(forKey: "auto_high_beam_hold_automation")
-        VehicleControl.sendTouchAutoHighBeamEnable(manager, enabled: touchAutoHighBeamEnabled)
-        let signalOff = UserDefaults.standard.bool(forKey: "signal_off_automation")
-        VehicleControl.sendSignalOff(manager, enabled: signalOff)
         for feature in DashKitFeatures.shared.automations {
-            let on = UserDefaults.standard.bool(forKey: feature.prefKey)
-            VehicleControl.send(manager, opcode: DashKitFeatures.opcode(feature.opcode), value: on ? 1 : 0)
+            if let opcode = feature.opcode {
+                let on = UserDefaults.standard.bool(forKey: feature.prefKey)
+                VehicleControl.send(manager, opcode: DashKitFeatures.opcode(opcode), value: on ? 1 : 0)
+            }
+            for setting in feature.settings ?? [] {
+                let value = UserDefaults.standard.object(forKey: setting.id) as? Int ?? setting.default
+                VehicleControl.send(manager, opcode: DashKitFeatures.opcode(setting.opcode), value: value)
+            }
         }
-        let climateKeep = UserDefaults.standard.bool(forKey: "climate_keep_automation")
-        VehicleControl.sendClimateKeep(manager, enabled: climateKeep)
-        let climateKeepMinutes = UserDefaults.standard.integer(forKey: "climate_keep_minutes")
-        VehicleControl.sendClimateKeepDuration(manager, minutes: climateKeepMinutes > 0 ? climateKeepMinutes : 5)
-        let sportKickdown = UserDefaults.standard.bool(forKey: "sport_kickdown_automation")
-        VehicleControl.sendSportKickdown(manager, enabled: sportKickdown)
-        let sportKickdownPercent = UserDefaults.standard.integer(forKey: "sport_kickdown_percent")
-        VehicleControl.sendSportKickdownThreshold(manager, percent: sportKickdownPercent > 0 ? sportKickdownPercent : 80)
-        let defaults = UserDefaults.standard
-        VehicleControl.sendAcSwingSide(manager, side: defaults.integer(forKey: "ac_swing_side"))
-        VehicleControl.sendAcSwingIntensity(manager, intensity: defaults.object(forKey: "ac_swing_intensity") as? Int ?? 2)
     }
 
     // MARK: - Demo mode

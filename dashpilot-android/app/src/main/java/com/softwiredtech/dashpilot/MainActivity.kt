@@ -195,16 +195,9 @@ class MainActivity : ComponentActivity() {
                 val currentGear by gearFlow.collectAsState(initial = null)
                 val activityState by lifecycle.currentStateFlow.collectAsState()
                 val pinnedControl by connectionVM.pinnedControl.collectAsState()
-                val wiperOffAutomation by connectionVM.wiperOffAutomation.collectAsState()
-                val signalOffAutomation by connectionVM.signalOffAutomation.collectAsState()
-                val featureAutomations by connectionVM.featureAutomations.collectAsState()
-                val touchAutoHighBeamAutomation by connectionVM.touchAutoHighBeamAutomation.collectAsState()
+                val featureSwitches by connectionVM.featureSwitches.collectAsState()
+                val featureSettings by connectionVM.featureSettings.collectAsState()
                 val carModel by connectionVM.carModel.collectAsState()
-                val climateKeepAutomation by connectionVM.climateKeepAutomation.collectAsState()
-                val climateKeepMinutes by connectionVM.climateKeepMinutes.collectAsState()
-                val sportKickdownAutomation by connectionVM.sportKickdownAutomation.collectAsState()
-                val sportKickdownPercent by connectionVM.sportKickdownPercent.collectAsState()
-                val acSwing by connectionVM.acSwing.collectAsState()
                 val fingerActions by connectionVM.fingerActions.collectAsState()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val drivingDashboardVisible = navBackStackEntry?.destination?.hasRoute<DashboardRoute>() == true
@@ -411,16 +404,14 @@ class MainActivity : ComponentActivity() {
                                 val dashStateFlow by connectionVM.dashState.collectAsState()
                                 ClimateScreen(
                                     dashState = dashStateFlow,
-                                    climateKeepEnabled = climateKeepAutomation,
-                                    onClimateKeepChange = {
-                                        connectionVM.updateClimateKeepAutomation(context, it)
+                                    switches = featureSwitches,
+                                    onSwitchChange = { feature, value ->
+                                        connectionVM.updateFeatureSwitch(context, feature, value)
                                     },
-                                    climateKeepMinutes = climateKeepMinutes,
-                                    onClimateKeepMinutesChange = {
-                                        connectionVM.updateClimateKeepMinutes(context, it)
+                                    settings = featureSettings,
+                                    onSettingChange = { setting, value ->
+                                        connectionVM.updateFeatureSetting(context, setting, value)
                                     },
-                                    acSwing = acSwing,
-                                    onAcSwingChange = { connectionVM.updateAcSwing(context, it) },
                                     onBack = { navController.popBackStack() }
                                 )
                             }
@@ -447,39 +438,13 @@ class MainActivity : ComponentActivity() {
                             composable<AutomationsRoute> {
                                 AutomationsScreen(
                                     isRoot = true,
-                                    featureAutomations = featureAutomations,
-                                    onFeatureAutomationChange = { feature, value ->
-                                        connectionVM.updateFeatureAutomation(context, feature, value)
+                                    switches = featureSwitches,
+                                    onSwitchChange = { feature, value ->
+                                        connectionVM.updateFeatureSwitch(context, feature, value)
                                     },
-                                    wiperOffEnabled = wiperOffAutomation,
-                                    onWiperOffChange = {
-                                        connectionVM.updateWiperOffAutomation(context, it)
-                                    },
-                                    touchAutoHighBeamEnabled = touchAutoHighBeamAutomation,
-                                    onTouchAutoHighBeamChange = {
-                                        connectionVM.updateTouchAutoHighBeamAutomation(context, it)
-                                    },
-                                    signalOffEnabled = signalOffAutomation,
-                                    onSignalOffChange = {
-                                        connectionVM.updateSignalOffAutomation(context, it)
-                                    },
-                                    climateKeepEnabled = climateKeepAutomation,
-                                    onClimateKeepChange = {
-                                        connectionVM.updateClimateKeepAutomation(context, it)
-                                    },
-                                    climateKeepMinutes = climateKeepMinutes,
-                                    onClimateKeepMinutesChange = {
-                                        connectionVM.updateClimateKeepMinutes(context, it)
-                                    },
-                                    acSwing = acSwing,
-                                    onAcSwingChange = { connectionVM.updateAcSwing(context, it) },
-                                    sportKickdownEnabled = sportKickdownAutomation,
-                                    onSportKickdownChange = {
-                                        connectionVM.updateSportKickdownAutomation(context, it)
-                                    },
-                                    sportKickdownPercent = sportKickdownPercent,
-                                    onSportKickdownPercentChange = {
-                                        connectionVM.updateSportKickdownPercent(context, it)
+                                    settings = featureSettings,
+                                    onSettingChange = { setting, value ->
+                                        connectionVM.updateFeatureSetting(context, setting, value)
                                     },
                                     onBack = { navController.popBackStack() }
                                 )

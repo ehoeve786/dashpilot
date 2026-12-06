@@ -44,25 +44,6 @@ import com.softwiredtech.dashpilot.datamodel.dash.getPinnedControl
 import com.softwiredtech.dashpilot.datamodel.dash.setPinnedControl
 import com.softwiredtech.dashpilot.datamodel.dash.getFingerActions
 import com.softwiredtech.dashpilot.datamodel.dash.setFingerActions
-import com.softwiredtech.dashpilot.datamodel.dash.getSignalOffAutomation
-import com.softwiredtech.dashpilot.datamodel.dash.getTouchAutoHighBeamAutomation
-import com.softwiredtech.dashpilot.datamodel.dash.getWiperOffAutomation
-import com.softwiredtech.dashpilot.datamodel.dash.setSignalOffAutomation
-import com.softwiredtech.dashpilot.datamodel.dash.setTouchAutoHighBeamAutomation
-import com.softwiredtech.dashpilot.datamodel.dash.setWiperOffAutomation
-import com.softwiredtech.dashpilot.datamodel.dash.DEFAULT_CLIMATE_KEEP_MINUTES
-import com.softwiredtech.dashpilot.datamodel.dash.getClimateKeepAutomation
-import com.softwiredtech.dashpilot.datamodel.dash.setClimateKeepAutomation
-import com.softwiredtech.dashpilot.datamodel.dash.getClimateKeepMinutes
-import com.softwiredtech.dashpilot.datamodel.dash.setClimateKeepMinutes
-import com.softwiredtech.dashpilot.datamodel.dash.DEFAULT_SPORT_KICKDOWN_PERCENT
-import com.softwiredtech.dashpilot.datamodel.dash.getSportKickdownAutomation
-import com.softwiredtech.dashpilot.datamodel.dash.setSportKickdownAutomation
-import com.softwiredtech.dashpilot.datamodel.dash.getSportKickdownPercent
-import com.softwiredtech.dashpilot.datamodel.dash.AcSwingSettings
-import com.softwiredtech.dashpilot.datamodel.dash.getAcSwing
-import com.softwiredtech.dashpilot.datamodel.dash.setAcSwing
-import com.softwiredtech.dashpilot.datamodel.dash.setSportKickdownPercent
 import com.softwiredtech.dashpilot.ui.controls.controlById
 import com.softwiredtech.dashpilot.datasource.DataSourceType
 import com.softwiredtech.dashpilot.datasource.cacheForConnection
@@ -74,6 +55,7 @@ import com.softwiredtech.dashpilot.datasource.DemoDataSource
 import com.softwiredtech.dashpilot.datasource.WebsocketDataSource
 import com.softwiredtech.dashpilot.ble.DashKitFeatures
 import com.softwiredtech.dashpilot.ble.FeatureAutomation
+import com.softwiredtech.dashpilot.ble.FeatureSetting
 import com.softwiredtech.dashpilot.ble.VehicleControl
 import com.softwiredtech.dashpilot.jni.VehicleBridge
 import com.softwiredtech.dashpilot.vehicle.CanFrameDecoder
@@ -141,31 +123,12 @@ class ConnectionViewModel : ViewModel() {
         _pinnedControl.value = next
     }
 
-    private val _wiperOffAutomation = MutableStateFlow(false)
-    val wiperOffAutomation = _wiperOffAutomation.asStateFlow()
-    private val _signalOffAutomation = MutableStateFlow(false)
-    val signalOffAutomation = _signalOffAutomation.asStateFlow()
-    private val _touchAutoHighBeamAutomation = MutableStateFlow(false)
-    val touchAutoHighBeamAutomation = _touchAutoHighBeamAutomation.asStateFlow()
-
-    private val _climateKeepAutomation = MutableStateFlow(false)
-    val climateKeepAutomation = _climateKeepAutomation.asStateFlow()
-
-    private val _climateKeepMinutes = MutableStateFlow(DEFAULT_CLIMATE_KEEP_MINUTES)
-    val climateKeepMinutes = _climateKeepMinutes.asStateFlow()
-
-    private val _sportKickdownAutomation = MutableStateFlow(false)
-    val sportKickdownAutomation = _sportKickdownAutomation.asStateFlow()
-
-    private val _sportKickdownPercent = MutableStateFlow(DEFAULT_SPORT_KICKDOWN_PERCENT)
-    val sportKickdownPercent = _sportKickdownPercent.asStateFlow()
-
-    private val _acSwing = MutableStateFlow(AcSwingSettings())
-    val acSwing = _acSwing.asStateFlow()
-
-    // On/off of each automation in dashkit-features.json, by id.
-    private val _featureAutomations = MutableStateFlow<Map<String, Boolean>>(emptyMap())
-    val featureAutomations = _featureAutomations.asStateFlow()
+    // The automations in dashkit-features.json: each switch by automation id,
+    // each setting's value by setting id.
+    private val _featureSwitches = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val featureSwitches = _featureSwitches.asStateFlow()
+    private val _featureSettings = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val featureSettings = _featureSettings.asStateFlow()
 
     private val _fingerActions = MutableStateFlow<Map<Int, String>>(emptyMap())
     val fingerActions = _fingerActions.asStateFlow()
@@ -175,25 +138,27 @@ class ConnectionViewModel : ViewModel() {
 
     fun loadAutomations(context: Context) {
         _carModel.value = getCarModel(context)
-        _wiperOffAutomation.value = getWiperOffAutomation(context)
-        _signalOffAutomation.value = getSignalOffAutomation(context)
-        _touchAutoHighBeamAutomation.value = getTouchAutoHighBeamAutomation(context)
-        _climateKeepAutomation.value = getClimateKeepAutomation(context)
-        _climateKeepMinutes.value = getClimateKeepMinutes(context)
-        _sportKickdownAutomation.value = getSportKickdownAutomation(context)
-        _sportKickdownPercent.value = getSportKickdownPercent(context)
-        _acSwing.value = getAcSwing(context)
         _fingerActions.value = getFingerActions(context)
         val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-        _featureAutomations.value =
+        _featureSwitches.value =
             DashKitFeatures.automations.associate { it.id to prefs.getBoolean(it.prefKey, false) }
+        _featureSettings.value = DashKitFeatures.automations.flatMap { it.settings }
+            .associate { it.id to prefs.getInt(it.id, it.default) }
     }
 
-    fun updateFeatureAutomation(context: Context, feature: FeatureAutomation, value: Boolean) {
+    fun updateFeatureSwitch(context: Context, feature: FeatureAutomation, value: Boolean) {
+        val opcode = feature.opcode ?: return
         context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putBoolean(feature.prefKey, value).apply()
-        _featureAutomations.value += (feature.id to value)
-        _bleManager.value?.let { VehicleControl.send(it, feature.opcode, if (value) 1 else 0) }
+        _featureSwitches.value += (feature.id to value)
+        _bleManager.value?.let { VehicleControl.send(it, opcode, if (value) 1 else 0) }
+    }
+
+    fun updateFeatureSetting(context: Context, setting: FeatureSetting, value: Int) {
+        context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putInt(setting.id, value).apply()
+        _featureSettings.value += (setting.id to value)
+        _bleManager.value?.let { VehicleControl.send(it, setting.opcode, value) }
     }
 
     /** Switch cars. The DBC/mapper is picked in connect(), so a live session is restarted. */
@@ -203,77 +168,6 @@ class ConnectionViewModel : ViewModel() {
         _carModel.value = model
         val type = lastDataSourceType ?: return
         if (_connectionStatus.value !is ConnectionStatus.Disconnected) reconnect(context, type)
-    }
-
-    fun updateWiperOffAutomation(context: Context, value: Boolean) {
-        setWiperOffAutomation(context, value)
-        _wiperOffAutomation.value = value
-        pushWiperOff(value)
-    }
-
-    fun updateSignalOffAutomation(context: Context, value: Boolean) {
-        setSignalOffAutomation(context, value)
-        _signalOffAutomation.value = value
-        _bleManager.value?.let { VehicleControl.sendSignalOff(it, value) }
-    }
-
-    fun updateTouchAutoHighBeamAutomation(context: Context, value: Boolean) {
-        setTouchAutoHighBeamAutomation(context, value)
-        _touchAutoHighBeamAutomation.value = value
-        _bleManager.value?.let { VehicleControl.sendTouchAutoHighBeamEnable(it, value) }
-    }
-
-    private fun pushWiperOff(enabled: Boolean) {
-        _bleManager.value?.let { VehicleControl.sendWiperOff(it, enabled) }
-    }
-
-    fun updateClimateKeepAutomation(context: Context, value: Boolean) {
-        setClimateKeepAutomation(context, value)
-        _climateKeepAutomation.value = value
-        _bleManager.value?.let { VehicleControl.sendClimateKeep(it, value) }
-    }
-
-    private var climateKeepMinutesPush: Job? = null
-
-    fun updateClimateKeepMinutes(context: Context, value: Int) {
-        setClimateKeepMinutes(context, value)
-        _climateKeepMinutes.value = value
-        // Debounced: the wheel picker fires once per detent while spinning.
-        climateKeepMinutesPush?.cancel()
-        climateKeepMinutesPush = viewModelScope.launch {
-            delay(400)
-            _bleManager.value?.let { VehicleControl.sendClimateKeepDuration(it, value) }
-        }
-    }
-
-    fun updateSportKickdownAutomation(context: Context, value: Boolean) {
-        setSportKickdownAutomation(context, value)
-        _sportKickdownAutomation.value = value
-        _bleManager.value?.let { VehicleControl.sendSportKickdown(it, value) }
-    }
-
-    fun updateAcSwing(context: Context, value: AcSwingSettings) {
-        val previous = _acSwing.value
-        setAcSwing(context, value)
-        _acSwing.value = value
-        _bleManager.value?.let { pushAcSwing(it, value, previous) }
-    }
-
-    private fun pushAcSwing(manager: DashKitBleManager, value: AcSwingSettings, previous: AcSwingSettings? = null) {
-        if (value.side != previous?.side) VehicleControl.sendAcSwingSide(manager, value.side)
-        if (value.intensity != previous?.intensity) VehicleControl.sendAcSwingIntensity(manager, value.intensity)
-    }
-
-    private var sportKickdownPercentPush: Job? = null
-
-    fun updateSportKickdownPercent(context: Context, value: Int) {
-        setSportKickdownPercent(context, value)
-        _sportKickdownPercent.value = value
-        sportKickdownPercentPush?.cancel()
-        sportKickdownPercentPush = viewModelScope.launch {
-            delay(400)
-            _bleManager.value?.let { VehicleControl.sendSportKickdownThreshold(it, value) }
-        }
     }
 
     fun setFingerAction(context: Context, fingers: Int, id: String?) {
@@ -550,39 +444,16 @@ class ConnectionViewModel : ViewModel() {
                         VehicleControl.sendFingerAction(mgr, fingers, actionValue)
                     }
 
-                    // Re-sync the wiper-off automation flag for the same reason.
-                    val wiperOff = getWiperOffAutomation(context)
-                    _wiperOffAutomation.value = wiperOff
-                    VehicleControl.sendWiperOff(mgr, wiperOff)
-                    val signalOff = getSignalOffAutomation(context)
-                    _signalOffAutomation.value = signalOff
-                    VehicleControl.sendSignalOff(mgr, signalOff)
-                    val touchAutoHighBeam = getTouchAutoHighBeamAutomation(context)
-                    _touchAutoHighBeamAutomation.value = touchAutoHighBeam
-                    VehicleControl.sendTouchAutoHighBeamEnable(mgr, touchAutoHighBeam)
+                    // Re-sync the automations for the same reason.
+                    loadAutomations(context)
                     for (feature in DashKitFeatures.automations) {
-                        val on = _featureAutomations.value[feature.id] == true
-                        VehicleControl.send(mgr, feature.opcode, if (on) 1 else 0)
+                        feature.opcode?.let {
+                            VehicleControl.send(mgr, it, if (_featureSwitches.value[feature.id] == true) 1 else 0)
+                        }
+                        for (setting in feature.settings) {
+                            VehicleControl.send(mgr, setting.opcode, _featureSettings.value[setting.id] ?: setting.default)
+                        }
                     }
-
-                    // Re-sync the climate-keep automation the same way.
-                    val climateKeep = getClimateKeepAutomation(context)
-                    _climateKeepAutomation.value = climateKeep
-                    VehicleControl.sendClimateKeep(mgr, climateKeep)
-                    val climateKeepMin = getClimateKeepMinutes(context)
-                    _climateKeepMinutes.value = climateKeepMin
-                    VehicleControl.sendClimateKeepDuration(mgr, climateKeepMin)
-
-                    val sportKickdown = getSportKickdownAutomation(context)
-                    _sportKickdownAutomation.value = sportKickdown
-                    VehicleControl.sendSportKickdown(mgr, sportKickdown)
-                    val sportKickdownPct = getSportKickdownPercent(context)
-                    _sportKickdownPercent.value = sportKickdownPct
-                    VehicleControl.sendSportKickdownThreshold(mgr, sportKickdownPct)
-
-                    val acSwing = getAcSwing(context)
-                    _acSwing.value = acSwing
-                    pushAcSwing(mgr, acSwing)
                 }
             }
         }

@@ -113,9 +113,9 @@ private fun FingerActionRow(
         Text(text = stringResource(R.string.automations_action), color = DarkColors.TextMuted, fontSize = 14.sp)
         Spacer(modifier = Modifier.size(6.dp))
         DropdownPicker(
-            selectedLabel = controlById(controlId)?.let { stringResource(it.labelRes()) } ?: controlId,
+            selectedLabel = controlById(controlId)?.label?.invoke() ?: controlId,
             options = vehicleControls.filter { it.gestureValue != VehicleControl.GESTURE_ACTION_NONE },
-            optionLabel = { stringResource(it.labelRes()) },
+            optionLabel = { it.label() },
             onSelect = { onActionChange(it.id) },
             modifier = Modifier.weight(1f)
         )

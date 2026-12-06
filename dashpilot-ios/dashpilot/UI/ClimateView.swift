@@ -5,10 +5,7 @@ struct ClimateView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(ConnectionViewModel.self) private var connectionVM
 
-    @AppStorage("climate_keep_automation") private var climateKeep: Bool = false
-    @AppStorage("climate_keep_minutes") private var climateKeepMinutes: Int = 5
-    @State private var minutesPushTask: Task<Void, Never>?
-    @State private var minutesWheelExpanded = false
+    @State private var expandedSetting: String?
 
     @State private var dash: DashState?
 
@@ -33,25 +30,7 @@ struct ClimateView: View {
                     Spacer().frame(height: 28)
 
                     sectionTitle("Automation")
-                    Spacer().frame(height: 8)
-                    AutomationRow(
-                        icon: "fanblades.fill",
-                        title: "Keep climate on",
-                        subtitle: "Keep the climate on when you leave the car. The automation stops after the set time, or when you return to the car.",
-                        isOn: $climateKeep
-                    ) {
-                        if climateKeep {
-                            ValuePickerFooter(
-                                label: "Stop after",
-                                unit: String(localized: "min"),
-                                options: Array(climateKeepMinuteRange),
-                                value: $climateKeepMinutes,
-                                expanded: $minutesWheelExpanded
-                            )
-                        }
-                    }
-                    Spacer().frame(height: 8)
-                    AcSwingRow()
+                    FeatureAutomationRows(section: "climate", expanded: $expandedSetting)
 
                     Spacer().frame(height: 28)
 
@@ -78,7 +57,7 @@ struct ClimateView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            withAnimation { minutesWheelExpanded = false }
+            withAnimation { expandedSetting = nil }
         }
         .navigationBarHidden(true)
         .task {
@@ -89,24 +68,6 @@ struct ClimateView: View {
         .onChange(of: connectionVM.connectionStatus) { _, status in
             if status == .disconnected {
                 dash = nil
-            }
-        }
-        .onChange(of: climateKeep) { _, newValue in
-            if !newValue {
-                minutesWheelExpanded = false
-            }
-            if let manager = connectionVM.bleManager {
-                VehicleControl.sendClimateKeep(manager, enabled: newValue)
-            }
-        }
-        .onChange(of: climateKeepMinutes) { _, newValue in
-            minutesPushTask?.cancel()
-            minutesPushTask = Task {
-                try? await Task.sleep(for: .milliseconds(400))
-                guard !Task.isCancelled else { return }
-                if let manager = connectionVM.bleManager {
-                    VehicleControl.sendClimateKeepDuration(manager, minutes: newValue)
-                }
             }
         }
     }

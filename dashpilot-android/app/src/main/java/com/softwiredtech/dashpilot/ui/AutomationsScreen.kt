@@ -2,7 +2,6 @@ package com.softwiredtech.dashpilot.ui
 
 import android.widget.NumberPicker
 import androidx.compose.foundation.background
-import com.softwiredtech.dashpilot.datamodel.dash.AcSwingSettings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -19,13 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AcUnit
-import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.Highlight
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.LocalParking
-import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -53,34 +47,22 @@ import androidx.compose.ui.res.stringResource
 import com.softwiredtech.dashpilot.R
 import com.softwiredtech.dashpilot.ble.DashKitFeatures
 import com.softwiredtech.dashpilot.ble.FeatureAutomation
+import com.softwiredtech.dashpilot.ble.FeatureSetting
+import com.softwiredtech.dashpilot.ui.controls.featureIcon
 
-// Firmware clamp.
-internal val CLIMATE_KEEP_MINUTE_RANGE = 1..60
-
-// Firmware clamp.
-private val SPORT_KICKDOWN_PERCENT_RANGE = 10..95
-private const val SPORT_KICKDOWN_PERCENT_STEP = 5
+private val SECTIONS = listOf(
+    "wipers" to R.string.automations_section_wipers,
+    "lights" to R.string.automations_section_lights,
+    "climate" to R.string.automations_section_climate,
+    "driving" to R.string.automations_section_driving
+)
 
 @Composable
 fun AutomationsScreen(
-    wiperOffEnabled: Boolean,
-    onWiperOffChange: (Boolean) -> Unit,
-    touchAutoHighBeamEnabled: Boolean,
-    onTouchAutoHighBeamChange: (Boolean) -> Unit,
-    signalOffEnabled: Boolean,
-    onSignalOffChange: (Boolean) -> Unit,
-    climateKeepEnabled: Boolean,
-    onClimateKeepChange: (Boolean) -> Unit,
-    climateKeepMinutes: Int,
-    onClimateKeepMinutesChange: (Int) -> Unit,
-    acSwing: AcSwingSettings,
-    onAcSwingChange: (AcSwingSettings) -> Unit,
-    sportKickdownEnabled: Boolean,
-    onSportKickdownChange: (Boolean) -> Unit,
-    sportKickdownPercent: Int,
-    onSportKickdownPercentChange: (Int) -> Unit,
-    featureAutomations: Map<String, Boolean>,
-    onFeatureAutomationChange: (FeatureAutomation, Boolean) -> Unit,
+    switches: Map<String, Boolean>,
+    onSwitchChange: (FeatureAutomation, Boolean) -> Unit,
+    settings: Map<String, Int>,
+    onSettingChange: (FeatureSetting, Int) -> Unit,
     onBack: () -> Unit,
     isRoot: Boolean = false
 ) {
@@ -101,109 +83,53 @@ fun AutomationsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            SectionLabel(stringResource(R.string.automations_section_wipers))
-            Spacer(modifier = Modifier.height(8.dp))
-            AutomationRow(
-                icon = Icons.Rounded.WaterDrop,
-                title = stringResource(R.string.automations_wiper_off_title),
-                subtitle = stringResource(R.string.automations_wiper_off_subtitle),
-                checked = wiperOffEnabled,
-                onToggle = { onWiperOffChange(!wiperOffEnabled) }
-            )
-            FeatureAutomationRows("wipers", Icons.Rounded.WaterDrop, featureAutomations, onFeatureAutomationChange)
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            SectionLabel(stringResource(R.string.automations_section_lights))
-            Spacer(modifier = Modifier.height(8.dp))
-            AutomationRow(
-                icon = Icons.Rounded.Highlight,
-                title = stringResource(R.string.automations_touch_auto_high_beam_title),
-                subtitle = stringResource(R.string.automations_touch_auto_high_beam_subtitle),
-                checked = touchAutoHighBeamEnabled,
-                onToggle = { onTouchAutoHighBeamChange(!touchAutoHighBeamEnabled) }
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            AutomationRow(
-                icon = Icons.Rounded.LocalParking,
-                title = stringResource(R.string.automations_signal_off_title),
-                subtitle = stringResource(R.string.automations_signal_off_subtitle),
-                checked = signalOffEnabled,
-                onToggle = { onSignalOffChange(!signalOffEnabled) }
-            )
-            FeatureAutomationRows("lights", Icons.Rounded.Highlight, featureAutomations, onFeatureAutomationChange)
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            SectionLabel(stringResource(R.string.automations_section_climate))
-            Spacer(modifier = Modifier.height(8.dp))
-            AutomationRow(
-                icon = Icons.Rounded.AcUnit,
-                title = stringResource(R.string.automations_keep_climate_title),
-                subtitle = stringResource(R.string.automations_keep_climate_subtitle),
-                checked = climateKeepEnabled,
-                onToggle = { onClimateKeepChange(!climateKeepEnabled) },
-                extraContent = if (climateKeepEnabled) {
-                    {
-                        NumberPickerFooter(
-                            label = stringResource(R.string.automations_stop_after),
-                            value = climateKeepMinutes,
-                            unit = stringResource(R.string.unit_min),
-                            range = CLIMATE_KEEP_MINUTE_RANGE,
-                            onValueChange = onClimateKeepMinutesChange
-                        )
-                    }
-                } else null
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            AcSwingRow(acSwing, onAcSwingChange)
-            FeatureAutomationRows("climate", Icons.Rounded.AcUnit, featureAutomations, onFeatureAutomationChange)
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            SectionLabel(stringResource(R.string.automations_section_driving))
-            Spacer(modifier = Modifier.height(8.dp))
-            AutomationRow(
-                icon = Icons.Rounded.Speed,
-                title = stringResource(R.string.automations_kickdown_title),
-                subtitle = stringResource(R.string.automations_kickdown_subtitle),
-                checked = sportKickdownEnabled,
-                onToggle = { onSportKickdownChange(!sportKickdownEnabled) },
-                extraContent = if (sportKickdownEnabled) {
-                    {
-                        NumberPickerFooter(
-                            label = stringResource(R.string.automations_pedal_threshold),
-                            value = sportKickdownPercent,
-                            unit = "%",
-                            range = SPORT_KICKDOWN_PERCENT_RANGE,
-                            step = SPORT_KICKDOWN_PERCENT_STEP,
-                            onValueChange = onSportKickdownPercentChange
-                        )
-                    }
-                } else null
-            )
-            FeatureAutomationRows("driving", Icons.Rounded.Speed, featureAutomations, onFeatureAutomationChange)
+            SECTIONS.forEachIndexed { index, (section, titleRes) ->
+                if (index > 0) Spacer(modifier = Modifier.height(28.dp))
+                SectionLabel(stringResource(titleRes))
+                Spacer(modifier = Modifier.height(8.dp))
+                FeatureAutomationRows(section, switches, onSwitchChange, settings, onSettingChange)
+            }
         }
     }
 }
 
-/** The automations of [section] in dashkit-features.json. */
+/** The automations of [section] in dashkit-features.json, one card each. */
 @Composable
-private fun FeatureAutomationRows(
+internal fun FeatureAutomationRows(
     section: String,
-    icon: ImageVector,
-    enabled: Map<String, Boolean>,
-    onChange: (FeatureAutomation, Boolean) -> Unit
+    switches: Map<String, Boolean>,
+    onSwitchChange: (FeatureAutomation, Boolean) -> Unit,
+    settings: Map<String, Int>,
+    onSettingChange: (FeatureSetting, Int) -> Unit
 ) {
-    DashKitFeatures.automations.filter { it.section == section }.forEach { feature ->
-        val checked = enabled[feature.id] == true
-        Spacer(modifier = Modifier.height(8.dp))
+    DashKitFeatures.automations.filter { it.section == section }.forEachIndexed { index, feature ->
+        if (index > 0) Spacer(modifier = Modifier.height(8.dp))
+        val checked = switches[feature.id] == true
         AutomationRow(
-            icon = icon,
+            icon = featureIcon(feature.icon) ?: Icons.Rounded.Tune,
             title = feature.title,
             subtitle = feature.subtitle,
             checked = checked,
-            onToggle = { onChange(feature, !checked) }
+            onToggle = feature.opcode?.let { { onSwitchChange(feature, !checked) } },
+            extraContent = if (feature.settings.isNotEmpty() && (checked || feature.opcode == null)) {
+                {
+                    feature.settings.forEach { setting ->
+                        val value = settings[setting.id] ?: setting.default
+                        if (setting.options != null) {
+                            ChoiceFooter(setting.label, setting.options, value) { onSettingChange(setting, it) }
+                        } else {
+                            NumberPickerFooter(
+                                label = setting.label,
+                                value = value,
+                                unit = setting.unit,
+                                range = setting.range,
+                                step = setting.step,
+                                onValueChange = { onSettingChange(setting, it) }
+                            )
+                        }
+                    }
+                }
+            } else null
         )
     }
 }
@@ -291,39 +217,6 @@ internal fun NumberPickerFooter(
             }
         )
     }
-}
-
-@Composable
-internal fun AcSwingRow(value: AcSwingSettings, onChange: (AcSwingSettings) -> Unit) {
-    AutomationRow(
-        icon = Icons.Rounded.Air,
-        title = stringResource(R.string.automations_ac_swing_title),
-        subtitle = stringResource(R.string.automations_ac_swing_subtitle),
-        checked = false,
-        onToggle = null,
-        extraContent = {
-            ChoiceFooter(
-                label = stringResource(R.string.automations_ac_swing_side),
-                options = listOf(
-                    stringResource(R.string.climate_driver),
-                    stringResource(R.string.climate_passenger),
-                    stringResource(R.string.automations_ac_swing_both)
-                ),
-                selected = value.side,
-                onSelect = { onChange(value.copy(side = it)) }
-            )
-            ChoiceFooter(
-                label = stringResource(R.string.automations_ac_swing_intensity),
-                options = listOf(
-                    stringResource(R.string.automations_ac_swing_low),
-                    stringResource(R.string.automations_ac_swing_medium),
-                    stringResource(R.string.automations_ac_swing_full)
-                ),
-                selected = value.intensity,
-                onSelect = { onChange(value.copy(intensity = it)) }
-            )
-        }
-    )
 }
 
 @Composable

@@ -52,3 +52,6 @@
 # --- Debugging: preserve source file and line numbers in stack traces ---
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# dashkit-features.json names its icons; they are looked up by name (featureIcon).
+-keep class androidx.compose.material.icons.rounded.** { *; }

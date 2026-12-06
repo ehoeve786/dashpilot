@@ -60,6 +60,7 @@ import com.softwiredtech.dashpilot.datamodel.dash.DashboardType
 import com.softwiredtech.dashpilot.datamodel.dash.ManifestLoader
 import com.softwiredtech.dashpilot.datamodel.dash.DASH_PREFS_NAME
 import com.softwiredtech.dashpilot.datamodel.dash.availableDashboards
+import com.softwiredtech.dashpilot.datamodel.dash.dashboardShowsSpeedCameras
 import com.softwiredtech.dashpilot.datamodel.dash.getSelectedDashboard
 import com.softwiredtech.dashpilot.datamodel.dash.setOnboardingCompleted
 import com.softwiredtech.dashpilot.datamodel.dash.setLoadedManifests
@@ -122,9 +123,7 @@ class MainActivity : ComponentActivity() {
     private val startupPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
-        if (hasLocationPermission()) {
-            speedCameraVM.startUpdating(this)
-        }
+        speedCameraVM.refresh(this)
         connectionVM.runStartupDiscovery(this, hasBluetoothPermission())
         askNotificationPermissionOnce()
     }
@@ -186,9 +185,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (startupPermissions.isEmpty()) {
-            if (hasLocationPermission()) {
-                speedCameraVM.startUpdating(this)
-            }
+            speedCameraVM.refresh(this)
             askNotificationPermissionOnce()
         } else {
             startupPermissionLauncher.launch(startupPermissions.toTypedArray())
@@ -561,6 +558,13 @@ class MainActivity : ComponentActivity() {
                                 val route = backStackEntry.toRoute<DashboardRoute>()
                                 val dashStateFlow by connectionVM.dashState.collectAsState()
                                 val flow = dashStateFlow
+                                // GPS and camera lookups only while a dashboard that shows them is open.
+                                DisposableEffect(route.dashboardUrl) {
+                                    speedCameraVM.setCameraDashboardOpen(
+                                        this@MainActivity, dashboardShowsSpeedCameras(route.dashboardUrl)
+                                    )
+                                    onDispose { speedCameraVM.setCameraDashboardOpen(this@MainActivity, false) }
+                                }
                                 if (flow != null) {
                                     DashboardScreen(
                                         dashboardType = route.dashboardType,
@@ -580,15 +584,15 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         connectionVM.onAppForegrounded(this, hasBluetoothPermission())
-        // Speed cameras only matter on screen (stopped in onStop).
-        if (hasLocationPermission()) speedCameraVM.startUpdating(this)
+        // Speed cameras only matter on screen, with a dashboard that shows them (stopped in onStop).
+        speedCameraVM.setOnScreen(this, true)
     }
 
     override fun onStop() {
         super.onStop()
         connectionVM.onAppBackgrounded()
         // No GPS fixes or camera lookups while nothing shows them: the biggest background drain after the BLE link.
-        speedCameraVM.stopUpdating()
+        speedCameraVM.setOnScreen(this, false)
     }
 
     private fun hasBluetoothPermission(): Boolean {

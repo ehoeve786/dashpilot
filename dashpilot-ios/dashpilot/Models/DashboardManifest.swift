@@ -13,6 +13,7 @@ enum ManifestDisplaySetting: String, Codable, Hashable {
 
 enum ManifestRequirement: String, Codable, Hashable {
     case gpuCanvas
+    case speedCameras  // Android only: GPS and camera lookups run while such a dashboard is open
 }
 
 enum ManifestParseError: Error {

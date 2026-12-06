@@ -159,6 +159,14 @@ internal fun setLoadedManifests(map: Map<String, DashboardManifest>) {
 fun DashboardConfig.withManifest(): DashboardConfig =
     if (type == DashboardType.DEV_RIVE) this else copy(manifest = manifestsById[id])
 
+/** True if the dashboard at [url] shows speed cameras: a built-in whose manifest says so, or one with no
+ * manifest (a custom URL, the dev dashboards), which may read speedCameraDistance. */
+fun dashboardShowsSpeedCameras(url: String): Boolean {
+    val id = availableDashboards.firstOrNull { it.url == url && it.type != DashboardType.DEV_RIVE }?.id
+    val manifest = manifestsById[id] ?: return true
+    return ManifestRequirement.SPEED_CAMERAS in manifest.requires
+}
+
 fun riveDashboardRequiresGpuCanvas(url: String): Boolean {
     val id = availableDashboards.firstOrNull { it.type == DashboardType.RIVE && it.url == url }?.id
     return manifestsById[id]?.requires?.contains(ManifestRequirement.GPU_CANVAS) == true

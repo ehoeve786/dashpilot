@@ -3,5 +3,5 @@
   "manifestVersion": 1,
   "id": "monte-carlo",
   "settings": [],
-  "requires": ["gpuCanvas"]
+  "requires": ["gpuCanvas", "speedCameras"]
 }

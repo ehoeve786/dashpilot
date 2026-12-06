@@ -69,7 +69,7 @@ class DashKitDataSource(
         val payload = if (small) filterBackground else filterFull
         if (payload.isEmpty()) return
         Log.d(TAG, if (small) "Background CAN filter" else "Full CAN filter")
-        manager.writeCommandWithRetry(SERVICE_UUID, FILTER_UUID, payload, TAG, if (small) "background CAN filter" else "CAN filter")
+        manager.writeCommand(SERVICE_UUID, FILTER_UUID, payload, TAG)
     }
 
     override fun connect(address: String) {
@@ -104,10 +104,10 @@ class DashKitDataSource(
     override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
         if (descriptor.characteristic?.uuid != CHAR_UUID || status != BluetoothGatt.GATT_SUCCESS) return
         // Which phone sends the commands when two are connected. Firmware without it rejects the write.
-        manager.writeCommandWithRetry(
+        manager.writeCommand(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
             VehicleControl.payload(VehicleControl.CMD_BLE_ROLE, if (getDashKitControl(manager.context)) 0 else 1),
-            TAG, "BLE role"
+            TAG
         )
         val payload = decoder.canFilterPayload()
         if (payload.isEmpty()) {
@@ -121,9 +121,9 @@ class DashKitDataSource(
         Log.d(TAG, "Subscribing to ${wanted.size} CAN ids (${filterIds(filterBackground).size} in the background)")
         filterSent = true
         writeFilter()
-        manager.writeCommandWithRetry(
+        manager.writeCommand(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
-            VehicleControl.payload(VehicleControl.CMD_COMPACT, 1), TAG, "compact packets"
+            VehicleControl.payload(VehicleControl.CMD_COMPACT, 1), TAG
         )
     }
 

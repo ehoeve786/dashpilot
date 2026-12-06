@@ -5,10 +5,9 @@ struct HomeView: View {
     @Environment(ConnectionViewModel.self) var connectionVM
 
     @AppStorage("pinned_control_id") var pinnedControlId: String = ""
-    // Read the session's cached snapshot immediately when returning to Drive.
-    // A new per-view stream starts asynchronously and can flash empty values.
-    private var dash: DashState? {
-        connectionVM.connectionStatus == .disconnected ? nil : connectionVM.latestDashState
+    // The session's Home values, published only when one changes (not every 40 ms dash state).
+    private var summary: HomeSummary {
+        connectionVM.connectionStatus == .disconnected ? .empty : connectionVM.homeSummary
     }
 
     var body: some View {
@@ -180,35 +179,13 @@ struct HomeView: View {
         }
     }
 
-    private var socText: String {
-        guard let car = dash?.carState else { return "—" }
-        let fullPack = car.fullPackEnergy
-        let remaining = car.nominalEnergyRemaining
-        let buffer = car.energyBuffer
-        guard fullPack > 0, remaining > 0, fullPack - buffer > 0 else { return "—" }
-        let soc = Int(((remaining - buffer) / (fullPack - buffer) * 100).rounded())
-        return "\(soc)%"
-    }
+    private var socText: String { summary.soc }
 
-    private var acTempText: String {
-        guard let car = dash?.carState, car.acTemp != 0 else { return "—" }
-        return "\(Int(car.acTemp.rounded()))°"
-    }
+    private var acTempText: String { summary.acTemp }
 
-    private var batteryTempText: String {
-        guard let car = dash?.carState else { return "—" }
-        let tMin = car.packTMin
-        let tMax = car.packTMax
-        guard tMin != 0 || tMax != 0 else { return "—" }
-        let avg = (tMin + tMax) / 2
-        return "\(Int(avg.rounded()))°"
-    }
+    private var batteryTempText: String { summary.batteryTemp }
 
-    private var odometerText: String {
-        guard let state = dash, state.carState.odometer > 0 else { return "—" }
-        let unit = state.displaySettings.useImperial ? "mi" : "km"
-        return "\(Int(state.carState.odometer.rounded())) \(unit)"
-    }
+    private var odometerText: String { summary.odometer }
 }
 
 // Separate view so 25 Hz dash updates don't rebuild the open Menu (taps get dropped).

@@ -20,6 +20,8 @@ enum class ManifestDisplaySetting {
 @Serializable
 enum class ManifestRequirement {
     @SerialName("gpuCanvas") GPU_CANVAS,
+    // Reads speedCameraDistance: the app runs GPS and camera lookups only while one is open.
+    @SerialName("speedCameras") SPEED_CAMERAS,
 }
 
 class ManifestParseException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)

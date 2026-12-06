@@ -3,5 +3,5 @@
   "manifestVersion": 1,
   "id": "parabellum",
   "settings": [],
-  "requires": ["gpuCanvas"]
+  "requires": ["gpuCanvas", "speedCameras"]
 }

@@ -29,7 +29,7 @@
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "enum": ["gpuCanvas"]
+        "enum": ["gpuCanvas", "speedCameras"]
       }
     }
   }

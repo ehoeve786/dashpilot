@@ -6,5 +6,6 @@
     "showPhoneBattery", "showCarBattery", "showOdometer",
     "alwaysOnBlindSpotMonitor", "useImperial", "darkMode",
     "renderQuality", "darkModeBackgroundGray"
-  ]
+  ],
+  "requires": ["speedCameras"]
 }

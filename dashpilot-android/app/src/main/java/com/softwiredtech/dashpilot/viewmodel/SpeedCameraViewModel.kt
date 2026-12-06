@@ -1,8 +1,11 @@
 package com.softwiredtech.dashpilot.viewmodel
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Location
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.softwiredtech.dashpilot.api.BlitzerRepository
@@ -27,11 +30,39 @@ class SpeedCameraViewModel : ViewModel() {
     private val previousDistances = mutableMapOf<String, Float>()
     private var locationJob: Job? = null
 
-    fun startUpdating(context: Context) {
+    // GPS and camera lookups run only while the app is on screen and a dashboard that shows speed cameras is
+    // open; nothing else reads them. Main thread only.
+    private var onScreen = false
+    private var cameraDashboardOpen = false
+
+    /** The Activity started (true) or stopped (false). */
+    fun setOnScreen(context: Context, value: Boolean) {
+        onScreen = value
+        refresh(context)
+    }
+
+    /** A dashboard opened (true if it shows speed cameras) or closed (false). */
+    fun setCameraDashboardOpen(context: Context, value: Boolean) {
+        cameraDashboardOpen = value
+        refresh(context)
+    }
+
+    /** Re-check after a permission result. */
+    fun refresh(context: Context) {
+        // Not the Activity: the job (and the location client it creates) would keep it for as long as it runs.
+        val ctx = context.applicationContext
+        if (onScreen && cameraDashboardOpen && hasLocationPermission(ctx)) startUpdating(ctx) else stopUpdating()
+    }
+
+    private fun hasLocationPermission(ctx: Context): Boolean =
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun startUpdating(context: Context) {
         if (locationJob?.isActive == true) return
         locationJob?.cancel()
-        // Not the Activity: the job (and the location client it creates) would keep it for as long as it runs.
-        val context = context.applicationContext
         locationJob = viewModelScope.launch {
             try {
                 LocationProvider.locationFlow(context, locationInterval).collect { location ->
@@ -102,7 +133,8 @@ class SpeedCameraViewModel : ViewModel() {
         }
     }
 
-    fun stopUpdating() {
+    private fun stopUpdating() {
+        if (locationJob == null) return
         locationJob?.cancel()
         locationJob = null
         _nearbyCameras.value = emptyList()

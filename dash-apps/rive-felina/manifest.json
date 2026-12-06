@@ -3,5 +3,5 @@
   "manifestVersion": 1,
   "id": "felina",
   "settings": [],
-  "requires": ["gpuCanvas"]
+  "requires": ["gpuCanvas", "speedCameras"]
 }

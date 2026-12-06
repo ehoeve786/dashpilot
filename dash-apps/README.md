@@ -53,7 +53,7 @@ What a dash app receives: the [CarState](#carstate) fields plus these phone and 
 | `alwaysOnBlindSpotMonitor` | bool | show blind spots even without a blinker |
 | `renderQuality` | 1–3 | hint for expensive effects |
 | `dataSourceType` | string | `"dashkit"`, `"websocket"`, `"demo"` |
-| `speedCameraDistance` | meters | -1 = none nearby. **Android only** |
+| `speedCameraDistance` | meters | -1 = none nearby. **Android only**. A built-in dashboard that reads it must list `"speedCameras"` in its manifest's `requires`; the app runs GPS only while such a dashboard (or one with no manifest) is open |
 | `speedLimitSignType` | 0–2 | speed limit sign style for the phone's region: 0 round (Vienna convention), 1 US, 2 Canada |
 
 ## CarState
@@ -157,7 +157,7 @@ Web apps get one string of storage, usually JSON.
 3. Android: an entry in `availableDashboards` (`datamodel/dash/DashboardConfig.kt`) and a `dashboard_name_<id>` string.
 4. iOS: an entry in `availableDashboards` (`Models/DashboardConfig.swift`), `<id>` in `localApps` in `UI/WebDashView.swift`, and a `preview_<id>.imageset` in `Assets.xcassets` (copy an existing one).
 
-`node scripts/validate-manifests.js` checks the manifests; CI runs it too.
+`node scripts/validate-manifests.js` checks the manifests; CI runs it too. A dashboard that reads `speedCameraDistance` adds `"speedCameras"` to `requires`; without it, Android never starts GPS for that dashboard.
 
 ## Adding a Rive dashboard to the apps
 

@@ -66,6 +66,8 @@ struct ControlsView: View {
                 ForEach(ControlCategory.allCases) { category in
                     categorySection(category)
                 }
+                // Works without a DashKit: webhooks are saved and sent by the phone.
+                HomeAssistantSection()
             }
 
             Spacer().frame(height: 20)

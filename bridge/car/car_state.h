@@ -89,7 +89,11 @@ struct CarState {
     double ambientLightingColor = 0;  // Packed RGB (0xRRGGBB).
     double ambientLightingBrightness = 0;
     static constexpr size_t AMBIENT_OFFSET = DOOR_OFFSET + DOOR_COUNT;
-    static constexpr size_t FIELD_COUNT = AMBIENT_OFFSET + 3;
+    // Last multi-finger tap on the car's screen (TapGesture): its finger count (3-5) and a per-tap counter.
+    double gestureFingers = 0;
+    double gestureSeq = 0;
+    static constexpr size_t GESTURE_OFFSET = AMBIENT_OFFSET + 3;
+    static constexpr size_t FIELD_COUNT = GESTURE_OFFSET + 2;
 
     void toArray(double* out) const {
         // Party bus
@@ -167,5 +171,9 @@ struct CarState {
         out[AMBIENT_OFFSET + 0] = ambientLightingAvailable;
         out[AMBIENT_OFFSET + 1] = ambientLightingColor;
         out[AMBIENT_OFFSET + 2] = ambientLightingBrightness;
+
+        // Multi-finger tap
+        out[GESTURE_OFFSET + 0] = gestureFingers;
+        out[GESTURE_OFFSET + 1] = gestureSeq;
     }
 };

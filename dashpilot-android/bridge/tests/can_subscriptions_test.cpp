@@ -86,7 +86,8 @@ void dashkit_mapper_subscribes_to_what_it_reads() {
         CHECK(rig.has(subs, 1, m));
     }
     // Nothing else: a message the mapper stops reading leaves the list too.
-    CHECK(subs.size() == 22);
+    CHECK(rig.has(subs, 0, "UI_status2"));               // multi-finger taps
+    CHECK(subs.size() == 23);
     // Messages only read once a frame has arrived are still found on an empty
     // parser (muxed TPMS and liftgate, the VIN, ambient lighting).
     CHECK(rig.has(subs, 1, "VCSEC_TPMSData") && rig.has(subs, 1, "VIN_info"));
@@ -102,7 +103,8 @@ void juniper_mapper_has_its_own_list() {
     CHECK(rig.has(subs, 0, "DI_systemStatus") && rig.has(subs, 0, "UI_hvacRequest"));
     CHECK(rig.has(subs, 1, "SCCM_steeringAngleSensor") && rig.has(subs, 1, "VIN_info"));
     CHECK(!rig.has(subs, 1, "UI_hvacRequest"));          // chassis bus only on Juniper
-    CHECK(subs.size() == 17);
+    CHECK(rig.has(subs, 0, "UI_status2"));               // multi-finger taps
+    CHECK(subs.size() == 18);
     CHECK(!encodeCanFilter(subs).empty());
 }
 

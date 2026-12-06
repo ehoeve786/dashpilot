@@ -238,6 +238,7 @@ Follow these steps in order. Each one fixes a mistake an agent has actually made
 
 - Read car values with `num(c.key, fallback)`; a missing value is `undefined`, not 0.
 - Write text with `setText(node, s)` (it skips unchanged text). Never use `innerHTML`.
+- In `render()` and the `render*` functions it calls, write attributes with `setAttr(node, name, value)`: it compares with `getAttribute` first and skips an unchanged value (53 sites; a `render()` went from about 0.1 to 0.06 ms in headless Chromium, same DOM). The per-frame glide `draw()` and the layout functions still call `setAttribute` directly.
 - `localStorage` only through `store(key, value)` / `stored(key)` (they catch errors). Records keep kilometres: use `odoKm(c)`, not `c.odometer`, which is in miles when `c.isImperial`.
 - Anything positioned by `placeDriveMarks()`, `fitTyres()`, `placePowerBar()` or `fitDetailLeft()` must only be written there (see "Layout is cached").
 - A new native value also goes into `NATIVE_KEYS` (the per-getter fallback) and `dash-apps/README.md`.

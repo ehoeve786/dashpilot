@@ -1467,6 +1467,9 @@ function renderCharge(c, soc, rangeKm, imperial) {
 
 /* ── Render ── */
 function setText(node, s) { if (node.textContent !== s) node.textContent = s; }
+// Same for attributes: render() runs on every message, and most attributes keep their value between messages.
+// Compared with getAttribute, so a write from the layout code is never masked.
+function setAttr(node, name, v) { const s = String(v); if (node.getAttribute(name) !== s) node.setAttribute(name, s); }
 /* ── Glide: speed and power ease toward each new reading every display frame, instead of stepping at the data rate ── */
 const GLIDE_MS = 60;  // time constant: the shown value trails a reading by about this much
 const glide = {
@@ -1517,8 +1520,8 @@ function render(c) {
   const speed = num(c.egoSpeed, 0), limit = num(c.fusedSpeedLimit, 0);
 
   // Top bar, edges
-  blinkLeft.setAttribute('opacity', num(c.leftBlinker, 0) === 2 ? 1 : 0);
-  blinkRight.setAttribute('opacity', num(c.rightBlinker, 0) === 2 ? 1 : 0);
+  setAttr(blinkLeft, 'opacity', num(c.leftBlinker, 0) === 2 ? 1 : 0);
+  setAttr(blinkRight, 'opacity', num(c.rightBlinker, 0) === 2 ? 1 : 0);
   $('chipDoor').classList.toggle('on', num(c.anyDoorOpen, 0) > 0);
   $('chipBelt').classList.toggle('on', !isParked(c) && c.buckleStatus !== undefined && num(c.buckleStatus, 1) === 0);
   $('chipLane').classList.toggle('on', !!c.changingLane);
@@ -1538,7 +1541,7 @@ function render(c) {
   // Charging (BMS_uiChargeStatus 3): the tile shows charge power and the most the battery takes now.
   const charging = num(c.chargeStatus, 0) === 3;
   setText(P.caption, charging ? 'CHARGING' : 'POWER');
-  $('pKw').setAttribute('fill', charging ? GREEN : TEXT);
+  setAttr($('pKw'), 'fill', charging ? GREEN : TEXT);
   if (charging) setText($('pKw'), String(Math.max(0, Math.round(-amps * volts / 1000))));
   const chargeLimit = num(c.chargeLimit, 0);
   setText(P.regenMax, charging ? '' : num(c.maxRegenPower, 0) > 0 ? '−' + Math.round(c.maxRegenPower) : '');
@@ -1554,9 +1557,9 @@ function render(c) {
   setText($('pSoc'), String(Math.round(soc)));
   P.soc = soc;
   const leftSx = P.leftSx || 1;
-  P.socFill.setAttribute('x', (40 * leftSx).toFixed(1));
-  P.socFill.setAttribute('width', (soc * 3.6 * leftSx).toFixed(1));
-  P.socFill.setAttribute('fill', soc < 19 ? RED : GREEN);
+  setAttr(P.socFill, 'x', (40 * leftSx).toFixed(1));
+  setAttr(P.socFill, 'width', (soc * 3.6 * leftSx).toFixed(1));
+  setAttr(P.socFill, 'fill', soc < 19 ? RED : GREEN);
   // The car's own rated range when it sends one (matches the Tesla screen), else an estimate from the usable energy.
   const rangeKm = num(c.ratedRange, 0) > 0 ? c.ratedRange : usable * 1000 / RANGE_WH_PER_KM;
   setText(P.range.childNodes[1], String(Math.round(imperial ? rangeKm * 0.621371 : rangeKm)));
@@ -1578,10 +1581,10 @@ function render(c) {
   // Large size, left side
   setText(B.powerCaption, charging ? 'CHARGING' : 'POWER');
   setText(B.kw, $('pKw').textContent);
-  B.kw.setAttribute('fill', charging ? GREEN : TEXT);
+  setAttr(B.kw, 'fill', charging ? GREEN : TEXT);
   setText(B.soc, String(Math.round(soc)));
-  B.socFill.setAttribute('width', (soc * 4.2).toFixed(1));
-  B.socFill.setAttribute('fill', soc < 19 ? RED : GREEN);
+  setAttr(B.socFill, 'width', (soc * 4.2).toFixed(1));
+  setAttr(B.socFill, 'fill', soc < 19 ? RED : GREEN);
   setText(B.range.firstChild, String(Math.round(imperial ? rangeKm * 0.621371 : rangeKm)));
   setText(B.range.lastChild, imperial ? ' mi' : ' km');
   setText(B.kwh, usable.toFixed(1));
@@ -1602,35 +1605,35 @@ function render(c) {
     : c.madsActive ? ['LATERAL', CYAN]
     : cruise ? ['TACC', BLUE]
     : null;
-  S.arcCruise.setAttribute('opacity', engaged ? 1 : 0);
-  S.arcCruise.setAttribute('stroke', engaged ? engaged[1] : BLUE);
-  S.arcOver.setAttribute('opacity', over.toFixed(2));
-  S.limitTick.setAttribute('opacity', limit > 0 ? 1 : 0);
-  S.limitTick.setAttribute('transform', `rotate(${speedAngle(limit).toFixed(2)})`);
+  setAttr(S.arcCruise, 'opacity', engaged ? 1 : 0);
+  setAttr(S.arcCruise, 'stroke', engaged ? engaged[1] : BLUE);
+  setAttr(S.arcOver, 'opacity', over.toFixed(2));
+  setAttr(S.limitTick, 'opacity', limit > 0 ? 1 : 0);
+  setAttr(S.limitTick, 'transform', `rotate(${speedAngle(limit).toFixed(2)})`);
   const pedal = clamp(num(c.accelPedal, 0), 0, 100);
-  S.pedal.setAttribute('d', pedal > 0.5 ? arc(262, -135, -135 + pedal * 2.7) : '');
-  S.speed.setAttribute('fill', over >= 0.5 ? RED : TEXT);
+  setAttr(S.pedal, 'd', pedal > 0.5 ? arc(262, -135, -135 + pedal * 2.7) : '');
+  setAttr(S.speed, 'fill', over >= 0.5 ? RED : TEXT);
   setText(S.unit, imperial ? 'mph' : 'km/h');
   const setSpeed = num(c.accSetSpeed, 0);
   // LATERAL is MADS without cruise, and a hidden badge is disengaged. A remembered
   // set speed is not a cruise setting in either case, so the pill and dial marker stay off.
   const showSet = engaged && engaged[0] !== 'LATERAL' && setSpeed > 0.5 && setSpeed < 255;
-  S.set.setAttribute('opacity', showSet ? 1 : 0);
-  S.marker.setAttribute('opacity', showSet ? 1 : 0);
-  S.marker.setAttribute('transform', `rotate(${speedAngle(setSpeed).toFixed(2)})`);
-  S.setPill.setAttribute('fill', engaged ? engaged[1] : '#262A31');
+  setAttr(S.set, 'opacity', showSet ? 1 : 0);
+  setAttr(S.marker, 'opacity', showSet ? 1 : 0);
+  setAttr(S.marker, 'transform', `rotate(${speedAngle(setSpeed).toFixed(2)})`);
+  setAttr(S.setPill, 'fill', engaged ? engaged[1] : '#262A31');
   setText(S.setValue, String(Math.round(setSpeed)));
-  S.badge.setAttribute('opacity', engaged ? 1 : 0);
+  setAttr(S.badge, 'opacity', engaged ? 1 : 0);
   if (engaged) {
     setText(S.badgeText, engaged[0]);
     setText(S.badgeExp, '');
-    S.badgeText.setAttribute('fill', engaged[1]);
-    S.badgeText.setAttribute('font-size', 22);
-    S.badgeRect.setAttribute('stroke', engaged[1]);
-    S.badgeRect.setAttribute('stroke-width', 3);
-    S.badgeRect.setAttribute('height', 44);
-    S.badgeRect.setAttribute('y', -22);
-    S.badgeRect.setAttribute('rx', 22);
+    setAttr(S.badgeText, 'fill', engaged[1]);
+    setAttr(S.badgeText, 'font-size', 22);
+    setAttr(S.badgeRect, 'stroke', engaged[1]);
+    setAttr(S.badgeRect, 'stroke-width', 3);
+    setAttr(S.badgeRect, 'height', 44);
+    setAttr(S.badgeRect, 'y', -22);
+    setAttr(S.badgeRect, 'rx', 22);
     // One unscaled size for every label so EXPERIMENTAL is not shrunk and AUTOPILOT
     // is not enlarged. Width fits EXPERIMENTAL; shorter labels keep the same height,
     // font, and border. The 220/w scale used to change those per word.
@@ -1642,8 +1645,8 @@ function render(c) {
       if (tw >= 80) S.badgeWidth = Math.ceil(tw + 56);
     }
     const w = S.badgeWidth || 260;
-    S.badgeRect.setAttribute('x', -w / 2);
-    S.badgeRect.setAttribute('width', w);
+    setAttr(S.badgeRect, 'x', -w / 2);
+    setAttr(S.badgeRect, 'width', w);
     // Horizontally on the dial centre. Vertically halfway between the painted ink of
     // the 100 label and the speed digits, not their em boxes (those sit above the glyphs).
     const badgeKey = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', $('root').className, shape(S.speed.textContent)].join('|');
@@ -1660,7 +1663,7 @@ function render(c) {
       const y = box.width > 2 ? (mid - c.y) / (box.width / 820) : -158;
       // mph: lowered 20.5 units (8.4 px) so the pill's top matches km/h's, clear of the digits.
       const yAdj = y + (dialImperial ? 20.5 : 0);
-      S.badge.setAttribute('transform', `translate(0 ${yAdj.toFixed(2)})`);
+      setAttr(S.badge, 'transform', `translate(0 ${yAdj.toFixed(2)})`);
     }
   }
   // Traffic light (0 none, 1 red, 2 green, 3 yellow) or stop sign, with the distance to the stop line. The
@@ -1670,26 +1673,26 @@ function render(c) {
   const isSign = tc === 2 || tc === 14;
   const isLight = tc === 3 || (tc === 0 && (light > 0 || stopDist < 127));
   const hasStop = (isSign || isLight) && stopDist > 0 && stopDist < (tc ? 254 : 127);
-  S.light.setAttribute('opacity', isLight && (light > 0 || hasStop) ? 1 : 0);
-  S.sign.setAttribute('opacity', isSign ? 1 : 0);
-  S.allWay.setAttribute('opacity', tc === 14 ? 1 : 0);
-  S.allWayBg.setAttribute('opacity', tc === 14 ? 1 : 0);
+  setAttr(S.light, 'opacity', isLight && (light > 0 || hasStop) ? 1 : 0);
+  setAttr(S.sign, 'opacity', isSign ? 1 : 0);
+  setAttr(S.allWay, 'opacity', tc === 14 ? 1 : 0);
+  setAttr(S.allWayBg, 'opacity', tc === 14 ? 1 : 0);
   const lit = { 1: [0, RED], 3: [1, AMBER], 2: [2, GREEN] }[light];
-  S.lamps.forEach((l, i) => l.setAttribute('fill', lit && lit[0] === i ? lit[1] : '#22262D'));
-  S.stop.setAttribute('opacity', hasStop ? 1 : 0);
+  S.lamps.forEach((l, i) => setAttr(l, 'fill', lit && lit[0] === i ? lit[1] : '#22262D'));
+  setAttr(S.stop, 'opacity', hasStop ? 1 : 0);
   setText(S.stop.firstChild, String(Math.round(imperial ? stopDist * 3.28084 : stopDist)));
   setText(S.stop.lastChild, imperial ? ' ft' : ' m');
   const gear = num(c.gear, 0);
   S.gears.forEach((g, i) => {
     const on = gear === i + 1;
-    g.pill.setAttribute('opacity', on ? 1 : 0);
-    g.t.setAttribute('fill', on ? TEXT : DIM);
+    setAttr(g.pill, 'opacity', on ? 1 : 0);
+    setAttr(g.t, 'fill', on ? TEXT : DIM);
   });
-  S.limit.setAttribute('opacity', clamp(limit, 0, 1));
+  setAttr(S.limit, 'opacity', clamp(limit, 0, 1));
   const sign = num(c.speedLimitSignType, 0), lim = String(Math.round(limit));
-  S.signRound.setAttribute('display', sign === 0 ? 'inline' : 'none');
-  S.signUs.setAttribute('display', sign === 1 ? 'inline' : 'none');
-  S.signCa.setAttribute('display', sign === 2 ? 'inline' : 'none');
+  setAttr(S.signRound, 'display', sign === 0 ? 'inline' : 'none');
+  setAttr(S.signUs, 'display', sign === 1 ? 'inline' : 'none');
+  setAttr(S.signCa, 'display', sign === 2 ? 'inline' : 'none');
   setText(S.limitRound, lim); setText(S.limitUs, lim); setText(S.limitCa, lim);
 
   // Tyres (native values are bar / °C / V; pressure shows in psi). Driving: the change since the trip started, amber
@@ -1700,18 +1703,18 @@ function render(c) {
     const p = num(c['tpmsPressure' + w], -1), t = num(c['tpmsTemp' + w], -100), b = num(c['tpmsBatt' + w], -1);
     const pc = [TEXT, AMBER, RED][st.low];
     setText(r.p.firstChild, p >= 0 ? String(Math.round(p * 14.5038)) : '--');
-    r.p.firstChild.setAttribute('fill', p >= 0 ? pc : DIM);
+    setAttr(r.p.firstChild, 'fill', p >= 0 ? pc : DIM);
     setText(r.p.lastChild, p >= 0 ? ' psi' : '');
     setText(r.t.firstChild, t > -100 ? String(Math.round(imperial ? t * 1.8 + 32 : t)) : '--');
-    r.t.firstChild.setAttribute('fill', t > -100 ? [SUB, AMBER, RED][st.hot] : DIM);
+    setAttr(r.t.firstChild, 'fill', t > -100 ? [SUB, AMBER, RED][st.hot] : DIM);
     setText(r.t.lastChild, t > -100 ? (imperial ? '°F' : '°C') : '');
     const trip = Mode.now === 'drive' && st.d !== null;
-    r.b.setAttribute('opacity', trip || b >= 0 ? 1 : 0);
+    setAttr(r.b, 'opacity', trip || b >= 0 ? 1 : 0);
     setText(r.b.firstChild, trip ? (st.d < -0.05 ? '−' : '+') + Math.abs(st.d).toFixed(1) : b >= 0 ? b.toFixed(2) : '');
-    r.b.firstChild.setAttribute('fill', trip ? (st.low ? pc : SUB) : battColor(b));
+    setAttr(r.b.firstChild, 'fill', trip ? (st.low ? pc : SUB) : battColor(b));
     setText(r.b.lastChild, trip ? ' trip' : ' V');
     setText(B.tyres[w], p >= 0 ? String(Math.round(p * 14.5038)) : '--');
-    B.tyres[w].setAttribute('fill', p >= 0 ? pc : DIM);
+    setAttr(B.tyres[w], 'fill', p >= 0 ? pc : DIM);
     if (st.low) warn.push([w + ' LOW', st.low]);
     if (st.hot) warn.push([w + ' HOT', st.hot]);
   }
@@ -1726,9 +1729,9 @@ function render(c) {
 
   // Climate (setpoints arrive in display units; fan 0 off, 1-10, 11 auto)
   const climateOn = num(c.hvacPowerState, 0) > 0;
-  C.off.setAttribute('opacity', climateOn ? 0 : 1);
-  for (const n of [C.left, C.right, C.fan]) n.setAttribute('opacity', climateOn ? 1 : 0.25);
-  C.mode.setAttribute('opacity', climateOn ? 1 : 0);
+  setAttr(C.off, 'opacity', climateOn ? 0 : 1);
+  for (const n of [C.left, C.right, C.fan]) setAttr(n, 'opacity', climateOn ? 1 : 0.25);
+  setAttr(C.mode, 'opacity', climateOn ? 1 : 0);
   const fmtTemp = (v) => (v > 0 ? (Math.round(v * 2) / 2).toString() : '--');
   for (const [n, v] of [[C.left, num(c.acTemp, 0)], [C.right, num(c.acTempRight, 0)]]) {
     setText(n.firstChild, fmtTemp(v));
@@ -1749,10 +1752,10 @@ function render(c) {
   for (const [n, v] of [[B.tempL, num(c.acTemp, 0)], [B.tempR, num(c.acTempRight, 0)]]) {
     setText(n.firstChild, fmtTemp(v));
     setText(n.lastChild, v > 0 ? '°' : '');
-    n.setAttribute('opacity', climateOn ? 1 : 0.25);
+    setAttr(n, 'opacity', climateOn ? 1 : 0.25);
   }
   setText(B.fan.firstChild, climateOn ? 'FAN ' + C.fan.firstChild.textContent : 'CLIMATE OFF');
-  B.fan.firstChild.setAttribute('fill', climateOn ? TEXT : DIM);
+  setAttr(B.fan.firstChild, 'fill', climateOn ? TEXT : DIM);
   setText(B.fan.lastChild, climateOn && ac ? '  ·  ' + ac : '');
 
   // Doors, frunk, trunk: the liftgate angle folds the trunk; unlatched with no angle reads ajar.

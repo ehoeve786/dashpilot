@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.softwiredtech.dashpilot.R
+import com.softwiredtech.dashpilot.api.HomeAssistantWebhooks
 import com.softwiredtech.dashpilot.ui.controls.controlById
 import com.softwiredtech.dashpilot.ui.controls.vehicleControls
 import com.softwiredtech.dashpilot.ui.theme.AccentColor
@@ -46,6 +47,7 @@ private val FINGER_COUNTS = 3..5
 @Composable
 internal fun MultiTouchSection(
     fingerActions: Map<Int, String>,
+    haHooks: List<HomeAssistantWebhooks.Hook>,
     onSetFingerAction: (fingers: Int, id: String?) -> Unit,
     onChangeFingerCount: (from: Int, to: Int) -> Unit,
     onRemoveFingerAction: (fingers: Int) -> Unit
@@ -59,6 +61,15 @@ internal fun MultiTouchSection(
             fontSize = 13.sp,
             modifier = Modifier.padding(start = 4.dp)
         )
+        if (haHooks.isEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.automations_ha_hint),
+                color = DarkColors.TextSubtle,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+        }
         Spacer(modifier = Modifier.height(12.dp))
 
         val usedCounts = fingerActions.keys
@@ -67,6 +78,7 @@ internal fun MultiTouchSection(
             FingerActionRow(
                 fingers = fingers,
                 controlId = controlId,
+                haHooks = haHooks,
                 fingerOptions = fingerOptions,
                 onFingerCountChange = { onChangeFingerCount(fingers, it) },
                 onActionChange = { onSetFingerAction(fingers, it) },
@@ -88,45 +100,62 @@ internal fun MultiTouchSection(
 private fun FingerActionRow(
     fingers: Int,
     controlId: String,
+    haHooks: List<HomeAssistantWebhooks.Hook>,
     fingerOptions: List<Int>,
     onFingerCountChange: (Int) -> Unit,
     onActionChange: (String) -> Unit,
     onRemove: () -> Unit
 ) {
-    Row(
+    val actionOptions = vehicleControls.map { it.id } + haHooks.map { HomeAssistantWebhooks.controlId(it.id) }
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(DarkColors.Surface, RoundedCornerShape(16.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        DropdownPicker(
-            selectedLabel = fingers.toString(),
-            options = fingerOptions,
-            optionLabel = { it.toString() },
-            onSelect = onFingerCountChange
-        )
-        Spacer(modifier = Modifier.size(6.dp))
-        Text(text = stringResource(R.string.automations_fingers), color = DarkColors.TextMuted, fontSize = 14.sp)
-        Spacer(modifier = Modifier.size(10.dp))
-        Text(text = stringResource(R.string.automations_action), color = DarkColors.TextMuted, fontSize = 14.sp)
-        Spacer(modifier = Modifier.size(6.dp))
-        DropdownPicker(
-            selectedLabel = controlById(controlId)?.let { stringResource(it.labelRes()) } ?: controlId,
-            options = vehicleControls,
-            optionLabel = { stringResource(it.labelRes()) },
-            onSelect = { onActionChange(it.id) },
-            modifier = Modifier.weight(1f)
-        )
-        IconButton(onClick = onRemove) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.automations_remove),
-                tint = DarkColors.TextMuted,
-                modifier = Modifier.size(20.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DropdownPicker(
+                selectedLabel = fingers.toString(),
+                options = fingerOptions,
+                optionLabel = { it.toString() },
+                onSelect = onFingerCountChange
             )
+            Spacer(modifier = Modifier.size(6.dp))
+            Text(text = stringResource(R.string.automations_fingers), color = DarkColors.TextMuted, fontSize = 14.sp)
+            Spacer(modifier = Modifier.size(10.dp))
+            Text(text = stringResource(R.string.automations_action), color = DarkColors.TextMuted, fontSize = 14.sp)
+            Spacer(modifier = Modifier.size(6.dp))
+            DropdownPicker(
+                selectedLabel = actionLabel(controlId, haHooks),
+                options = actionOptions,
+                optionLabel = { actionLabel(it, haHooks) },
+                onSelect = onActionChange,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onRemove) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.automations_remove),
+                    tint = DarkColors.TextMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun actionLabel(controlId: String, haHooks: List<HomeAssistantWebhooks.Hook>): String {
+    val hookId = HomeAssistantWebhooks.hookIdOf(controlId)
+    if (hookId != null) {
+        val label = haHooks.firstOrNull { it.id == hookId }?.label
+        return if (label.isNullOrBlank()) stringResource(R.string.automations_ha_action)
+        else stringResource(R.string.automations_ha_action_named, label)
+    }
+    return controlById(controlId)?.let { stringResource(it.labelRes()) } ?: controlId
 }
 
 @Composable

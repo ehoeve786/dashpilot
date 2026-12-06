@@ -111,6 +111,8 @@ class CanFrameDecoder(
                 ambientLightingAvailable = values[58] > 0,
                 ambientLightingColor = values[59].toInt(),
                 ambientLightingBrightness = values[60].toFloat(),
+                gestureFingers = values[61].toInt(),
+                gestureSeq = values[62].toInt(),
             )
         }
 

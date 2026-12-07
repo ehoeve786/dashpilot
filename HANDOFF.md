@@ -2,7 +2,7 @@
 
 For the next agent or model picking this up with no history.
 
-Last updated: 2026-12-07 15:15Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
+Last updated: 2026-12-07 16:20Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
 
 Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table and the "adding a car signal" checklist. This file covers what happened and what is left.
 
@@ -29,6 +29,8 @@ Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table
 | #30 | 2026-12-05 00:57Z | `[ios]` Demo Assist argument order (fixed red iOS CI after a Sport commit). |
 | #31 | 2026-12-05 00:57Z | `[ios]` Home Assistant webhooks on 3–5 finger taps. Port of the Android feature: Keychain storage (this device only, not synced), masked URLs, ephemeral URLSession with no redirects, 1.5 s lockout, DashKit sessions only. Files: `Util/HomeAssistantWebhooks.swift`, `UI/HomeAssistantSection.swift`, `MultiTouchSection.swift`, `ConnectionViewModel.swift`. Bridge fields `gestureFingers` and `gestureSeq`. |
 | #34 | 2026-12-07 02:42Z (`a8fbf73`) | Charging "Limited by" from the battery's own signals. Details below. |
+| — | 2026-12-07 13:56Z (`60c7d12`, fix `d265dca`) | `[android]` Boot autostart fix (branch `fix/android-boot-link-service`, merged straight to daily with the owner's go-ahead). Details below. |
+| — | 2026-12-07 14:26Z (`1dfc052`, change `3768ba5`) | `[android]` Boot / link-service decisions logged at WARN. Did not make them visible (see below). |
 
 ### #34 — Charging "Limited by" (Sport page `renderCharge`, bridge `tesla.h` `updateDrive`)
 
@@ -66,6 +68,25 @@ Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table
   - Headless Sport page with the recorded values: mode 6 → Cold battery; mode 7 with heater on → Battery.
   - Not yet seen in the car.
 
+### Boot autostart fix (`60c7d12`, `1dfc052`)
+
+- **Bug.** DashPilot did not start its DashKit link after a boot (Samsung's 03:00 auto restart, ≈2026-12-07 10:16Z). The process was spawned after unlock and stayed empty; lmkd killed it.
+- **Root cause.** `DashKitLinkService.startAtBoot` required `onboarding_completed`, which only `OnboardingScreen` sets. The app shows onboarding only for an unbonded DashKit, so a user whose DashKit was already bonded never sets it, and every boot was skipped. Second cause: any `ConnectionStatus.Error` in the app session (DashKit out of range after 3 × 15 s scans, pairing failure) stopped the service for good.
+- **Fix.**
+  - Onboarding gate removed: Bluetooth permission + bonded `DashKit` is enough.
+  - An Error hands off to the headless session (autoConnect, no scan) unless `canHoldInBackground` is false; `onCleared` hands off after an error too; `retryOrFail` falls back to the bonded DashKit when it never connected in this process.
+  - Bluetooth off at boot: the service waits for `STATE_ON` using the saved `dashkit_address` (`dash_prefs`).
+  - Decisions are logged at WARN under `BootReceiver` / `DashKitLinkService`. Full list in AGENTS.md "Boot autostart and headless session".
+- **Logging finding.** The phone has Samsung's `persist.log.level=S`: app log lines at every level are dropped, even with `persist.log.tag.<tag>` overrides (those props were set for a test and removed again). `W/libc` lines get through only because native async-safe logging bypasses liblog. File log or notification text proposed; **on hold by the owner**.
+- **Tested.** CI `assembleDebug` green for both merges. Not compiled locally in that session (no SDK). No unit tests. On device (via PocketPilot): after installing `60c7d12` and `1dfc052`, `DashKitLinkService` ran as a `connectedDevice` foreground service (MY_PACKAGE_REPLACED path). The boot path itself is **not yet seen working**.
+
+## On the device (owner's SM-S918W, One UI)
+
+- Installed: `com.softwiredtech.dashpilot.debug` from `1dfc052` (installed ≈2026-12-07 14:33Z, versionName 0.11.0, versionCode 21). The release package `com.softwiredtech.dashpilot` is an older build without the boot receiver.
+- Battery: Unrestricted, deviceidle whitelist, standby bucket exempt. All permissions granted (Bluetooth, notifications, location).
+- Samsung auto restart daily at 03:00 local (MST): a userspace restart, so `uptime` does not reset; look for init/vold lines in logcat or `dumpsys activity exit-info`.
+- How to check (read-only, e.g. PocketPilot `adb.query`): `dumpsys activity services com.softwiredtech.dashpilot.debug` (expect `DashKitLinkService`, `isForeground=true`, types `0x10`); `dumpsys activity exit-info com.softwiredtech.dashpilot.debug`; `dumpsys bluetooth_manager` (bonded `DashKit`). App logcat lines will not show (see above).
+
 ## Known issues and decisions
 
 - The iOS app ships only `bus_1_tesla_vehicle.dbc` and `new_gen_juniper.dbc`, not the per-bus legacy DBCs. iOS therefore never gets `chargeStationLimited`, `chargeCurrentTarget`, `heatTargetT` or `chargeLimitMode`, and falls back to heating for Cold battery.
@@ -76,6 +97,9 @@ Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table
 
 ## TODO (each needs the owner's go-ahead)
 
+0. (raised 2026-12-07 16:12Z) **Verify boot autostart after the next 03:00 auto restart** (≈2026-12-08 10:00Z). Acceptance: after the first unlock, the "DashKit" notification is showing and `dumpsys activity services com.softwiredtech.dashpilot.debug` lists `DashKitLinkService` as foreground (`connectedDevice`), without the app having been opened. If not: check `exit-info`, Bluetooth state and the bond, then decide on the on-hold decision log (next item).
+0b. (on hold, owner) **Visible decision log**: a small rolling file log or the decision in the notification text, since logcat hides app lines on this phone. Acceptance: the last boot decision (`boot: start …` / `boot: skip reason=…`) can be read without root.
+0c. (open) If the app is on screen showing an Error and the headless session then reconnects, the screen still shows the Error until Retry or reopening. Decide whether the app should pick the link back up on its own.
 1. (raised ≈2026-12-05 02:05Z) **Dashboard lag fixes in the apps** (part of the shared lag plan; the firmware items are in the dashkit-firmware HANDOFF):
    - 2a. `BlinkerHold` 1000 → about 500 ms, and/or Ambient (`dash-apps/web-ambient`) on the lamp phase (`=== 2`).
    - 2b. Add `VCLEFT_lightStatus` and `VCRIGHT_lightStatus` to `isBackgroundMessage`, and verify that the full filter is restored on foreground on both platforms.

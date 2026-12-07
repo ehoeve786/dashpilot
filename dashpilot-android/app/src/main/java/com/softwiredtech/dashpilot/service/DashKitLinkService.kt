@@ -16,6 +16,8 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -127,6 +129,7 @@ class DashKitLinkService : Service() {
         running = false
         stopWaitingForBluetooth()
         releaseBackgroundSession()
+        runPendingAppRelease("service_stopped")
         super.onDestroy()
     }
 
@@ -137,6 +140,30 @@ class DashKitLinkService : Service() {
         private const val ACTION_STOP = "com.softwiredtech.dashpilot.action.STOP_LINK_SERVICE"
 
         @Volatile private var appSessionActive = false
+
+        // Handoff rule, both ways: make before break, and release = close only. The app and the headless session are
+        // GATT clients of one BLE link and share the DashKit's per-connection state (CCCD, role, CAN filter,
+        // compact), so the side that lets go only closes its client (DashKitBleManager.disconnect: gatt.close(),
+        // never a CCCD disable, role, filter or compact write) and only once the other side is Connected. The side
+        // taking over writes its own CCCD, role, compact and filter after it connects; the last writer wins.
+        private const val HANDOFF_RELEASE_TIMEOUT_MS = 15_000L
+        private val mainHandler = Handler(Looper.getMainLooper())
+        // The app session handed off (app closed): closed once the headless session is Connected, or on timeout.
+        @Volatile private var pendingAppRelease: (() -> Unit)? = null
+        private val appReleaseTimeout = Runnable { runPendingAppRelease("timeout") }
+
+        private fun runPendingAppRelease(reason: String) {
+            mainHandler.post {
+                val release = pendingAppRelease ?: return@post
+                pendingAppRelease = null
+                mainHandler.removeCallbacks(appReleaseTimeout)
+                Log.w(TAG, "app session closed after hand off ($reason)")
+                try { release() } catch (e: Exception) { Log.w(TAG, "app release failed: ${e.javaClass.simpleName}") }
+            }
+        }
+
+        /** The headless session is connected: the app session it took over from, if any, can close. */
+        internal fun headlessConnected() = runPendingAppRelease("headless_connected")
         @Volatile private var backgroundSession: DashKitBackgroundSession? = null
 
         @Volatile private var running = false
@@ -196,7 +223,10 @@ class DashKitLinkService : Service() {
         /** The app opened a DashKit session: it takes the link, so any headless session lets go of it first. */
         fun start(context: Context) {
             appSessionActive = true
-            releaseBackgroundSession()
+            runPendingAppRelease("app_reopened")
+            // Make before break: a headless session keeps the link until the app's own session is connected
+            // (appSessionConnected). Both are GATT clients of this app on the same BLE link, so the app connects at
+            // once instead of waiting for the DashKit to drop the link, advertise again and reconnect.
             bondedDashKit(context)  // saves its address for a boot with Bluetooth off
             status = ConnectionStatus.Connecting  // a new session; the BLE state follows through setStatus
             startService(context)
@@ -205,16 +235,27 @@ class DashKitLinkService : Service() {
         /** The user ended the session (Disconnect, a switch of source, a give-up): nothing keeps running. */
         fun stop(context: Context, reason: String = "app_session_ended") {
             Log.w(TAG, "stop reason=$reason")
+            runPendingAppRelease("stop")
             appSessionActive = false
             releaseBackgroundSession()
             context.stopService(Intent(context, DashKitLinkService::class.java))
         }
 
         /** The app's session ended with the app (swiped away, Back): the service carries on with a headless one. */
-        fun handOff(context: Context) {
+        /** The app's session ends but the link should carry on headless. [releaseApp] closes the app's session; it
+         * runs once the headless session is connected (make before break), or after a timeout, or at once if the
+         * service cannot start. */
+        fun handOff(context: Context, releaseApp: (() -> Unit)? = null) {
             Log.w(TAG, "hand off to headless session")
             appSessionActive = false
-            startService(context)
+            if (releaseApp != null) {
+                runPendingAppRelease("superseded")
+                mainHandler.post {
+                    pendingAppRelease = releaseApp
+                    mainHandler.postDelayed(appReleaseTimeout, HANDOFF_RELEASE_TIMEOUT_MS)
+                }
+            }
+            if (!startService(context)) runPendingAppRelease("service_refused")
         }
 
         /** Phone boot or app update: start with no app session. Returns false if there is nothing to hold or start. */
@@ -238,10 +279,15 @@ class DashKitLinkService : Service() {
         fun canHoldInBackground(context: Context): Boolean =
             hasBluetoothPermission(context) && bondedDashKit(context) != null
 
-        /** Whether a headless session holds the DashKit (the app must not scan for it: it is not advertising). */
+        /** Whether a headless session holds the DashKit (the app connects straight to it, joining that link). */
         fun hasBackgroundSession(): Boolean = backgroundSession != null
 
         /** Lets go of the DashKit if a headless session holds it. Returns whether there was one. */
+        /** The app's session is connected: the headless one, if any, can let go (the link stays up). */
+        fun appSessionConnected() {
+            if (appSessionActive && releaseBackgroundSession()) Log.w(TAG, "headless session released after app connect")
+        }
+
         fun releaseBackgroundSession(): Boolean {
             val session = backgroundSession ?: return false
             backgroundSession = null

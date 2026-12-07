@@ -403,7 +403,8 @@ class ConnectionViewModel : ViewModel() {
         }
 
         // The DashKit link is held by the service (phone boot, or the app was swiped away): the DashKit is connected,
-        // so not advertising and a scan would not find it. Connect straight away; that takes the link over.
+        // so a scan is not needed. Connect straight away: the app's session joins the live link and the headless one
+        // lets go once it is connected (DashKitLinkService.appSessionConnected).
         if (DashKitLinkService.hasBackgroundSession()) {
             _startupTarget.value = StartupTarget(StartupRoute.AUTOCONNECT_DASHKIT, generation)
             return
@@ -578,6 +579,7 @@ class ConnectionViewModel : ViewModel() {
                                 else DashKitLinkService.stop(app, "error_cannot_hold")
                             } else {
                                 DashKitLinkService.setStatus(context.applicationContext, st)
+                                if (st is ConnectionStatus.Connected) DashKitLinkService.appSessionConnected()
                             }
                             if (st !is ConnectionStatus.Connected && _connectionStatus.value != st) {
                                 _connectionStatus.value = st
@@ -740,8 +742,21 @@ class ConnectionViewModel : ViewModel() {
         val handOff = ctx != null &&
             _activeSourceType.value == DataSourceType.DASHKIT &&
             (_connectionStatus.value !is ConnectionStatus.Error || DashKitLinkService.canHoldInBackground(ctx))
-        teardownConnection(stopService = !handOff)
-        if (handOff && ctx != null) DashKitLinkService.handOff(ctx)
+        if (handOff && ctx != null) {
+            // Make before break: keep the app's client open until the headless session is connected on the same
+            // link, then close it (close only: no CCCD, role or filter write; see DashKitLinkService).
+            val ds = _dataSource.value
+            val manager = _bleManager.value
+            _dataSource.value = null
+            _bleManager.value = null
+            teardownConnection(stopService = false)
+            DashKitLinkService.handOff(ctx) {
+                ds?.disconnect()
+                manager?.disconnect()
+            }
+        } else {
+            teardownConnection(stopService = true)
+        }
         super.onCleared()
     }
 

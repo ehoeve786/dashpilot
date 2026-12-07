@@ -32,8 +32,9 @@ import kotlinx.coroutines.launch
  * BLE manager that waits for the bonded DashKit with autoConnect, pings it, and reconnects; the background CAN
  * filter; the Sport trip / park records; and the Home Assistant taps. No dashboard is built.
  *
- * The DashKit has one connection slot. When the app opens, ConnectionViewModel releases this session first
- * (DashKitLinkService.start / stop) and takes the link over with a session of its own.
+ * Handoffs are make before break and release = close only (see DashKitLinkService): when the app opens, this session
+ * is released once the app's own session is Connected (appSessionConnected); when the app closes, the app's session
+ * is closed once this one is Connected (headlessConnected).
  */
 internal class DashKitBackgroundSession(context: Context) {
 
@@ -68,6 +69,7 @@ internal class DashKitBackgroundSession(context: Context) {
             launch {
                 ble.connectionState.collect { st ->
                     DashKitLinkService.setStatus(context, st)
+                    if (st is ConnectionStatus.Connected) DashKitLinkService.headlessConnected()
                     if (st is ConnectionStatus.Error) {
                         Log.w(TAG, "link gave up; stopping")
                         onFailed()

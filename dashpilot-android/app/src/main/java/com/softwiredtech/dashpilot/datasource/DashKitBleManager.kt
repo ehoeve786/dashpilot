@@ -60,6 +60,7 @@ class DashKitBleManager(context: Context) {
         private const val RETRY_DELAY_MS = 2_000L
         private const val REWAIT_DELAY_MS = 10_000L
         private const val FAST_LINK_RECHECK_MS = 5_000L
+        private const val DISCOVERY_PAUSE_MS = 150L
 
         // A drop this soon after reaching Connected is treated as a setup
         // failure rather than a mid-session loss. Encryption is only initiated
@@ -295,7 +296,9 @@ class DashKitBleManager(context: Context) {
         _connectionState.value = ConnectionStatus.Disconnected
         failPendingOps()
         forEachListener { it.onDisconnected() }
-        // No connect timeout: an autoConnect attempt is meant to wait indefinitely.
+        // No connect timeout: an autoConnect attempt is meant to wait indefinitely. On a link the app's session still
+        // holds (hand off from the app) it connects at once.
+        noteLinkState(device)
         pendingGatt = device.connectGatt(context, true, gattCallback, BluetoothDevice.TRANSPORT_LE)
     }
 
@@ -645,6 +648,11 @@ class DashKitBleManager(context: Context) {
     private fun startDiscovery(g: BluetoothGatt) {
         if (discoveryStarted) return
         discoveryStarted = true
+        if (linkAlreadyUp) {
+            linkAlreadyUp = false
+            g.requestMtu(512)
+            return
+        }
         try {
             val refresh = g.javaClass.getMethod("refresh")
             val result = refresh.invoke(g) as Boolean
@@ -652,10 +660,12 @@ class DashKitBleManager(context: Context) {
         } catch (e: Exception) {
             Log.w(TAG, "Could not clear GATT cache: ${e.message}")
         }
-        // Delay to let cache clear take effect, then request MTU
+        // The refresh is kept (a firmware update can move attribute handles under the same UUIDs, and a stale cache
+        // would send writes to the wrong handle). It and requestMtu go to the stack in order, so a short pause is
+        // enough; it was 600 ms, a fixed cost on every cold connect.
         handler.postDelayed({
             g.requestMtu(512)
-        }, 600)
+        }, DISCOVERY_PAUSE_MS)
     }
 
     /** A DashKit the app's startup scan just found: [connect] goes straight to it instead of scanning again.
@@ -685,8 +695,21 @@ class DashKitBleManager(context: Context) {
         }
     }
 
+    // The link to the DashKit was already up when this client connected (the headless session holds it): its GATT
+    // cache is current, so discovery skips the cache refresh and its pause.
+    private var linkAlreadyUp = false
+
+    private fun noteLinkState(device: BluetoothDevice) {
+        linkAlreadyUp = try {
+            (context.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)
+                ?.getConnectionState(device, BluetoothProfile.GATT) == BluetoothProfile.STATE_CONNECTED
+        } catch (_: SecurityException) { false }
+        if (linkAlreadyUp) Log.d(TAG, "DashKit link already up (another session of this app); joining it")
+    }
+
     private fun connectTo(device: BluetoothDevice) {
         handler.removeCallbacks(scanTimeoutRunnable)
+        noteLinkState(device)
         pendingGatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         handler.postDelayed(connectTimeoutRunnable, CONNECT_TIMEOUT_MS)
     }
@@ -741,6 +764,9 @@ class DashKitBleManager(context: Context) {
         connect()
     }
 
+    // Release = close only: this closes our GATT client and never writes a CCCD disable, role, filter or compact,
+    // because another session of this app may share the link and its per-connection DashKit state (handoffs in
+    // DashKitLinkService). Android drops the BLE link only when its last client closes. Keep it that way.
     fun disconnect() {
         userInitiatedDisconnect = true
         waitingInBackground = false

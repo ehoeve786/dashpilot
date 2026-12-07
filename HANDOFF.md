@@ -2,7 +2,7 @@
 
 For the next agent or model picking this up with no history.
 
-Last updated: 2026-12-07 14:55Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
+Last updated: 2026-12-07 15:05Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
 
 Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table and the "adding a car signal" checklist. This file covers what happened and what is left.
 
@@ -124,7 +124,7 @@ Projects: CANLens (Android CAN tool), DashPilot (dash apps + bridge; also owns d
   - CANLens #41 (merged ≈2026-12-06 23:54Z), #42 (≈2026-12-07 00:07Z), #43 (opened ≈00:17Z): TCP 62402 with token auth, the "S" handshake, progress view and foreground service.
   - dashkitd.py is edited in place on the C3X and is NOT in git. Backups: dashkitd.py.pre-ota, dashkitd.py.ota-v3.
   - The first install failed (≈2026-12-07 00:31Z): all chunks K-acked, no O line, came back on the old build. Likely a 3 KB lanes_task stack overflow in esp_ota_end.
-  - Firmware fix 36429f8 (committed 2026-12-07 01:31Z; 8 KB update task, boot/partition G line, O-line flush, BLE-OTA owner plus 30 s timeout) is MERGED to dashkit-firmware daily `comma-via-dashkit` (PR #14, merge c6e62a3, 2026-12-07 01:38Z). It is NOT flashed yet: the DashKit still runs the Dec 3 build (wifi-stream 0302287).
+  - Firmware fix 36429f8 (committed 2026-12-07 01:31Z; 8 KB update task, boot/partition G line, O-line flush, BLE-OTA owner plus 30 s timeout) is MERGED to dashkit-firmware daily `comma-via-dashkit` (PR #14, merge c6e62a3, 2026-12-07 01:38Z). FLASHED by the owner ≈2026-12-07 02:04Z: the DashKit runs "V,Dec  7 2026 01:35:00" (the CI build of 36429f8 on top of 079bf65). Read by the Dispatcher over SSH from dashkitd's 62401 stream at ≈14:55Z: M lines every ~1 s, no FIFO or queue drops, uptime ≈46,258 s.
 - Charging "Limited by" (DashPilot #34, opened 2026-12-07 02:33Z, MERGED to daily as a8fbf73 at 02:42Z; APK built, not yet tried in the car):
   - Station flag (0x27D) → Charger.
   - Otherwise, pack current within max(3 A, 2%) of BMS_voltageRegCurrentTarget (0x472) → the battery sets the rate:
@@ -143,8 +143,8 @@ Projects: CANLens (Android CAN tool), DashPilot (dash apps + bridge; also owns d
    - Apps: 2a BlinkerHold 1000→500 ms, Ambient blinker on the lamp phase; 2b lightStatus in the background filter.
    - Then the drive test plan (baseline, iPhone alone, Android foreground, blinker off, wake test).
 2. DashKit OTA (open since ≈2026-12-06 23:26Z):
-   - 36429f8 is on daily (done). Flashing it is open.
-   - First install via BLE OTA (the old firmware can't take the USB path safely), then verify the comma path.
+   - 36429f8 is on daily (2026-12-07 01:38Z) and flashed (≈02:04Z, running V Dec 7 01:35:00, owner). Done.
+   - Remaining: verify an install through the comma with the new firmware (boot G line, reset reason, running/last_invalid).
    - dashkitd must hold all other writers (sport_kd etc.) during the transfer, wait ≥15 s after the restart, reopen without toggling DTR/RTS, and report the boot reset reason.
    - Optional: short sha in PROJECT_VER and the V line; a release job publishing dashkit-firmware.bin plus .sha256.
 3. Put /data/tools/dashkitd.py under version control.

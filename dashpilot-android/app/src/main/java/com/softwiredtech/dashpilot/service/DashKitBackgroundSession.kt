@@ -115,6 +115,10 @@ internal class DashKitBackgroundSession(context: Context) {
         }
     }
 
+    /** Whether this session's link is up (an app session can then join it instead of connecting on its own). */
+    val isConnected: Boolean
+        get() = synchronized(lock) { manager }?.connectionState?.value == ConnectionStatus.Connected
+
     fun stop() {
         val (ble, ds) = synchronized(lock) {
             closed = true

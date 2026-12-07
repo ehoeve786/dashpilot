@@ -106,6 +106,11 @@ struct CarState: Codable {
     var ratedRange: Float = 0
     var chargerPower: Float = 0
     var chargeStationLimited: Bool = false
+    // BMS charge current target (A) and charge heating target (degC); legacy Model Y only, 0 = not reported.
+    var chargeCurrentTarget: Float = 0
+    var heatTargetT: Float = 0
+    // BMS charge current limit reason: 6 = cold battery; -1 = not reported.
+    var chargeLimitMode: Float = -1
     var lvVoltage: Float = 0
     var lvPower: Float = 0
     var userPresent: Float = -1
@@ -213,6 +218,9 @@ struct CarState: Codable {
         ratedRange = Float(bridge.ratedRange)
         chargerPower = Float(bridge.chargerPower)
         chargeStationLimited = bridge.chargeStationLimited > 0
+        chargeCurrentTarget = Float(bridge.chargeCurrentTarget)
+        heatTargetT = Float(bridge.heatTargetT)
+        chargeLimitMode = Float(bridge.chargeLimitMode)
         lvVoltage = Float(bridge.lvVoltage)
         lvPower = Float(bridge.lvPower)
         userPresent = Float(bridge.userPresent)
@@ -239,6 +247,7 @@ struct CarState: Codable {
         var c = self
         c.odometer = odometer * Self.kmToMiles
         c.packTMin = packTMin != 0 ? packTMin * 1.8 + 32 : 0
+        c.heatTargetT = heatTargetT != 0 ? heatTargetT * 1.8 + 32 : 0
         c.packTMax = packTMax != 0 ? packTMax * 1.8 + 32 : 0
         c.acTemp = acTemp != 0 ? acTemp * 1.8 + 32 : 0
         c.acTempRight = acTempRight != 0 ? acTempRight * 1.8 + 32 : 0
@@ -344,6 +353,9 @@ struct CarState: Codable {
         ratedRange = try c.decodeIfPresent(Float.self, forKey: .ratedRange) ?? 0
         chargerPower = try c.decodeIfPresent(Float.self, forKey: .chargerPower) ?? 0
         chargeStationLimited = try c.decodeIfPresent(Bool.self, forKey: .chargeStationLimited) ?? false
+        chargeCurrentTarget = try c.decodeIfPresent(Float.self, forKey: .chargeCurrentTarget) ?? 0
+        heatTargetT = try c.decodeIfPresent(Float.self, forKey: .heatTargetT) ?? 0
+        chargeLimitMode = try c.decodeIfPresent(Float.self, forKey: .chargeLimitMode) ?? -1
         lvVoltage = try c.decodeIfPresent(Float.self, forKey: .lvVoltage) ?? 0
         lvPower = try c.decodeIfPresent(Float.self, forKey: .lvPower) ?? 0
         userPresent = try c.decodeIfPresent(Float.self, forKey: .userPresent) ?? -1

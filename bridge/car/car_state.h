@@ -138,6 +138,16 @@ struct CarState {
     // app can tell a new tap from the same one read again.
     double gestureFingers = 0;
     double gestureSeq = 0;
+    // The battery's own DC charge current target (BMS_chargeInfo.BMS_voltageRegCurrentTarget, 0x472), A: the pack
+    // current follows it while the battery sets the rate. And the cell temperature the BMS heats the pack towards
+    // for charging (BMS_thermalStatus.BMS_activeHeatCellTargetT, 0x312 page 1), degC. Both legacy Model Y vehicle bus
+    // only; 0 = not reported.
+    double chargeCurrentTarget = 0;
+    double heatTargetT = 0;
+    // Why the battery limits the DC charge current (BMS_chargeInfo.BMS_chargeCurrentLimitMode, 0x472): 6 while the car
+    // said "Battery Temperature Low", 7 from the moment that warning cleared. Other values are not mapped yet.
+    // -1 = not reported.
+    double chargeLimitMode = -1;
     // Low-voltage system (PCS_dcdcRailStatus, 0x2B4): battery volts and DC-DC output, kW.
     double lvVoltage = 0;
     double lvPower = 0;
@@ -168,7 +178,7 @@ struct CarState {
     static constexpr size_t CABIN_OFFSET = AMBIENT_OFFSET + 3;
     static constexpr size_t CABIN_COUNT = 12;
     static constexpr size_t DRIVE_OFFSET = CABIN_OFFSET + CABIN_COUNT;
-    static constexpr size_t DRIVE_COUNT = 30;
+    static constexpr size_t DRIVE_COUNT = 33;
     static constexpr size_t FIELD_COUNT = DRIVE_OFFSET + DRIVE_COUNT;
 
     void toArray(double* out) const {
@@ -268,7 +278,8 @@ struct CarState {
                                            trafficControlType, batteryHeatPower, dashkitPreheat, dashkitKickdown,
                                            ratedRange, chargerPower, lvVoltage, lvPower, userPresent,
                                            leadDist, leadRelSpeed, leadLeftDist, leadRightDist, autosteerActive, commaConnected,
-                                           chargeStationLimited, gestureFingers, gestureSeq};
+                                           chargeStationLimited, gestureFingers, gestureSeq,
+                                           chargeCurrentTarget, heatTargetT, chargeLimitMode};
         for (size_t i = 0; i < DRIVE_COUNT; i++) out[DRIVE_OFFSET + i] = drive[i];
     }
 };

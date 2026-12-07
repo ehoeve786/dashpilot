@@ -142,6 +142,8 @@ static inline void updateCabin(const CANParsers& cp, CarState& cs) {
 
 // A CP_dcChargeLimits frame older than this is gone; the same 2.5 s as the comma's own timeout.
 constexpr std::chrono::milliseconds kChargeLimitsMaxAge{2500};
+// BMS_chargeInfo (0x472) is a slow frame; older than this, its charge current target is gone.
+constexpr std::chrono::milliseconds kChargeInfoMaxAge{5000};
 
 // Driving data for the Sport dashboard. Each message is read on the bus where it is cheapest (checked against
 // full-bus captures of a legacy Model Y): 0x108 runs at 10/s on the vehicle bus but 100/s on the chassis bus.
@@ -180,6 +182,22 @@ static inline void updateDrive(const CANParsers& cp, CarState& cs) {
                                outAmps >= limAmps - std::max(2.0, 0.015 * limAmps) &&
                                cp.fresh(1, "CP_dcChargeLimits", "CP_evseInstantDcCurrentLimit", kChargeLimitsMaxAge))
                                   ? 1.0 : 0.0;
+    // The battery's own DC charge current target: during a cold-limited Supercharger session (car: "Battery
+    // Temperature Low") the pack current followed it within 1 A from 156 A down to 133 A, while BMS_chgPowerAvailable
+    // stayed at 259 kW. 0 when the frame is not arriving (not charging, or a DBC without 0x472).
+    const double currentTarget = cp.get(1, "BMS_chargeInfo", "BMS_voltageRegCurrentTarget");
+    cs.chargeCurrentTarget = (currentTarget > 0.0 && currentTarget < 2047.0 &&
+                              cp.fresh(1, "BMS_chargeInfo", "BMS_voltageRegCurrentTarget", kChargeInfoMaxAge))
+                                 ? currentTarget : 0.0;
+    // Why the battery limits the current, from the same frame: 6 for the whole cold-limited part of that session,
+    // 7 from the second the car's "Battery Temperature Low" cleared (bricks at 41-45 degC, the heater still at 2 kW).
+    cs.chargeLimitMode = (cs.chargeCurrentTarget > 0.0) ? cp.get(1, "BMS_chargeInfo", "BMS_chargeCurrentLimitMode") : -1.0;
+    // The cell temperature the BMS heats the pack to for charging, on page 1 of 0x312 (page 0 has other signals at
+    // the same bits). 42.5-43 degC in that session with the pack at 19-26 degC. Kept between pages.
+    if (static_cast<int>(cp.get(1, "BMS_thermalStatus", "BMS_thermalStatusMultiplexer")) == 1) {
+        const double t = cp.get(1, "BMS_thermalStatus", "BMS_activeHeatCellTargetT");
+        cs.heatTargetT = (t > 0.0 && t < 100.0) ? t : 0.0;  // raw 511 (102.75) reads as not reported
+    }
     cs.lvVoltage = cp.get(1, "PCS_dcdcRailStatus", "PCS_dcdcLvBusVolt");
     cs.lvPower = cs.lvVoltage * cp.get(1, "PCS_dcdcRailStatus", "PCS_dcdcLvOutputCurrent") / 1000.0;
     uint64_t present = 0;

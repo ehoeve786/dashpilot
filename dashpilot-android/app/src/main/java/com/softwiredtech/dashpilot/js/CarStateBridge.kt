@@ -68,6 +68,9 @@ class CarStateBridge(
     @Volatile private var ratedRange: Float = 0f
     @Volatile private var chargerPower: Float = 0f
     @Volatile private var chargeStationLimited: Boolean = false
+    @Volatile private var chargeCurrentTarget: Float = 0f
+    @Volatile private var heatTargetT: Float = 0f
+    @Volatile private var chargeLimitMode: Float = -1f
     @Volatile private var lvVoltage: Float = 0f
     @Volatile private var lvPower: Float = 0f
     @Volatile private var userPresent: Float = -1f
@@ -177,6 +180,9 @@ class CarStateBridge(
         ratedRange = state.ratedRange
         chargerPower = state.chargerPower
         chargeStationLimited = state.chargeStationLimited
+        chargeCurrentTarget = state.chargeCurrentTarget
+        heatTargetT = state.heatTargetT
+        chargeLimitMode = state.chargeLimitMode
         lvVoltage = state.lvVoltage
         lvPower = state.lvPower
         userPresent = state.userPresent
@@ -274,6 +280,9 @@ class CarStateBridge(
     @JavascriptInterface fun getRatedRange(): Float = ratedRange
     @JavascriptInterface fun getChargerPower(): Float = chargerPower
     @JavascriptInterface fun isChargeStationLimited(): Boolean = chargeStationLimited
+    @JavascriptInterface fun getChargeCurrentTarget(): Float = chargeCurrentTarget
+    @JavascriptInterface fun getHeatTargetT(): Float = heatTargetT
+    @JavascriptInterface fun getChargeLimitMode(): Float = chargeLimitMode
     @JavascriptInterface fun getLvVoltage(): Float = lvVoltage
     @JavascriptInterface fun getLvPower(): Float = lvPower
     @JavascriptInterface fun getUserPresent(): Float = userPresent

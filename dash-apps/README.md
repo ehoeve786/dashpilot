@@ -100,6 +100,9 @@ Values not received yet are `0` / `false`. For speed limit, stop line and energy
 | `packCurrent` | A | positive = discharging |
 | `maxRegenPower`, `maxDischargePower` | kW | current limits |
 | `chargeStationLimited` | bool | the DC charge is limited by the charging station: delivered current is at the station's current limit. Legacy Model Y via DashKit only; false elsewhere |
+| `chargeCurrentTarget` | number | the battery's own DC charge current target, A (BMS_chargeInfo 0x472); the pack current sits on it while the battery sets the rate. Legacy Model Y via DashKit only; 0 elsewhere |
+| `heatTargetT` | number | the cell temperature the battery heats the pack to for charging (BMS_thermalStatus 0x312 page 1), in the display unit. Legacy Model Y via DashKit only; 0 elsewhere |
+| `chargeLimitMode` | number | why the battery limits the DC charge current (BMS_chargeCurrentLimitMode 0x472): 6 = cold battery (the car's "Battery Temperature Low"), 7 seen right after it cleared; others not mapped. -1 = not reported (all but legacy Model Y via DashKit) |
 | `packTMin`, `packTMax` | °C, or °F when `isImperial` | |
 
 **Tyres** (Tesla via DashKit)

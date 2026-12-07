@@ -111,6 +111,12 @@ data class CarState(
     val chargerPower: Float = 0f,
     // The DC charge is limited by the station (delivered current at its current limit); legacy Model Y only.
     val chargeStationLimited: Boolean = false,
+    // The battery's DC charge current target (A) and the temperature it heats the pack to for charging (degC);
+    // legacy Model Y only, 0 = not reported. Behind "Limited by" Battery / Cold battery on the Sport page.
+    val chargeCurrentTarget: Float = 0f,
+    val heatTargetT: Float = 0f,
+    // Why the battery limits the DC charge current: 6 = cold battery; -1 = not reported (legacy Model Y only).
+    val chargeLimitMode: Float = -1f,
     // Last multi-finger tap on the car's screen: its finger count (3-5, 0 = none yet) and a counter that goes up
     // once per tap. Only a change of gestureSeq is a new tap.
     val gestureFingers: Int = 0,
@@ -137,6 +143,7 @@ data class CarState(
         odometer = odometer * KM_TO_MILES,
         packTMin = if (packTMin != 0f) packTMin * 1.8f + 32f else 0f,
         packTMax = if (packTMax != 0f) packTMax * 1.8f + 32f else 0f,
+        heatTargetT = if (heatTargetT != 0f) heatTargetT * 1.8f + 32f else 0f,
         acTemp = if (acTemp != 0f) acTemp * 1.8f + 32f else 0f,
         acTempRight = if (acTempRight != 0f) acTempRight * 1.8f + 32f else 0f,
         coolantBatIn = if (coolantBatIn != 0f) coolantBatIn * 1.8f + 32f else 0f,
@@ -146,7 +153,7 @@ data class CarState(
     )
 
     companion object {
-        const val FIELD_COUNT = 103
+        const val FIELD_COUNT = 106
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

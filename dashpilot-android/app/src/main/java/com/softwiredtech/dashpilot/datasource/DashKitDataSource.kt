@@ -87,7 +87,9 @@ class DashKitDataSource(
         manager.writeCommand(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
             VehicleControl.payload(VehicleControl.CMD_BLE_ROLE, if (controls) 0 else 1),
-            TAG, urgent = true
+            // Without a response where the firmware offers it: one fewer round trip before the stream starts (the
+            // link layer still delivers it in order; firmware that rejects the role never answered usefully anyway).
+            TAG, noResponse = true, urgent = true
         )
     }
 
@@ -145,7 +147,7 @@ class DashKitDataSource(
         writeFilter()
         manager.writeCommand(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
-            VehicleControl.payload(VehicleControl.CMD_COMPACT, 1), TAG, urgent = true
+            VehicleControl.payload(VehicleControl.CMD_COMPACT, 1), TAG, noResponse = true, urgent = true
         )
     }
 

@@ -6,10 +6,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.Manifest
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -20,7 +23,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.softwiredtech.dashpilot.MainActivity
 import com.softwiredtech.dashpilot.R
-import com.softwiredtech.dashpilot.datamodel.dash.isOnboardingCompleted
+import com.softwiredtech.dashpilot.datamodel.dash.DASH_PREFS_NAME
 import com.softwiredtech.dashpilot.datasource.ConnectionStatus
 
 /**
@@ -54,18 +57,75 @@ class DashKitLinkService : Service() {
         }
         running = true
         if (intent?.action == ACTION_STOP) {
-            Log.d(TAG, "stopped from the notification")
+            Log.i(TAG, "stop reason=notification")
             appSessionActive = false
             stopSelf()
             return START_NOT_STICKY
         }
         // No app session (boot, a sticky restart, the app swiped away): hold the link ourselves.
-        if (!appSessionActive) startBackgroundSession(applicationContext)
+        if (!appSessionActive && !holdOrWait()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
+    private var bluetoothReceiver: BroadcastReceiver? = null
+
+    // Holds the bonded DashKit now, or waits for Bluetooth to come on. False when there is nothing to hold.
+    private fun holdOrWait(): Boolean {
+        val ctx = applicationContext
+        if (!hasBluetoothPermission(ctx)) {
+            Log.i(TAG, "skip reason=no_bluetooth_permission")
+            return false
+        }
+        if (!isBluetoothOn(ctx)) {
+            if (savedDashKitAddress(ctx) == null) {
+                Log.i(TAG, "skip reason=bluetooth_off_no_saved_dashkit")
+                return false
+            }
+            waitForBluetooth()
+            return true
+        }
+        if (bondedDashKit(ctx) == null) {
+            Log.i(TAG, "skip reason=no_bonded_dashkit")
+            return false
+        }
+        startBackgroundSession(ctx)
+        return true
+    }
+
+    // Bluetooth was off (often just after boot): wait for it in this running service, then hold the DashKit.
+    private fun waitForBluetooth() {
+        if (bluetoothReceiver != null) return
+        Log.i(TAG, "waiting for Bluetooth to turn on")
+        setStatus(this, ConnectionStatus.Disconnected)
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) != BluetoothAdapter.STATE_ON) return
+                stopWaitingForBluetooth()
+                if (appSessionActive) return
+                Log.i(TAG, "Bluetooth on")
+                if (!holdOrWait()) stopSelf()
+            }
+        }
+        bluetoothReceiver = receiver
+        // A system broadcast still reaches a not-exported receiver.
+        ContextCompat.registerReceiver(
+            this, receiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    private fun stopWaitingForBluetooth() {
+        val receiver = bluetoothReceiver ?: return
+        bluetoothReceiver = null
+        try { unregisterReceiver(receiver) } catch (_: IllegalArgumentException) {}
+    }
+
     override fun onDestroy() {
+        Log.i(TAG, "link service stopped")
         running = false
+        stopWaitingForBluetooth()
         releaseBackgroundSession()
         super.onDestroy()
     }
@@ -137,12 +197,14 @@ class DashKitLinkService : Service() {
         fun start(context: Context) {
             appSessionActive = true
             releaseBackgroundSession()
+            bondedDashKit(context)  // saves its address for a boot with Bluetooth off
             status = ConnectionStatus.Connecting  // a new session; the BLE state follows through setStatus
             startService(context)
         }
 
         /** The user ended the session (Disconnect, a switch of source, a give-up): nothing keeps running. */
-        fun stop(context: Context) {
+        fun stop(context: Context, reason: String = "app_session_ended") {
+            Log.i(TAG, "stop reason=$reason")
             appSessionActive = false
             releaseBackgroundSession()
             context.stopService(Intent(context, DashKitLinkService::class.java))
@@ -150,15 +212,31 @@ class DashKitLinkService : Service() {
 
         /** The app's session ended with the app (swiped away, Back): the service carries on with a headless one. */
         fun handOff(context: Context) {
+            Log.i(TAG, "hand off to headless session")
             appSessionActive = false
             startService(context)
         }
 
         /** Phone boot or app update: start with no app session. Returns false if there is nothing to hold or start. */
         fun startAtBoot(context: Context): Boolean {
-            if (!canRunInBackground(context)) return false
+            val on = isBluetoothOn(context)
+            val skip = when {
+                !hasBluetoothPermission(context) -> "no_bluetooth_permission"
+                on && bondedDashKit(context) == null -> "no_bonded_dashkit"
+                !on && savedDashKitAddress(context) == null -> "bluetooth_off_no_saved_dashkit"
+                else -> null
+            }
+            if (skip != null) {
+                Log.i(TAG, "boot: skip reason=$skip")
+                return false
+            }
+            Log.i(TAG, "boot: start bluetooth=${if (on) "on" else "off"}")
             return startService(context)
         }
+
+        /** Bluetooth permission and a bonded DashKit (Bluetooth on): a headless session could hold the link. */
+        fun canHoldInBackground(context: Context): Boolean =
+            hasBluetoothPermission(context) && bondedDashKit(context) != null
 
         /** Whether a headless session holds the DashKit (the app must not scan for it: it is not advertising). */
         fun hasBackgroundSession(): Boolean = backgroundSession != null
@@ -174,6 +252,7 @@ class DashKitLinkService : Service() {
         private fun startService(context: Context): Boolean =
             try {
                 ContextCompat.startForegroundService(context, Intent(context, DashKitLinkService::class.java))
+                Log.i(TAG, "link service started")
                 true
             } catch (e: Exception) {
                 // Started from the background is refused on Android 12+ unless an exemption applies (boot does).
@@ -183,20 +262,16 @@ class DashKitLinkService : Service() {
 
         private fun startBackgroundSession(context: Context) {
             if (backgroundSession != null) return
-            if (!canRunInBackground(context)) {
-                Log.w(TAG, "no Bluetooth permission, or no bonded DashKit; nothing to hold")
-                return
-            }
             val device = bondedDashKit(context) ?: return
             val session = DashKitBackgroundSession(context)
             backgroundSession = session
-            Log.d(TAG, "holding the DashKit link without the app")
+            Log.i(TAG, "headless session: waiting for the DashKit")
             session.start(device) {
                 // The link gave up (Bluetooth off, permission revoked): stop, rather than hold nothing.
                 if (backgroundSession === session) {
                     backgroundSession = null
                     session.stop()
-                    stop(context)
+                    stop(context, "headless_link_gave_up")
                 }
             }
         }
@@ -206,9 +281,12 @@ class DashKitLinkService : Service() {
                 (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED)
 
-        /** Bluetooth permissions granted, onboarding done once, and a bonded DashKit: the app has been set up. */
-        private fun canRunInBackground(context: Context): Boolean =
-            hasBluetoothPermission(context) && isOnboardingCompleted(context) && bondedDashKit(context) != null
+        private fun isBluetoothOn(context: Context): Boolean =
+            context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
+
+        // The bonded DashKit's address, saved while Bluetooth is on: the bonded list is empty while it is off.
+        private fun savedDashKitAddress(context: Context): String? =
+            context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE).getString(PREF_DASHKIT_ADDRESS, null)
 
         @android.annotation.SuppressLint("MissingPermission")
         private fun bondedDashKit(context: Context): BluetoothDevice? {
@@ -216,12 +294,18 @@ class DashKitLinkService : Service() {
             val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return null
             if (!adapter.isEnabled) return null
             return try {
-                adapter.bondedDevices.firstOrNull { it.name == DASHKIT_DEVICE_NAME }
+                adapter.bondedDevices.firstOrNull { it.name == DASHKIT_DEVICE_NAME }?.also { device ->
+                    val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
+                    if (prefs.getString(PREF_DASHKIT_ADDRESS, null) != device.address) {
+                        prefs.edit().putString(PREF_DASHKIT_ADDRESS, device.address).apply()
+                    }
+                }
             } catch (e: SecurityException) {
                 null
             }
         }
 
         private const val DASHKIT_DEVICE_NAME = "DashKit"
+        private const val PREF_DASHKIT_ADDRESS = "dashkit_address"
     }
 }

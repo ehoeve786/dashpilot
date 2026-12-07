@@ -858,14 +858,16 @@ class DashKitBleManager(context: Context) {
         gatt: BluetoothGatt,
         characteristic: BluetoothGattCharacteristic,
         logTag: String,
-        label: String
+        label: String,
+        urgent: Boolean = false,
     ) {
         val descriptor = characteristic.getDescriptor(CCCD_UUID)
         if (descriptor == null) {
             Log.e(logTag, "$label CCCD (0x2902) not discovered")
             return
         }
-        enqueue(PendingOp(OpKind.SUBSCRIBE, gatt, characteristic, descriptor, null, logTag, "$label CCCD write", null))
+        enqueue(PendingOp(OpKind.SUBSCRIBE, gatt, characteristic, descriptor, null, logTag, "$label CCCD write", null,
+            urgent = urgent))
     }
 
     /** Reads through the operation queue; the value arrives in
@@ -890,7 +892,8 @@ class DashKitBleManager(context: Context) {
         payload: ByteArray,
         logTag: String,
         onResult: ((delivered: Boolean) -> Unit)? = null,
-        noResponse: Boolean = false
+        noResponse: Boolean = false,
+        urgent: Boolean = false,
     ): Boolean {
         val gatt = gatt ?: run {
             Log.w(logTag, "No GATT connection; cannot write command")
@@ -908,7 +911,7 @@ class DashKitBleManager(context: Context) {
             Log.w(logTag, "Firmware update in progress; command not sent")
             return false
         }
-        enqueue(PendingOp(OpKind.WRITE, gatt, characteristic, null, payload, logTag, "command write", onResult, type))
+        enqueue(PendingOp(OpKind.WRITE, gatt, characteristic, null, payload, logTag, "command write", onResult, type, urgent))
         return true
     }
 
@@ -927,7 +930,8 @@ class DashKitBleManager(context: Context) {
         val logTag: String,
         val label: String,
         val onResult: ((Boolean) -> Unit)?,
-        val writeType: Int = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT  // WRITE
+        val writeType: Int = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,  // WRITE
+        val urgent: Boolean = false,  // the stream's own setup: ahead of other listeners' reads and subscriptions
     ) {
         var firstRefusedAtMs = 0L
         var sentAtMs = 0L
@@ -945,8 +949,17 @@ class DashKitBleManager(context: Context) {
         op.onResult?.let { resultHandler.post { it(delivered) } }
     }
 
+    // Urgent ops (the CAN stream's CCCD, role, filter, compact) go ahead of queued non-urgent ones, in their own
+    // order, so the dash's data starts before the firmware-version read, OTA and Tesla status setup.
     private fun enqueue(op: PendingOp) {
-        synchronized(opQueue) { opQueue.addLast(op) }
+        synchronized(opQueue) {
+            if (op.urgent) {
+                val at = opQueue.indexOfFirst { !it.urgent }
+                if (at < 0) opQueue.addLast(op) else opQueue.add(at, op)
+            } else {
+                opQueue.addLast(op)
+            }
+        }
         drainOps()
     }
 

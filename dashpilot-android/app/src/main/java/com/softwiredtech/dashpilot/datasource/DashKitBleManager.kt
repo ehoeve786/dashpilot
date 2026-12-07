@@ -60,6 +60,7 @@ class DashKitBleManager(context: Context) {
         private const val RETRY_DELAY_MS = 2_000L
         private const val REWAIT_DELAY_MS = 10_000L
         private const val FAST_LINK_RECHECK_MS = 5_000L
+        private const val DISCOVERY_PAUSE_MS = 150L
 
         // A drop this soon after reaching Connected is treated as a setup
         // failure rather than a mid-session loss. Encryption is only initiated
@@ -659,10 +660,12 @@ class DashKitBleManager(context: Context) {
         } catch (e: Exception) {
             Log.w(TAG, "Could not clear GATT cache: ${e.message}")
         }
-        // Delay to let cache clear take effect, then request MTU
+        // The refresh is kept (a firmware update can move attribute handles under the same UUIDs, and a stale cache
+        // would send writes to the wrong handle). It and requestMtu go to the stack in order, so a short pause is
+        // enough; it was 600 ms, a fixed cost on every cold connect.
         handler.postDelayed({
             g.requestMtu(512)
-        }, 600)
+        }, DISCOVERY_PAUSE_MS)
     }
 
     /** A DashKit the app's startup scan just found: [connect] goes straight to it instead of scanning again.

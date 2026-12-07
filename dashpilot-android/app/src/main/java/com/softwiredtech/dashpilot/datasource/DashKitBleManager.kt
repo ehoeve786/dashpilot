@@ -252,6 +252,8 @@ class DashKitBleManager(context: Context) {
             handler.postDelayed(retryRunnable, RETRY_DELAY_MS)
             return
         }
+        // Never connected in this process (the app was opened away from the car): wait for the bonded DashKit.
+        if (lastDevice == null && keepAliveInBackground && !appInForeground) lastDevice = bondedDashKit()
         if (keepAliveInBackground && !appInForeground && lastDevice != null) {
             Log.d(TAG, "$errorMessage; waiting in the background for DashKit to come back")
             crashlytics.log("BLE: scans gave up in the background; waiting with autoConnect")
@@ -693,6 +695,16 @@ class DashKitBleManager(context: Context) {
         registerBondReceiver()
         waitForDashKit()
     }
+
+    // The bonded DashKit, or null (Bluetooth off, no permission, not bonded).
+    private fun bondedDashKit(): BluetoothDevice? =
+        try {
+            (context.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)
+                ?.adapter?.takeIf { it.isEnabled }
+                ?.bondedDevices?.firstOrNull { it.name == DEVICE_NAME }
+        } catch (e: SecurityException) {
+            null
+        }
 
     // BluetoothDevice.removeBond is a hidden API but stable since API 19 and
     // widely relied on (e.g. Nordic's BLE library) — there is no public way to

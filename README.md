@@ -55,7 +55,7 @@ The DashKit firmware lives in its own repo: [softwiredtech/dashkit-firmware](htt
 
 ## Start on boot (Android)
 
-After the first set-up (Bluetooth permission granted, onboarding done, DashKit paired), DashPilot starts its DashKit connection by itself when the phone finishes booting. It opens no screen: you see the ongoing **DashKit** notification (Connected / Connecting / Disconnected), and the app holds the DashKit link, the Sport records and your Home Assistant taps until you stop it with the notification's **Stop** button or the app's Disconnect. Swiping the app away from Recents no longer ends the connection. Opening the app takes the link over.
+Once the DashKit is paired and the Bluetooth permission granted, DashPilot starts its DashKit connection by itself when the phone finishes booting (after the first unlock); if Bluetooth is still off then, it waits for it. It opens no screen: you see the ongoing **DashKit** notification (Connected / Connecting / Disconnected), and the app holds the DashKit link, the Sport records and your Home Assistant taps until you stop it with the notification's **Stop** button or the app's Disconnect. Swiping the app away from Recents no longer ends the connection. Opening the app takes the link over.
 
 Samsung (One UI) and some other makers stop background apps unless you allow it:
 

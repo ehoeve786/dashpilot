@@ -570,10 +570,15 @@ class ConnectionViewModel : ViewModel() {
                             } else if (!bleStarted) {
                                 return@collect
                             }
-                            // Given up (DashKit not found, refused): stop running in the background until the app
-                            // is opened again, rather than scanning for a car that is not there.
-                            if (st is ConnectionStatus.Error) DashKitLinkService.stop(context.applicationContext)
-                            DashKitLinkService.setStatus(context.applicationContext, st)
+                            // Given up (DashKit not found, refused): a headless session waits for the bonded DashKit
+                            // without scanning. Stop only when it could not (Bluetooth off, permission revoked).
+                            if (st is ConnectionStatus.Error) {
+                                val app = context.applicationContext
+                                if (DashKitLinkService.canHoldInBackground(app)) DashKitLinkService.handOff(app)
+                                else DashKitLinkService.stop(app, "error_cannot_hold")
+                            } else {
+                                DashKitLinkService.setStatus(context.applicationContext, st)
+                            }
                             if (st !is ConnectionStatus.Connected && _connectionStatus.value != st) {
                                 _connectionStatus.value = st
                             }
@@ -731,9 +736,10 @@ class ConnectionViewModel : ViewModel() {
         // The activity is finishing (swiped from Recents, or closed with Back). A live DashKit session does not end
         // with it: the service carries on with a headless session (autoConnect, records, taps) until the user stops it.
         val ctx = appContext
+        // After an error too, as long as a headless session can hold the bonded DashKit.
         val handOff = ctx != null &&
             _activeSourceType.value == DataSourceType.DASHKIT &&
-            _connectionStatus.value !is ConnectionStatus.Error
+            (_connectionStatus.value !is ConnectionStatus.Error || DashKitLinkService.canHoldInBackground(ctx))
         teardownConnection(stopService = !handOff)
         if (handOff && ctx != null) DashKitLinkService.handOff(ctx)
         super.onCleared()

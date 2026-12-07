@@ -95,6 +95,33 @@ Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table
 - CI runs only `assembleDebug`, not the unit tests. Run the bridge tests yourself (AGENTS.md step 6).
 - A residual Activity leak remains: 2 Activities after recreation.
 
+## Upstream-ready Bluetooth speedup (plan, 2026-12-07; awaiting owner OK, nothing created yet)
+
+Upstream: softwiredtech/dashpilot `main` (7a3bf23, 2026-12-03; this fork is 237 commits ahead, 0 behind) and softwiredtech/dashkit-firmware `main` (f3ed035, 2026-12-07; this fork is 115 ahead, 2 behind). The speedup files differ heavily from upstream (`DashKitBleManager.kt` +521/−102, `ble_server.c` +435/−56; `ble_stream.c`, `DashKitLinkService`, the background session and the GATT op queue don't exist upstream). So the branches are **re-implemented by hand on upstream main**, not cherry-picked, one squashed commit per topic.
+
+**Firmware branch `upstream/bluetooth-speedup` (from upstream main):**
+1. Encrypt on connect: `ble_gap_security_initiate` at CONNECT for a peer we hold a bond for (upstream has `peer_was_bonded`). ≈10 lines.
+2. Build id service CADA0400 / char CADA0401 (read, first 8 bytes of the ELF SHA-256), registered last so no existing handle moves. **Protocol addition upstream must accept** (UUID allocation).
+3. Connection interval: ask a streaming central for 15–30 ms only if it is above 30 ms, 2 s after subscribe; log `CONN_UPDATE` (interval, latency, timeout); rate-limited re-ask (`ble_conn_should_reask`, judges the interval in force, not the status). Host test in a new small `ble_conn_params.c` plus a test file wired into `run_can_host_test.sh`.
+4. Logs: peer tag (last 2 bytes of the identity address) on Connected and Encryption change; the Tesla client's no-key line logged once on entry.
+
+**App branch `upstream/bluetooth-speedup` (from upstream main):**
+1. GATT cache kept via the build id: MTU first, discovery from the cache, read CADA0401 before any other op; refresh and rediscover only if it's missing or changed. Old firmware gets a refresh every time, as now. Needs firmware item 2.
+2. Direct reconnect to the bonded DashKit on the first attempt of a cycle (`connectOrScan`), scanning after that (upstream already scans in LOW_LATENCY).
+
+**Left out (they depend on fork-only work or protocol):**
+- The fork's per-device stream: coalescing, the per-device msys guard, the stream counters, `STREAM_PKTS` and the msys sizing. Upstream has no per-device stream pools or per-slot CAN filters, so this would be a separate two-phone-streaming proposal.
+- 0x4F role and sticky claim, and 0x52 compact; so also the no-rsp role/compact writes and WRITE_NO_RSP on the control char.
+- App: the op queue and data-path-first ordering, the warm handoff both ways and the autoConnect race fix (fork's link service and headless session), HIGH always (upstream never asks for LOW_POWER), boot autostart, the onboarding-gate removal.
+- Fork docs: HANDOFF, the fork parts of AGENTS, session notes.
+
+**Build and test:**
+- Firmware: host tests, plus fork CI via `workflow_dispatch` on the branch (upstream's `build.yml` has it).
+- App: upstream's `android-build.yml` runs only on main and pull requests. CI for the branch therefore needs a draft PR inside the fork, which needs the owner's OK; nothing is opened upstream.
+- On car: flash and install the branch builds once, and compare a cold open against today's numbers.
+
+**Next:** with the owner's OK, create the two branches on the fork only and run their CI. Upstream PRs need a separate explicit OK.
+
 ## TODO (each needs the owner's go-ahead)
 
 0. (raised 2026-12-07 16:12Z) **Verify boot autostart after the next 03:00 auto restart** (≈2026-12-08 10:00Z). Acceptance: after the first unlock, the "DashKit" notification is showing and `dumpsys activity services com.softwiredtech.dashpilot.debug` lists `DashKitLinkService` as foreground (`connectedDevice`), without the app having been opened. If not: check `exit-info`, Bluetooth state and the bond, then decide on the on-hold decision log (next item).

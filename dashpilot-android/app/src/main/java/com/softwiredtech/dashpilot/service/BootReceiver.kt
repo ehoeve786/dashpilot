@@ -9,7 +9,8 @@ import android.util.Log
  * Starts DashKitLinkService once the phone has booted (or after the app is updated, which ends the old service), so the
  * DashKit link is held without anyone opening the app. It opens no screen. It does nothing until the app has been set
  * up: Bluetooth permissions granted and a bonded DashKit, or its saved address while Bluetooth is still off
- * (DashKitLinkService.startAtBoot checks; it logs why it skips at INFO).
+ * (DashKitLinkService.startAtBoot checks; it logs why it skips at WARN, the lowest level
+ * Samsung's persist.log.level=S lets through).
  *
  * BOOT_COMPLETED only, not LOCKED_BOOT_COMPLETED: the app's settings live in credential-encrypted storage, which is
  * not readable before the first unlock after boot.
@@ -22,10 +23,10 @@ class BootReceiver : BroadcastReceiver() {
             DashKitLinkService.startAtBoot(context.applicationContext)
         } catch (e: SecurityException) {
             // No Bluetooth permission for a connectedDevice service, or Android refused the foreground start.
-            Log.i(TAG, "$action: skip reason=refused ${e.javaClass.simpleName}")
+            Log.w(TAG, "$action: skip reason=refused ${e.javaClass.simpleName}")
             false
         }
-        Log.i(TAG, "$action: ${if (started) "link service started" else "nothing to start"}")
+        Log.w(TAG, "$action: ${if (started) "link service started" else "nothing to start"}")
     }
 
     private companion object {

@@ -57,7 +57,7 @@ class DashKitLinkService : Service() {
         }
         running = true
         if (intent?.action == ACTION_STOP) {
-            Log.i(TAG, "stop reason=notification")
+            Log.w(TAG, "stop reason=notification")
             appSessionActive = false
             stopSelf()
             return START_NOT_STICKY
@@ -76,19 +76,19 @@ class DashKitLinkService : Service() {
     private fun holdOrWait(): Boolean {
         val ctx = applicationContext
         if (!hasBluetoothPermission(ctx)) {
-            Log.i(TAG, "skip reason=no_bluetooth_permission")
+            Log.w(TAG, "skip reason=no_bluetooth_permission")
             return false
         }
         if (!isBluetoothOn(ctx)) {
             if (savedDashKitAddress(ctx) == null) {
-                Log.i(TAG, "skip reason=bluetooth_off_no_saved_dashkit")
+                Log.w(TAG, "skip reason=bluetooth_off_no_saved_dashkit")
                 return false
             }
             waitForBluetooth()
             return true
         }
         if (bondedDashKit(ctx) == null) {
-            Log.i(TAG, "skip reason=no_bonded_dashkit")
+            Log.w(TAG, "skip reason=no_bonded_dashkit")
             return false
         }
         startBackgroundSession(ctx)
@@ -98,14 +98,14 @@ class DashKitLinkService : Service() {
     // Bluetooth was off (often just after boot): wait for it in this running service, then hold the DashKit.
     private fun waitForBluetooth() {
         if (bluetoothReceiver != null) return
-        Log.i(TAG, "waiting for Bluetooth to turn on")
+        Log.w(TAG, "waiting for Bluetooth to turn on")
         setStatus(this, ConnectionStatus.Disconnected)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) != BluetoothAdapter.STATE_ON) return
                 stopWaitingForBluetooth()
                 if (appSessionActive) return
-                Log.i(TAG, "Bluetooth on")
+                Log.w(TAG, "Bluetooth on")
                 if (!holdOrWait()) stopSelf()
             }
         }
@@ -123,7 +123,7 @@ class DashKitLinkService : Service() {
     }
 
     override fun onDestroy() {
-        Log.i(TAG, "link service stopped")
+        Log.w(TAG, "link service stopped")
         running = false
         stopWaitingForBluetooth()
         releaseBackgroundSession()
@@ -204,7 +204,7 @@ class DashKitLinkService : Service() {
 
         /** The user ended the session (Disconnect, a switch of source, a give-up): nothing keeps running. */
         fun stop(context: Context, reason: String = "app_session_ended") {
-            Log.i(TAG, "stop reason=$reason")
+            Log.w(TAG, "stop reason=$reason")
             appSessionActive = false
             releaseBackgroundSession()
             context.stopService(Intent(context, DashKitLinkService::class.java))
@@ -212,7 +212,7 @@ class DashKitLinkService : Service() {
 
         /** The app's session ended with the app (swiped away, Back): the service carries on with a headless one. */
         fun handOff(context: Context) {
-            Log.i(TAG, "hand off to headless session")
+            Log.w(TAG, "hand off to headless session")
             appSessionActive = false
             startService(context)
         }
@@ -227,10 +227,10 @@ class DashKitLinkService : Service() {
                 else -> null
             }
             if (skip != null) {
-                Log.i(TAG, "boot: skip reason=$skip")
+                Log.w(TAG, "boot: skip reason=$skip")
                 return false
             }
-            Log.i(TAG, "boot: start bluetooth=${if (on) "on" else "off"}")
+            Log.w(TAG, "boot: start bluetooth=${if (on) "on" else "off"}")
             return startService(context)
         }
 
@@ -252,7 +252,7 @@ class DashKitLinkService : Service() {
         private fun startService(context: Context): Boolean =
             try {
                 ContextCompat.startForegroundService(context, Intent(context, DashKitLinkService::class.java))
-                Log.i(TAG, "link service started")
+                Log.w(TAG, "link service started")
                 true
             } catch (e: Exception) {
                 // Started from the background is refused on Android 12+ unless an exemption applies (boot does).
@@ -265,7 +265,7 @@ class DashKitLinkService : Service() {
             val device = bondedDashKit(context) ?: return
             val session = DashKitBackgroundSession(context)
             backgroundSession = session
-            Log.i(TAG, "headless session: waiting for the DashKit")
+            Log.w(TAG, "headless session: waiting for the DashKit")
             session.start(device) {
                 // The link gave up (Bluetooth off, permission revoked): stop, rather than hold nothing.
                 if (backgroundSession === session) {

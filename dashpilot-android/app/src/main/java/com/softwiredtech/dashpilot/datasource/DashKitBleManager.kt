@@ -59,7 +59,7 @@ class DashKitBleManager(context: Context) {
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val RETRY_DELAY_MS = 2_000L
         private const val REWAIT_DELAY_MS = 10_000L
-        private const val LOW_POWER_AFTER_CONNECT_MS = 5_000L
+        private const val FAST_LINK_RECHECK_MS = 5_000L
 
         // A drop this soon after reaching Connected is treated as a setup
         // failure rather than a mid-session loss. Encryption is only initiated
@@ -198,8 +198,7 @@ class DashKitBleManager(context: Context) {
 
     fun onAppForegrounded() {
         appInForeground = true
-        // Back on screen: the dash wants every frame promptly.
-        gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+        requestFastLink()
         if (_connectionState.value == ConnectionStatus.Connected) {
             handler.removeCallbacks(pingRunnable)
             handler.post(pingRunnable)
@@ -209,17 +208,17 @@ class DashKitBleManager(context: Context) {
     fun onAppBackgrounded() {
         appInForeground = false
         if (!keepAliveInBackground) handler.removeCallbacks(pingRunnable)
-        else lowPowerIfBackground()
+        else requestFastLink()
     }
 
-    // In the background only a few CAN ids flow (DashKitDataSource's background filter), so the link can use the
-    // longest connection interval: the radio wakes about 10 times a second instead of about 130.
-    private fun lowPowerIfBackground() {
-        if (!appInForeground && keepAliveInBackground) {
-            gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER)
-        }
+    // Owner decision: while connected the link stays at HIGH (≈11–15 ms) on screen, off screen and headless, never
+    // LOW_POWER, so the stream never slows. Re-requested on every connect and foreground/background change, since
+    // some OEM stacks reset it.
+    private fun requestFastLink() {
+        val ok = gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) ?: return
+        if (!ok) Log.w(TAG, "BLE: HIGH connection priority request refused")
     }
-    private val lowPowerRunnable = Runnable { lowPowerIfBackground() }
+    private val fastLinkRunnable = Runnable { requestFastLink() }
 
     private val retryRunnable = Runnable {
         if (!userInitiatedDisconnect && _connectionState.value == ConnectionStatus.Connecting) {
@@ -554,10 +553,9 @@ class DashKitBleManager(context: Context) {
             // one arrives.
             handler.removeCallbacks(pingRunnable)
             handler.post(pingRunnable)
-            // Connected while in the background (a reconnect): drop to low power once the subscriptions and the
-            // CAN filter writes are through.
-            handler.removeCallbacks(lowPowerRunnable)
-            handler.postDelayed(lowPowerRunnable, LOW_POWER_AFTER_CONNECT_MS)
+            // Ask again once the subscriptions and CAN filter writes are through, in case the stack reset it.
+            handler.removeCallbacks(fastLinkRunnable)
+            handler.postDelayed(fastLinkRunnable, FAST_LINK_RECHECK_MS)
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {

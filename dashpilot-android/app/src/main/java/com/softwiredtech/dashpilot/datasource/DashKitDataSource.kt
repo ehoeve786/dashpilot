@@ -87,7 +87,7 @@ class DashKitDataSource(
         manager.writeCommand(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
             VehicleControl.payload(VehicleControl.CMD_BLE_ROLE, if (controls) 0 else 1),
-            TAG
+            TAG, urgent = true
         )
     }
 
@@ -96,7 +96,7 @@ class DashKitDataSource(
         val payload = if (small) filterBackground else filterFull
         if (payload.isEmpty()) return
         Log.d(TAG, if (small) "Background CAN filter" else "Full CAN filter")
-        manager.writeCommand(SERVICE_UUID, FILTER_UUID, payload, TAG)
+        manager.writeCommand(SERVICE_UUID, FILTER_UUID, payload, TAG, urgent = true)
     }
 
     override fun connect(address: String) {
@@ -121,7 +121,7 @@ class DashKitDataSource(
             return
         }
         gatt.setCharacteristicNotification(characteristic, true)
-        manager.subscribeWithRetry(gatt, characteristic, TAG, "CAN")
+        manager.subscribeWithRetry(gatt, characteristic, TAG, "CAN", urgent = true)
     }
 
     // Once notifications are on, tell the DashKit which CAN ids this vehicle's
@@ -145,7 +145,7 @@ class DashKitDataSource(
         writeFilter()
         manager.writeCommand(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
-            VehicleControl.payload(VehicleControl.CMD_COMPACT, 1), TAG
+            VehicleControl.payload(VehicleControl.CMD_COMPACT, 1), TAG, urgent = true
         )
     }
 

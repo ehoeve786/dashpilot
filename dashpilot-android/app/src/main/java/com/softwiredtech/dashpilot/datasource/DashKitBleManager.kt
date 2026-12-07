@@ -222,6 +222,23 @@ class DashKitBleManager(context: Context) {
 
     private val retryRunnable = Runnable {
         if (!userInitiatedDisconnect && _connectionState.value == ConnectionStatus.Connecting) {
+            connectOrScan()
+        }
+    }
+
+    // Reconnect to the bonded DashKit directly (connectGatt to its address; the DashKit's address is fixed) on the
+    // first attempt of a cycle, as iOS does: no scan, no name filter, connected as soon as it advertises. Later
+    // attempts, and a DashKit we hold no bond for (first pairing, or right after a stale-bond reset), scan.
+    private fun connectOrScan() {
+        val device = (lastDevice ?: bondedDashKit())?.takeIf {
+            try { it.bondState == BluetoothDevice.BOND_BONDED } catch (_: SecurityException) { false }
+        }
+        if (device != null && attemptCount == 0 && pendingGatt == null && gatt == null) {
+            Log.d(TAG, "Reconnecting straight to the bonded DashKit")
+            crashlytics.log("BLE: direct reconnect to the bonded DashKit")
+            attemptCount++
+            connectTo(device)
+        } else {
             startScan()
         }
     }
@@ -508,7 +525,7 @@ class DashKitBleManager(context: Context) {
                     failPendingOps()
                     forEachListener { it.onDisconnected() }
                     attemptCount = 0  // fresh retry budget for the reconnect
-                    startScan()
+                    connectOrScan()
                     return
                 }
                 _connectionState.value = ConnectionStatus.Disconnected
@@ -664,7 +681,7 @@ class DashKitBleManager(context: Context) {
             attemptCount++
             connectTo(device)
         } else {
-            startScan()
+            connectOrScan()
         }
     }
 
@@ -770,9 +787,10 @@ class DashKitBleManager(context: Context) {
             _connectionState.value = ConnectionStatus.Error(context.getString(R.string.ble_scanner_unavailable))
             return
         }
-        // Foreground: find the DashKit at once. Background reconnect: a quarter of the radio time.
+        // Low latency also in the background: a reconnect scan is short (at most MAX_ATTEMPTS x SCAN_TIMEOUT_MS) and
+        // the owner wants the Android back as fast as the iPhone.
         val settings = ScanSettings.Builder()
-            .setScanMode(if (appInForeground) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_BALANCED)
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
             .build()
         // Filter on the device name: filtered scans are exempt from most of
         // Android's unfiltered-scan restrictions (screen-off suspension and

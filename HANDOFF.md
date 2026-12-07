@@ -2,7 +2,7 @@
 
 For the next agent or model picking this up with no history.
 
-Last updated: 2026-12-07 16:20Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
+Last updated: 2026-12-07 17:05Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
 
 Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table and the "adding a car signal" checklist. This file covers what happened and what is left.
 
@@ -100,6 +100,7 @@ Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table
 0. (raised 2026-12-07 16:12Z) **Verify boot autostart after the next 03:00 auto restart** (≈2026-12-08 10:00Z). Acceptance: after the first unlock, the "DashKit" notification is showing and `dumpsys activity services com.softwiredtech.dashpilot.debug` lists `DashKitLinkService` as foreground (`connectedDevice`), without the app having been opened. If not: check `exit-info`, Bluetooth state and the bond, then decide on the on-hold decision log (next item).
 0b. (on hold, owner) **Visible decision log**: a small rolling file log or the decision in the notification text, since logcat hides app lines on this phone. Acceptance: the last boot decision (`boot: start …` / `boot: skip reason=…`) can be read without root.
 0c. (open) If the app is on screen showing an Error and the headless session then reconnects, the screen still shows the Error until Retry or reopening. Decide whether the app should pick the link back up on its own.
+0d. (raised ≈2026-12-07 16:40Z, owner: "why is it lagging on my iPhone") **Android background link should not take over from a phone in use.** Since `60c7d12` Android keeps a permanent background / headless DashKit link, and it claims control (0x4F 00, `getDashKitControl` default on) on every (re)subscribe, so the firmware makes it primary over an iPhone in the foreground. Proposal: send 0x4F 01 (read-only) when the session goes to the background or runs headless, and 0x4F 00 again on foreground (Home Assistant taps do not need the claim). Firmware side and the A/B test: dashkit-firmware HANDOFF TODO 2. Acceptance: with the Android phone in the background, the DashKit serial log shows `read_only=1 claimed=0` for the Android handle, and the iPhone stays primary (diagnostic records go to it).
 1. (raised ≈2026-12-05 02:05Z) **Dashboard lag fixes in the apps** (part of the shared lag plan; the firmware items are in the dashkit-firmware HANDOFF):
    - 2a. `BlinkerHold` 1000 → about 500 ms, and/or Ambient (`dash-apps/web-ambient`) on the lamp phase (`=== 2`).
    - 2b. Add `VCLEFT_lightStatus` and `VCRIGHT_lightStatus` to `isBackgroundMessage`, and verify that the full filter is restored on foreground on both platforms.

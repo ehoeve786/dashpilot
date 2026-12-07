@@ -140,7 +140,7 @@ Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table
   The SDK is at /opt/android-sdk. Only CI builds the APK.
 - Sport page: serve `dash-apps/web-sport/` and drive it with Playwright at 824×384 via `receiveMessage({...})`. A charging frame needs `chargeStatus: 3` and `fullPackEnergy` > 0.
 - iOS: no Swift toolchain in cloud sessions. CI builds iOS on PRs.
-- APK: after a daily push, download the CI artifact `dashpilot-debug-<sha>`. The owner prefers the APK file itself, named `DashPilot-daily-<shortsha>.apk`.
+- APK: **Always send the owner the APK file itself** after every green Android build (owner's standing instruction, 2026-12-07): download the CI artifact `dashpilot-debug-<sha>` (`gh api repos/ehoeve786/dashpilot/actions/artifacts/<id>/zip`), unzip, and send `app-debug.apk` renamed `DashPilot-daily-<shortsha>.apk`, plus the run and artifact links. The artifact zip is served from an Azure host (`productionresultsNN.blob.core.windows.net`); if the proxy blocks it, name the host so the owner can allow it in the environment settings.
 
 ## Related repos
 

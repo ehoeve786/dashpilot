@@ -224,6 +224,12 @@ class DashKitLinkService : Service() {
         fun start(context: Context) {
             appSessionActive = true
             runPendingAppRelease("app_reopened")
+            // A headless session still waiting (autoConnect, no link) would race the app's direct connect: two
+            // connection attempts to the DashKit, and the first link failed with reason 62 on the car. Let it go now;
+            // only a connected one stays until the app is connected (make before break).
+            if (backgroundSession?.isConnected == false && releaseBackgroundSession()) {
+                Log.w(TAG, "headless session released at app start (it had no link)")
+            }
             // Make before break: a headless session keeps the link until the app's own session is connected
             // (appSessionConnected). Both are GATT clients of this app on the same BLE link, so the app connects at
             // once instead of waiting for the DashKit to drop the link, advertise again and reconnect.

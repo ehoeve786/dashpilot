@@ -61,6 +61,12 @@ class DashKitBleManager(context: Context) {
         private const val REWAIT_DELAY_MS = 10_000L
         private const val FAST_LINK_RECHECK_MS = 5_000L
         private const val DISCOVERY_PAUSE_MS = 150L
+        private const val BUILD_READ_TIMEOUT_MS = 2_000L
+        // DashKit build id (firmware 2026-12-07+): read before any other GATT op to decide whether the cache is valid.
+        private val BUILD_SVC_UUID = UUID.fromString("CADA0400-CA00-B1E0-B0D6-C000AA0100A1")
+        private val BUILD_CHR_UUID = UUID.fromString("CADA0401-CA00-B1E0-B0D6-C000AA0100A1")
+        private const val PREFS = "dashkit_ble"
+        private const val PREF_GATT_BUILD = "gatt_build_id"
 
         // A drop this soon after reaching Connected is treated as a setup
         // failure rather than a mid-session loss. Encryption is only initiated
@@ -557,25 +563,17 @@ class DashKitBleManager(context: Context) {
                 _connectionState.value = ConnectionStatus.Error(context.getString(R.string.ble_service_discovery_failed))
                 return
             }
-            Log.d(TAG, "Discovered ${g.services.size} services:")
-            for (s in g.services) {
-                Log.d(TAG, "  service: ${s.uuid}")
-                for (c in s.characteristics) {
-                    Log.d(TAG, "    char: ${c.uuid} props=${c.properties}")
+            if (g !== gatt) return
+            // Cache check before anything else touches a handle (see cacheCheck).
+            if (cacheCheck != CacheCheck.DONE) {
+                val build = g.getService(BUILD_SVC_UUID)?.getCharacteristic(BUILD_CHR_UUID)
+                when {
+                    build != null -> { readBuildId(g, build); return }
+                    cacheCheck == CacheCheck.CACHED -> { refreshAndRediscover(g, "no build id in the cache"); return }
+                    else -> cacheCheck = CacheCheck.DONE  // refreshed, firmware without a build id: as before
                 }
             }
-            crashlytics.log("BLE: connected (${g.services.size} services, mtu=$mtu)")
-            attemptCount = 0
-            connectedAtMs = android.os.SystemClock.elapsedRealtime()
-            _connectionState.value = ConnectionStatus.Connected
-            forEachListener { it.onServicesReady(g) }
-            // Immediate first ping: the firmware only arms its timeout once
-            // one arrives.
-            handler.removeCallbacks(pingRunnable)
-            handler.post(pingRunnable)
-            // Ask again once the subscriptions and CAN filter writes are through, in case the stack reset it.
-            handler.removeCallbacks(fastLinkRunnable)
-            handler.postDelayed(fastLinkRunnable, FAST_LINK_RECHECK_MS)
+            servicesReady(g)
         }
 
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
@@ -623,6 +621,7 @@ class DashKitBleManager(context: Context) {
             value: ByteArray,
             status: Int
         ) {
+            if (characteristic.uuid == BUILD_CHR_UUID && onBuildIdRead(g, value, status)) return
             completeOp(OpKind.READ, characteristic.uuid, status)
             forEachListener { it.onCharacteristicRead(g, characteristic, value, status) }
             drainOps()
@@ -637,35 +636,112 @@ class DashKitBleManager(context: Context) {
         ) {
             @Suppress("DEPRECATION")
             val value = characteristic.value ?: ByteArray(0)
+            if (characteristic.uuid == BUILD_CHR_UUID && onBuildIdRead(g, value, status)) return
             completeOp(OpKind.READ, characteristic.uuid, status)
             forEachListener { it.onCharacteristicRead(g, characteristic, value, status) }
             drainOps()
         }
     }
 
-    // Runs once the link is bonded: clear Android's stale GATT cache, then
-    // request the MTU which (in onMtuChanged) kicks off service discovery.
-    private fun startDiscovery(g: BluetoothGatt) {
-        if (discoveryStarted) return
-        discoveryStarted = true
-        if (linkAlreadyUp) {
-            linkAlreadyUp = false
-            g.requestMtu(512)
-            return
+    // Discovery done and the cache checked: the session is up.
+    private fun servicesReady(g: BluetoothGatt) {
+        Log.d(TAG, "Discovered ${g.services.size} services:")
+        for (s in g.services) {
+            Log.d(TAG, "  service: ${s.uuid}")
+            for (c in s.characteristics) {
+                Log.d(TAG, "    char: ${c.uuid} props=${c.properties}")
+            }
         }
+        crashlytics.log("BLE: connected (${g.services.size} services, mtu=$mtu)")
+        attemptCount = 0
+        connectedAtMs = android.os.SystemClock.elapsedRealtime()
+        _connectionState.value = ConnectionStatus.Connected
+        forEachListener { it.onServicesReady(g) }
+        // Immediate first ping: the firmware only arms its timeout once
+        // one arrives.
+        handler.removeCallbacks(pingRunnable)
+        handler.post(pingRunnable)
+        // Ask again once the subscriptions and CAN filter writes are through, in case the stack reset it.
+        handler.removeCallbacks(fastLinkRunnable)
+        handler.postDelayed(fastLinkRunnable, FAST_LINK_RECHECK_MS)
+    }
+
+    // GATT cache check. Clearing Android's cache on every connect forced a full service discovery at ATT MTU 23
+    // (~2.3 s on the car). A stale cache is only a risk after a firmware update (handles can move under the same
+    // UUIDs, and a write would hit the wrong attribute). So: MTU first, discovery from the cache, then read the
+    // DashKit's build id before any other GATT op. Same as the last one seen: the cache is good. Different, missing
+    // or unreadable: clear the cache, rediscover, read and store the new id. Firmware without a build id is cleared
+    // every time, as before.
+    private enum class CacheCheck { CACHED, REFRESHED, DONE }
+    private var cacheCheck = CacheCheck.DONE
+    private var buildReadPending = false
+    private val buildReadTimeout = Runnable {
+        val g = gatt ?: return@Runnable
+        if (buildReadPending) {
+            buildReadPending = false
+            if (cacheCheck == CacheCheck.CACHED) refreshAndRediscover(g, "build id read timed out")
+            else { cacheCheck = CacheCheck.DONE; servicesReady(g) }
+        }
+    }
+
+    private fun readBuildId(g: BluetoothGatt, ch: BluetoothGattCharacteristic) {
+        buildReadPending = true
+        handler.removeCallbacks(buildReadTimeout)
+        handler.postDelayed(buildReadTimeout, BUILD_READ_TIMEOUT_MS)
+        @Suppress("DEPRECATION")
+        if (!g.readCharacteristic(ch)) {
+            handler.removeCallbacks(buildReadTimeout)
+            buildReadPending = false
+            if (cacheCheck == CacheCheck.CACHED) refreshAndRediscover(g, "build id read refused")
+            else { cacheCheck = CacheCheck.DONE; servicesReady(g) }
+        }
+    }
+
+    // True if this read was the cache check's (consumed here).
+    private fun onBuildIdRead(g: BluetoothGatt, value: ByteArray, status: Int): Boolean {
+        if (!buildReadPending || g !== gatt) return false
+        buildReadPending = false
+        handler.removeCallbacks(buildReadTimeout)
+        val id = if (status == BluetoothGatt.GATT_SUCCESS && value.size == 8) value.joinToString("") { "%02x".format(it) } else null
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (cacheCheck == CacheCheck.CACHED) {
+            if (id != null && id == prefs.getString(PREF_GATT_BUILD, null)) {
+                Log.d(TAG, "GATT cache kept (DashKit build $id)")
+                cacheCheck = CacheCheck.DONE
+                handler.post { servicesReady(g) }
+            } else {
+                refreshAndRediscover(g, "DashKit build changed ($id)")
+            }
+        } else {
+            if (id != null) prefs.edit().putString(PREF_GATT_BUILD, id).apply()
+            cacheCheck = CacheCheck.DONE
+            handler.post { servicesReady(g) }
+        }
+        return true
+    }
+
+    private fun refreshAndRediscover(g: BluetoothGatt, why: String) {
+        Log.d(TAG, "Clearing the GATT cache: $why")
+        crashlytics.log("BLE: GATT cache cleared ($why)")
+        cacheCheck = CacheCheck.REFRESHED
         try {
             val refresh = g.javaClass.getMethod("refresh")
-            val result = refresh.invoke(g) as Boolean
-            Log.d(TAG, "GATT cache refresh: $result")
+            refresh.invoke(g)
         } catch (e: Exception) {
             Log.w(TAG, "Could not clear GATT cache: ${e.message}")
         }
-        // The refresh is kept (a firmware update can move attribute handles under the same UUIDs, and a stale cache
-        // would send writes to the wrong handle). It and requestMtu go to the stack in order, so a short pause is
-        // enough; it was 600 ms, a fixed cost on every cold connect.
-        handler.postDelayed({
-            g.requestMtu(512)
-        }, DISCOVERY_PAUSE_MS)
+        handler.postDelayed({ if (gatt === g) g.discoverServices() }, DISCOVERY_PAUSE_MS)
+    }
+
+    // Runs once the link is bonded: MTU first (discovery then runs with large ATT PDUs), then discovery and the cache
+    // check above. Joining a link another session of this app holds: its cache was just built, no check.
+    private fun startDiscovery(g: BluetoothGatt) {
+        if (discoveryStarted) return
+        discoveryStarted = true
+        buildReadPending = false
+        cacheCheck = if (linkAlreadyUp) CacheCheck.DONE else CacheCheck.CACHED
+        linkAlreadyUp = false
+        g.requestMtu(512)
     }
 
     /** A DashKit the app's startup scan just found: [connect] goes straight to it instead of scanning again.

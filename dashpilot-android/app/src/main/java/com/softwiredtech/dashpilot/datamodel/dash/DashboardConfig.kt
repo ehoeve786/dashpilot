@@ -83,6 +83,15 @@ val availableDashboards = buildList {
     )
     add(
         DashboardConfig(
+            id = "sport",
+            nameRes = R.string.dashboard_name_sport,
+            url = "${LOCAL_ASSET_BASE_URL}web-sport/index.html",
+            type = DashboardType.WEB,
+            screenshotRes = R.drawable.preview_sport
+        )
+    )
+    add(
+        DashboardConfig(
             id = "felina",
             nameRes = R.string.dashboard_name_felina,
             url = "felina",

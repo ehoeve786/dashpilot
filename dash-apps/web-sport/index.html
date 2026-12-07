@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Sport</title>
+<style>
+@font-face { font-family: 'Inter'; font-weight: 400; font-display: block; src: url('fonts/inter-400.ttf') format('truetype'); }
+@font-face { font-family: 'Inter'; font-weight: 600; font-display: block; src: url('fonts/inter-600.ttf') format('truetype'); }
+
+/* The layout is 1080 units tall at any screen size; 1 unit = --u. */
+:root {
+  --u: calc(100vh / 1080);
+  /* Each screen's arc is as large as its own free space. Parked is centred in its
+     column and sits lower, and the charge arc sits higher so it clears the session strip. */
+  /* Centre gap between the parked side panels. */
+  --park-free: calc((100vw - 168 * var(--u)) * 1.5 / 3.5 + 56 * var(--u));
+  /* Dial: its outer top sits on the side-panel top (below the pills). 680 is the arc's outer
+     diameter; 660 is the diameter this length is measured in. The centre column is wider than
+     the arc so the speed-limit sign and the traffic light fit beside the upper corners. */
+  --drive-gap: calc(28 * var(--u));
+  --drive-sign: calc(42 * var(--u));
+  --drive-room: calc(100vw - 112 * var(--u) - 2 * var(--drive-gap) - 2 * var(--drive-sign));
+  --ring-drive: min(760 * var(--u), calc(var(--drive-room) * 660 / 680));
+  --drive-span: calc(var(--ring-drive) * 680 / 660 + 2 * var(--drive-sign));
+  --drive-x: 50vw;
+  --drive-y: calc(172 * var(--u) + var(--ring-drive) * 340 / 660);
+  /* Parked ring: the % / drain / hint block sits under the top bar, the 270° arc fills what is
+     left down to the strip, and neither may cross the side panels. 0.914 is the painted arc
+     (centreline top to the round end caps) over the diameter; 1.06 is the stroke past the centreline. */
+  --park-text: calc(128 * var(--u));
+  --ring-park-v: calc((100vh - 172 * var(--u) - 150 * var(--u) - var(--park-text) - 38 * var(--u)) / 0.914);
+  --ring-park-h: calc((var(--park-free) - 24 * var(--u)) / 1.06);
+  --ring-park: min(var(--ring-park-v), var(--ring-park-h));
+  --ring-charge: calc(700 * var(--u));
+  /* Outer edge of the charge arc (radius 150, stroke 18) inside the 340-unit box. */
+  --charge-span: calc(var(--ring-charge) * 318 / 300);
+  --charge-x: 50vw;
+  --arc-y: calc(172 * var(--u) + (100vh - 204 * var(--u)) / 2 + 42 * var(--u));
+  --park-x: 50vw;
+  /* The % readout's top lines up with the side panels, not above them. */
+  --park-y: calc(161 * var(--u) + var(--park-text) + var(--ring-park) * 0.53);
+  --charge-y: calc(var(--arc-y) - 36 * var(--u));
+}
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #0A0B0E; color: #F2F4F7;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: none; user-select: none;
+}
+#root {
+  position: relative;
+  box-sizing: border-box; height: 100%;
+  display: flex; flex-direction: column;
+  padding: calc(36 * var(--u)) calc(56 * var(--u)) calc(32 * var(--u));
+}
+#top {
+  height: calc(136 * var(--u)); flex: none;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.blinker { width: calc(120 * var(--u)); height: calc(96 * var(--u)); }
+#chips { display: flex; gap: calc(16 * var(--u)); align-self: flex-end; }  /* low in the bar: clear of the phone's camera cutout */
+.chip {
+  display: none; height: calc(76 * var(--u)); border-radius: calc(38 * var(--u)); padding: 0 calc(40 * var(--u));
+  align-items: center; justify-content: center;
+  font-size: calc(34 * var(--u)); font-weight: 600; letter-spacing: calc(2 * var(--u));
+}
+.chip.on { display: flex; }
+#main { flex: 1 1 0; min-height: 0; display: flex; gap: calc(28 * var(--u)); }
+/* Drive only: equal side columns, with a tight gutter up to the painted arc.
+   Parked and charging keep the wider gap above. */
+#root:not(.parked):not(.charging) #main { gap: var(--drive-gap); }
+#leftWrap { flex: 0.95 1 0; min-width: 0; height: 100%; position: relative; }
+#root:not(.parked):not(.charging) #leftWrap,
+#root:not(.parked):not(.charging) #right { flex: 1 1 0; }
+#left { width: 100%; height: 100%; }
+/* The slot is the painted dial, centred on the screen. Arc centre is viewBox (410, 390). */
+#speedoSlot { flex: 1.9 1 0; min-width: 0; align-self: stretch; }
+#root:not(.parked):not(.charging) #speedoSlot { flex: 0 0 var(--drive-span); }
+#speedo { position: fixed; margin: 0; left: var(--drive-x); top: var(--drive-y); overflow: visible;
+          width: calc(var(--ring-drive) * 820 / 660); height: calc(var(--ring-drive) * 760 / 660);
+          transform: translate(-50%, calc(-390 / 760 * 100%)); }
+/* Speed-limit sign and traffic light, in screen pixels, only while driving. */
+#driveMarks { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; overflow: visible; pointer-events: none; }
+#right { flex: 1.15 1 0; min-width: 0; display: flex; flex-direction: column; gap: calc(16 * var(--u)); position: relative; }
+/* Large size (for a mounted phone): each side shows a few big values; tapping the left side opens its detailed
+   panels. The right side is one panel. The detailed panels keep their layout underneath so the 3D car stays in place. */
+.big { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+#root.large #leftWrap:not(.detail) > #left,
+#root.large #right > #tyresWrap,
+#root.large #right > #climate,
+#root.large #right > #lead { visibility: hidden; }
+#root.large #leftWrap:not(.detail) > #leftBig,
+#root.large #right > #rightBig { display: block; }
+#sizeBtn {
+  position: absolute; left: calc(196 * var(--u)); top: calc(56 * var(--u));
+  width: calc(96 * var(--u)); height: calc(56 * var(--u)); border-radius: calc(28 * var(--u));
+  display: flex; align-items: center; justify-content: center;
+  background: #17191D; color: #59606B; font-size: calc(26 * var(--u)); font-weight: 600;
+}
+#root.large #sizeBtn { background: #262A31; color: #F2F4F7; }
+#tyresWrap { flex: 1 1 0; min-height: 0; position: relative; }
+#tyresWrap > svg { width: 100%; height: 100%; }
+#climate { display: none; }
+#lead { flex: none; height: calc(200 * var(--u)); flex-direction: row; align-items: center; justify-content: space-between; gap: calc(16 * var(--u));
+        padding: calc(16 * var(--u)) calc(24 * var(--u)); min-width: 0; overflow: hidden; }
+#lead > div { min-width: 0; }
+#lead .xl { font-size: calc(64 * var(--u)); line-height: 1; white-space: nowrap; }
+#lead #lDist { font-size: calc(52 * var(--u)); line-height: 1.1; white-space: normal; }
+#dStrip, #pStrip { flex: none; height: calc(128 * var(--u)); margin-top: calc(20 * var(--u)); flex-direction: row; justify-content: space-around; align-items: center; padding: 0; }
+#pStrip { display: none; }
+/* The trip's unit and time read at the distance's size and colour. */
+#dUnitT { font-size: calc(52 * var(--u)); color: #F2F4F7; }
+#root:not(.parked):not(.charging) #tyresWrap { overflow: hidden; }
+#tyres .tyreL text { text-anchor: end; }
+#tyres .tyreR text { text-anchor: start; }
+#root.parked #pStrip { display: flex; }
+#root.parked #dStrip, #root.charging #dStrip, #root.parked #lead { display: none; }
+#car3dCanvas { position: absolute; pointer-events: none; }
+.edge { position: fixed; top: 0; bottom: 0; opacity: 0; pointer-events: none; }
+/* Parked (P) and charging layouts; the drive layout is the default. */
+[hidden] { display: none !important; }
+.mode { display: none; flex: 1 1 0; min-width: 0; flex-direction: column; gap: calc(20 * var(--u)); }
+#root.parked .mode.park { display: flex; }
+#root.parked #leftWrap, #root.parked #speedoSlot, #root.parked #speedo, #root.parked #driveMarks, #root.parked #climate, #root.parked #sizeBtn,
+#root.charging #leftWrap, #root.charging #speedoSlot, #root.charging #speedo, #root.charging #driveMarks, #root.charging #right, #root.charging #sizeBtn { display: none; }
+#root.parked #right { flex: 1.5 1 0; }
+/* The parked strip shortens the column; keep the last-trip tile's text inside it. */
+#kTrip { flex: 1; justify-content: space-around; padding: calc(14 * var(--u)) calc(30 * var(--u)); gap: calc(4 * var(--u)); }
+#kTrip .xl { font-size: calc(56 * var(--u)); }
+#kTrip .row { font-size: calc(26 * var(--u)); }
+/* Parked: larger type so the phone-sized panels fill and stay readable, without clipping. */
+#root.parked .tile { padding: calc(14 * var(--u)) calc(24 * var(--u)); gap: calc(8 * var(--u)); }
+#root.parked .cap { font-size: calc(30 * var(--u)); letter-spacing: calc(2 * var(--u)); line-height: 1.15; }
+#root.parked .row { font-size: calc(34 * var(--u)); line-height: 1.15; }
+#root.parked .val { font-size: calc(52 * var(--u)); line-height: 1.1; }
+#root.parked .val small, #root.parked .xl small { font-size: calc(30 * var(--u)); }
+#root.parked .xl { font-size: calc(120 * var(--u)); line-height: 1; }
+#root.parked #kTrip { flex: 1 1 auto; min-height: min-content; padding: calc(10 * var(--u)) calc(24 * var(--u)); gap: calc(3 * var(--u)); }
+#root.parked #kTrip .xl { font-size: calc(56 * var(--u)); }
+#root.parked #kTrip .row { font-size: calc(32 * var(--u)); }
+#root.parked #parkRing .pct { font-size: calc(86 * var(--u)); }
+#root.parked #parkRing .sub { font-size: calc(32 * var(--u)); }
+#root.parked #right > #tyresWrap, #root.parked #tyres, #root.parked #car3dCanvas { visibility: visible !important; }
+#root.parked #rightBig { display: none !important; }
+.tile { background: #121419; border-radius: calc(24 * var(--u)); padding: calc(24 * var(--u)) calc(30 * var(--u));
+        box-sizing: border-box; display: flex; flex-direction: column; gap: calc(12 * var(--u)); min-height: 0; }
+.cap { font-size: calc(30 * var(--u)); letter-spacing: calc(2 * var(--u)); color: #8B919A; font-weight: 600; line-height: 1.15; }
+.row { display: flex; justify-content: space-between; font-size: calc(34 * var(--u)); color: #8B919A; line-height: 1.15; }
+.row b, .val { color: #F2F4F7; font-weight: 600; }
+.val { font-size: calc(52 * var(--u)); white-space: nowrap; line-height: 1.1; }
+.val small, .xl small { font-size: calc(30 * var(--u)); color: #8B919A; font-weight: 400; }
+.xl { font-size: calc(120 * var(--u)); font-weight: 600; line-height: 1; }
+.xl small { font-size: calc(30 * var(--u)); }
+.bar { height: calc(16 * var(--u)); background: #1B1E24; border-radius: calc(8 * var(--u)); overflow: hidden; display: flex; gap: calc(3 * var(--u)); }
+.bar > i { display: block; height: 100%; }
+#charge { display: none; flex: 1 1 0; min-width: 0; row-gap: calc(20 * var(--u)); column-gap: calc(56 * var(--u));
+          grid-template-columns: minmax(0, 1fr) var(--charge-span) minmax(0, 1fr); grid-template-rows: 1fr auto calc(150 * var(--u));
+          grid-template-areas: "split ring curve" "lim ring curve" "strip strip strip"; }
+#root.charging #charge { display: grid; }
+#cRing { grid-area: ring; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
+/* The ring and its readout are pinned to the screen centre, not to the grid cell. */
+#cRing svg { position: fixed; left: var(--charge-x); top: var(--charge-y); margin: 0; width: calc(var(--ring-charge) * 340 / 300); height: calc(var(--ring-charge) * 340 / 300); transform: translate(-50%, -50%); }
+/* Parked: battery ring around the car. The wrap is centred on the screen (its column is), then
+   dropped onto --park-y so the bigger ring still clears the top bar. */
+#root.parked #tyresWrap { flex: none; align-self: center; margin: auto 0; width: calc(var(--ring-park) * 0.828); height: calc(var(--ring-park) * 1.134);
+                          transform: translate(calc(var(--park-x) - 50vw), calc(var(--park-y) - (172 * var(--u) + (100vh - 334 * var(--u)) / 2))); }
+#parkRing { display: none; position: absolute; left: 50%; top: 50%; width: calc(var(--ring-park) * 340 / 300); height: calc(var(--ring-park) * 340 / 300); transform: translate(-50%, -50%); pointer-events: none; z-index: 1; }
+#root.parked #parkRing { display: block; }
+#parkRing svg { width: 100%; height: 100%; display: block; }
+/* Label sits just above the stroke, growing upward, so a larger arc still clears the top bar. */
+#parkRing .pct { position: absolute; left: 50%; top: auto; bottom: calc((320 / 340) * 100% + 9 * var(--ring-park) / 300 + 6 * var(--u)); transform: translateX(-50%); font-size: calc(72 * var(--u)); font-weight: 600; line-height: 1; white-space: nowrap; text-align: center; }
+#parkRing .sub { font-size: calc(28 * var(--u)); font-weight: 400; line-height: 1.1; color: #B4BAC4; }
+#parkRing .hint { color: #FFB020; }
+#cRingT { position: fixed; left: var(--charge-x); top: var(--charge-y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; z-index: 1; }
+/* The text inside the arc fills its space: it is read from a distance. */
+#cRingT .cap { font-size: calc(40 * var(--u)); letter-spacing: calc(3 * var(--u)); }
+#cRingT .xl { font-size: calc(200 * var(--u)); position: relative; }
+/* The unit hangs off the right of the number, so the number itself is centred in the arc. */
+#cRingT .xl small { font-size: calc(48 * var(--u)); position: absolute; left: 100%; bottom: calc(34 * var(--u)); margin-left: calc(10 * var(--u)); white-space: nowrap; }
+#cRingT .row { font-size: calc(48 * var(--u)); }
+#cRingT .row:empty { display: none; }
+#cRingT #rSoc { font-size: calc(96 * var(--u)); }
+#cCurve svg { flex: 1; width: 100%; min-height: 0; }
+/* Title and legend share one line. */
+#cCurve .cap, #cCurve .legend { white-space: nowrap; }
+#cCurve > .row { justify-content: center; }
+#cCurve .cap { font-size: calc(30 * var(--u)); }  /* same as the left panel's titles */
+#charge #cCurve .legend { display: block; text-align: center; font-size: calc(42 * var(--u)); color: #F2F4F7; white-space: nowrap; margin-top: calc(10 * var(--u)); }  /* same as the left panel's rows */
+.axis { display: flex; justify-content: space-between; font-size: calc(28 * var(--u)); color: #59606B; }
+#cStrip { grid-area: strip; flex-direction: row; justify-content: space-around; align-items: center; }
+/* Charging is read from a distance: larger, brighter text than the shared tile styles. */
+#charge .cap { font-size: calc(30 * var(--u)); color: #B4BAC4; }
+#charge .row { font-size: calc(36 * var(--u)); color: #D0D5DC; align-items: baseline; line-height: 1.1; }
+#charge .val { font-size: calc(54 * var(--u)); }
+#charge .val small { font-size: calc(32 * var(--u)); color: #B4BAC4; }
+#charge .axis { font-size: calc(42 * var(--u)); color: #F2F4F7; }  /* same as the left panel's rows */
+#charge .legend { color: #F2F4F7; }
+/* The two left tiles carry the most text: larger again, white labels, and the split's rows spread over its height. */
+#cSplit, #cLim { justify-content: space-between; }
+#cSplit .cap, #cLim .cap { font-size: calc(30 * var(--u)); }
+#cSplit .row { font-size: calc(42 * var(--u)); color: #F2F4F7; }
+#cSplit .bar { height: calc(22 * var(--u)); border-radius: calc(11 * var(--u)); }
+#cLim .val { font-size: calc(64 * var(--u)); }
+#charge #gLimSub { font-size: calc(36 * var(--u)); color: #F2F4F7; }
+#charge #rSoc { font-size: calc(64 * var(--u)); }
+
+svg text { font-family: 'Inter', system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; white-space: pre; }
+#left text.packCells { text-anchor: start; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+</style>
+</head>
+<body>
+<div class="edge" id="bsLeft" style="left:0; width:calc(40 * var(--u)); background:linear-gradient(to right,#FFB020,rgba(255,176,32,0))"></div>
+<div class="edge" id="bsLeftUrgent" style="left:0; width:calc(72 * var(--u)); background:linear-gradient(to right,#FF3B30,rgba(255,59,48,0))"></div>
+<div class="edge" id="bsRight" style="right:0; width:calc(40 * var(--u)); background:linear-gradient(to left,#FFB020,rgba(255,176,32,0))"></div>
+<div class="edge" id="bsRightUrgent" style="right:0; width:calc(72 * var(--u)); background:linear-gradient(to left,#FF3B30,rgba(255,59,48,0))"></div>
+
+<div id="root">
+  <div id="top">
+    <svg class="blinker" id="blinkLeft" viewBox="0 0 120 96"></svg>
+    <div id="chips">
+      <div class="chip" id="chipDoor" style="background:#33270A; color:#FFB020">DOOR OPEN</div>
+      <div class="chip" id="chipBelt" style="background:#3A1210; color:#FF3B30">FASTEN SEATBELT</div>
+      <div class="chip" id="chipLane" style="background:#0E1C33; color:#3D8BFF">CHANGING LANE</div>
+      <div class="chip" id="chipHeat" style="background:#331A0A; color:#FF8A3D">BATTERY HEATING</div>
+      <div class="chip" id="chipKick" style="background:#2A0E33; color:#C86BFF">STANDARD</div>
+      <div class="chip" id="chipChg" style="background:#0E2A17; color:#30D158">CHARGING</div>
+      <div class="chip" id="chipTyre" style="background:#3A1210; color:#FF3B30">TYRE</div>
+    </div>
+    <svg class="blinker" id="blinkRight" viewBox="0 0 120 96"></svg>
+  </div>
+  <div id="sizeBtn">Aa</div>
+  <div id="main">
+    <div class="mode park" id="parkL">
+      <div class="tile"><div class="cap">BATTERY</div><div class="xl"><span id="kSoc">--</span><small>%</small></div>
+        <div class="bar"><i id="kSocBar" style="background:#30D158"></i></div><div class="row"><span>Range</span><b id="kRange">--</b></div></div>
+      <div class="tile" style="flex:1; justify-content:space-around"><div class="cap">PARKED</div>
+        <div class="row"><span>Since</span><b id="kSince">--</b></div>
+        <div class="row"><span>Lost while parked</span><b id="kLost">--</b></div>
+        <div class="row"><span>LV battery</span><b id="kLv">--</b></div>
+        <div class="row"><span>Tyre sensors</span><b id="kTpms">--</b></div></div>
+    </div>
+    <div id="charge">
+      <div class="tile" id="cSplit" style="grid-area:split"><div class="cap">WHERE THE POWER GOES</div>
+        <div class="row"><span>From charger</span><b id="gC">--</b></div>
+        <div class="bar"><i id="gBb" style="background:#30D158"></i><i id="gHb" style="background:#FF8A3D"></i><i id="gLb" style="background:#3D8BFF"></i><i id="gOb" style="background:#59606B"></i></div>
+        <div class="row"><span><span style="color:#30D158">●</span> Into battery</span><b id="gB">--</b></div>
+        <div class="row"><span><span style="color:#FF8A3D">●</span> Battery heating</span><b id="gH">--</b></div>
+        <div class="row"><span><span style="color:#3D8BFF">●</span> Low-voltage</span><b id="gL">--</b></div>
+        <div class="row"><span><span style="color:#59606B">●</span> Cabin + losses</span><b id="gO">--</b></div></div>
+      <div class="tile" id="cLim" style="grid-area:lim"><div class="cap">LIMITED BY</div>
+        <div class="val" id="gLim" style="color:#FFB020">--</div><div class="row" id="gLimSub"></div></div>
+      <div id="cRing"><svg viewBox="0 0 340 340"><path d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#1B1E24" stroke-width="18" stroke-linecap="round"/>
+        <path id="rArc" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#1F7A3E" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100"/>
+        <path id="rAdd" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#30D158" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100" opacity="0"/></svg>
+        <div id="cRingT"><div class="cap">INTO BATTERY</div><div class="xl" style="color:#30D158"><span id="rKw">--</span><small> kW</small></div>
+          <div class="row" id="rCh"></div><div class="val" id="rSoc">--</div><div class="row" id="rTime"></div></div></div>
+      <div class="tile" id="cCurve" style="grid-area:curve"><div class="row"><span class="cap">THIS SESSION</span></div>
+        <div style="flex:1; display:flex; gap:calc(12 * var(--u)); min-height:0"><div class="axis" style="flex-direction:column; padding-bottom:calc(30 * var(--u))"><span id="yTop">60</span><span id="yMid">30</span><span>0</span></div>
+          <div style="flex:1; display:flex; flex-direction:column; min-width:0"><svg viewBox="0 0 700 300" preserveAspectRatio="none">
+            <line x1="0" y1="150" x2="700" y2="150" stroke="#1B1E24" vector-effect="non-scaling-stroke"/><line x1="0" y1="300" x2="700" y2="300" stroke="#33363E" vector-effect="non-scaling-stroke"/>
+            <polyline id="lC" fill="none" stroke="#8B919A" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+            <polyline id="lB" fill="none" stroke="#30D158" stroke-width="3.5" vector-effect="non-scaling-stroke"/>
+            <polyline id="lH" fill="none" stroke="#FF8A3D" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
+            <div class="axis"><span>0</span><span id="xMid"></span><span id="xEnd"></span></div></div></div>
+        <div class="legend"><span style="color:#8B919A">━</span> Charger&nbsp; <span style="color:#30D158">━</span> Battery&nbsp; <span style="color:#FF8A3D">━</span> Heating</div></div>
+      <div class="tile" id="cStrip">
+        <div><div class="cap">ADDED</div><div class="val"><span id="sAdd">--</span><small> kWh</small></div></div>
+        <div><div class="cap">RANGE ADDED</div><div class="val"><span id="sRng">--</span><small id="sRngU"> km</small></div></div>
+        <div><div class="cap" id="sPerC">PER 100 KM</div><div class="val"><span id="sPer">--</span><small> kWh</small></div></div>
+        <div><div class="cap">PEAK</div><div class="val"><span id="sPeak">--</span><small> kW</small></div></div>
+        <div><div class="cap">ELAPSED</div><div class="val" id="sTime">--</div></div>
+        <div><div class="cap">CABIN · OUT</div><div class="val" id="sCab">--</div></div></div>
+    </div>
+    <div id="leftWrap">
+      <svg id="left" viewBox="0 0 440 880" preserveAspectRatio="xMinYMid meet"></svg>
+      <svg class="big" id="leftBig" viewBox="0 0 500 880" preserveAspectRatio="xMinYMid meet"></svg>
+    </div>
+    <div id="speedoSlot"><svg id="speedo" viewBox="0 0 820 760" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <svg id="driveMarks"></svg>
+    <div id="right">
+      <div id="tyresWrap">
+        <svg id="tyres" viewBox="0 -60 460 630" preserveAspectRatio="xMidYMid meet"></svg>
+        <canvas id="car3dCanvas"></canvas>
+        <div id="parkRing"><svg viewBox="0 0 340 340"><path d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#1B1E24" stroke-width="18" stroke-linecap="round"/>
+          <path id="pDrain" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#FFB020" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100" opacity="0"/>
+          <path id="pArc" d="M 63.93 276.07 A 150 150 0 1 1 276.07 276.07" pathLength="100" fill="none" stroke="#30D158" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 100"/></svg>
+          <div class="pct"><div id="pRingSoc">--%</div><div class="sub"><span id="pDrainT"></span><span class="hint" id="pHintT"></span></div></div></div>
+      </div>
+      <svg id="climate" viewBox="0 0 460 200" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="tile" id="lead"><div><div class="cap">LEAD CAR</div><div class="xl"><span id="lGap">--</span><small> s gap</small></div></div>
+        <div style="text-align:right"><div class="val" id="lDist">--</div><div class="row" id="lRel"></div><div class="row" id="lLanes"></div></div></div>
+      <svg class="big" id="rightBig" viewBox="0 0 520 880" preserveAspectRatio="xMaxYMid meet"></svg>
+    </div>
+    <div class="mode park" id="parkR">
+      <div class="tile"><div class="cap">CABIN · OUTSIDE</div><div class="xl"><span id="kCab">--</span><small id="kOut"></small></div><div class="row" id="kClim"></div></div>
+      <div class="tile" id="kTrip"><div class="cap">LAST TRIP</div>
+        <div class="xl"><span id="tKm">--</span><small id="tKmU"> km</small></div>
+        <div class="row"><span>Time</span><b id="tTime">--</b></div><div class="row"><span>Energy used</span><b id="tKwh">--</b></div>
+        <div class="row"><span>Efficiency</span><b id="tEff">--</b></div><div class="row"><span>Average speed</span><b id="tAvg">--</b></div></div>
+      <div class="tile"><div class="row"><span class="cap">BATTERY HEALTH</span><b id="hState">--</b></div>
+        <div class="row"><span>Cell spread</span><b id="hSpread">--</b></div><div class="row"><span>Pack · coolant</span><b id="hTemps">--</b></div></div>
+    </div>
+  </div>
+  <div class="tile" id="dStrip">
+    <div><div class="cap">TRIP</div><div class="val"><span id="dKm">--</span><small id="dUnitT"></small><span id="dTime"></span></div></div>
+    <div><div class="cap">ENGAGED</div><div class="val"><span id="dEng">--</span><small> %</small></div></div>
+    <div><div class="cap">EFFICIENCY</div><div class="val"><span id="dEff">--</span><small id="dEffU"> Wh/km</small><small id="dEffNow"></small></div></div>
+    <div><div class="cap">AVERAGE</div><div class="val"><span id="dAvg">--</span><small id="dAvgU"> km/h</small></div></div>
+    <div><div class="cap">CABIN · OUT</div><div class="val" id="dCab">--</div></div>
+  </div>
+  <div class="tile" id="pStrip">
+    <div><div class="cap">ODOMETER</div><div class="val"><span id="pOdo">--</span><small id="pOdoU"> km</small></div></div>
+    <div><div class="cap">DRAIN</div><div class="val"><span id="pRate">--</span><small> %/day</small></div></div>
+    <div><div class="cap">12V</div><div class="val"><span id="pLvW">--</span><small> W</small></div></div>
+    <div><div class="cap">PREHEAT</div><div class="val" id="pHeat">--</div></div>
+    <div><div class="cap">TIME</div><div class="val" id="pClock">--</div></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const BG = '#0A0B0E', TRACK = '#1B1E24', DIM = '#59606B', TEXT = '#F2F4F7', SUB = '#8B919A';
+const ACCENT = '#FF6A1A', RED = '#FF3B30', BLUE = '#3D8BFF', GREEN = '#30D158', AMBER = '#FFB020';
+const TILE = '#121419', CYAN = '#40C8E0', PURPLE = '#BF5AF2';
+// Range estimate: usable energy over a typical Model Y consumption (Wh/km).
+const RANGE_WH_PER_KM = 150;
+const NS = 'http://www.w3.org/2000/svg';
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : (v === true ? 1 : v === false ? 0 : d));
+
+/* ── SVG helpers ── */
+function el(parent, tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+// Polygon with a rounding radius per vertex: [[x, y, r], ...].
+function roundedPoly(pts) {
+  let d = '';
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const [x, y, r] = pts[i], [px, py] = pts[(i + n - 1) % n], [nx, ny] = pts[(i + 1) % n];
+    const lp = Math.hypot(px - x, py - y), ln = Math.hypot(nx - x, ny - y);
+    const a = Math.min(r, lp / 2) / lp, b = Math.min(r, ln / 2) / ln;
+    const ax = x + (px - x) * a, ay = y + (py - y) * a, bx = x + (nx - x) * b, by = y + (ny - y) * b;
+    d += (i ? 'L' : 'M') + ax.toFixed(2) + ' ' + ay.toFixed(2) + 'Q' + x + ' ' + y + ' ' + bx.toFixed(2) + ' ' + by.toFixed(2);
+  }
+  return d + 'Z';
+}
+// Arc of radius r around (0,0) between angles in degrees, clockwise from 12 o'clock.
+function arc(r, a0, a1) {
+  if (Math.abs(a1 - a0) < 0.01) return '';
+  const p = (a) => [r * Math.sin(a * Math.PI / 180), -r * Math.cos(a * Math.PI / 180)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  const large = Math.abs(a1 - a0) > 180 ? 1 : 0, sweep = a1 > a0 ? 1 : 0;
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${large} ${sweep} ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+function ticks(parent, angles, rOuter, len, width, color) {
+  for (const a of angles) {
+    el(parent, 'rect', { x: -width / 2, y: -rOuter, width, height: len, fill: color, transform: `rotate(${a})` });
+  }
+}
+// Text with runs: [[text, size, color, weight, letterSpacing, id], ...]
+function label(parent, x, y, runs) {
+  const t = el(parent, 'text', { x, y });
+  for (const [s, size, color, weight, ls, id] of runs) {
+    const span = el(t, 'tspan', { 'font-size': size, fill: color, 'font-weight': weight || 400, 'letter-spacing': ls || 0 }, s);
+    if (id) span.id = id;
+  }
+  return t;
+}
+function linGrad(defs, id, x1, y1, x2, y2, stops) {
+  const g = el(defs, 'linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1, y1, x2, y2 });
+  for (const [o, c, a] of stops) el(g, 'stop', { offset: o, 'stop-color': c, 'stop-opacity': a === undefined ? 1 : a });
+  return `url(#${id})`;
+}
+const $ = (id) => document.getElementById(id);
+
+/* ── Eased parts (doors, lids, highlights): 0.35 s ease-in-out toward a target ── */
+const eased = [];
+function easedPart(apply, initial) {
+  const p = { apply, from: initial, to: initial, value: initial, t0: 0 };
+  eased.push(p);
+  apply(initial);
+  return (target) => {
+    if (target === p.to) return;
+    p.from = p.value; p.to = target; p.t0 = performance.now();
+    startEasing();
+  };
+}
+let easing = 0;
+function startEasing() { if (!easing) easing = requestAnimationFrame(stepEasing); }
+function stepEasing() {
+  easing = 0;
+  const now = performance.now();
+  let busy = false;
+  for (const p of eased) {
+    if (p.value === p.to) continue;
+    const t = clamp((now - p.t0) / 350, 0, 1);
+    const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    p.value = t >= 1 ? p.to : p.from + (p.to - p.from) * e;
+    p.apply(p.value);
+    if (t < 1) busy = true;
+  }
+  if (busy) startEasing();
+}
+
+/* ── Blinkers ── */
+const ARROW = [[-52, 0, 4], [-4, -44, 4], [-4, -18, 2], [52, -18, 6], [52, 18, 6], [-4, 18, 2], [-4, 44, 4]];
+function buildBlinker(svg, mirror) {
+  const g = el(svg, 'g', { transform: `translate(60 48)${mirror ? ' scale(-1 1)' : ''}` });
+  el(g, 'path', { d: roundedPoly(ARROW), fill: '#17191D' });
+  return el(g, 'path', { d: roundedPoly(ARROW), fill: GREEN, opacity: 0 });
+}
+const blinkLeft = buildBlinker($('blinkLeft'), false);
+const blinkRight = buildBlinker($('blinkRight'), true);
+
+/* ── Left column: power, battery, pack ── */
+const P = { leftSx: 1 };
+function tile(svg, y, h) { return el(svg, 'rect', { x: 0, y, width: 440, height: h, rx: 24, fill: TILE }); }
+function caption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2]]); }
+(function buildLeft() {
+  const svg = $('left');
+  P.tiles = [tile(svg, 0, 280), tile(svg, 300, 255), tile(svg, 575, 305)];
+  const g = P.body = el(svg, 'g');
+  // Power: kW, and a bar from full regen (left) to full drive power (right).
+  // Type is sized to match the parked cap / ring-% / val scale in this column.
+  P.caption = caption(g, 220, 44, 'POWER').firstChild;
+  label(g, 220, 128, [['0', 108, TEXT, 600, -3, 'pKw'], [' kW', 36, SUB, 400, 0]]);
+  P.barTrack = el(g, 'rect', { x: 40, y: 226, width: 360, height: 18, rx: 9, fill: TRACK });
+  P.regen = el(g, 'rect', { y: 226, height: 18, rx: 9, fill: GREEN, width: 0, x: 220 });
+  P.drive = el(g, 'rect', { x: 220, y: 226, height: 18, rx: 9, fill: ACCENT, width: 0 });
+  P.needle = el(g, 'rect', { x: 218, y: 218, width: 4, height: 34, rx: 2, fill: TEXT });
+  P.regenMax = label(g, 70, 264, [['', 32, GREEN, 600, 0]]).firstChild;
+  P.driveMax = label(g, 370, 264, [['', 32, ACCENT, 600, 0]]).firstChild;
+  P.torque = label(g, 220, 264, [['', 28, SUB, 600, 2], ['', 32, TEXT, 600, 0], ['', 26, SUB, 400, 0]]);
+  // Battery: slightly tightened so the pack tile can hold a two-row layout.
+  caption(g, 220, 334, 'BATTERY');
+  label(g, 220, 418, [['0', 108, TEXT, 600, -2, 'pSoc'], ['%', 40, SUB, 400, 0]]);
+  el(g, 'rect', { x: 40, y: 478, width: 360, height: 16, rx: 8, fill: TRACK });
+  P.socFill = el(g, 'rect', { x: 40, y: 478, width: 0, height: 16, rx: 8, fill: GREEN });
+  P.range = label(g, 105, 532, [['≈ ', 36, SUB, 400, 0], ['0', 52, TEXT, 600, 0], [' km', 32, SUB, 400, 0]]);
+  P.kwh = label(g, 335, 532, [['0', 52, TEXT, 600, 0], [' kWh', 32, SUB, 400, 0]]);
+  // Pack: VOLTAGE / CURRENT / CELLS on one row; long PACK TEMP / COOLANT IN captions
+  // stay on a wide two-column lower row so they do not run together.
+  caption(g, 80, 602, 'VOLTAGE');
+  caption(g, 234, 602, 'CURRENT');
+  caption(g, 318, 602, 'CELLS').classList.add('packCells');
+  P.volt = label(g, 80, 664, [['0', 52, TEXT, 600, 0], [' V', 32, SUB, 400, 0]]);
+  P.amp = label(g, 234, 664, [['0', 52, TEXT, 600, 0], [' A', 32, SUB, 400, 0]]);
+  P.cellsMin = label(g, 318, 664, [['--', 52, TEXT, 600, 0]]);
+  P.cellsMin.classList.add('packCells');
+  P.cellsMax = label(g, 318, 712, [['', 52, TEXT, 600, 0]]);
+  P.cellsMax.classList.add('packCells');
+  P.cellsDelta = label(g, 318, 752, [['', 32, SUB, 400, 0]]);
+  P.cellsDelta.classList.add('packCells');
+  caption(g, 105, 802, 'PACK TEMP');
+  caption(g, 335, 802, 'COOLANT IN');
+  P.temp = label(g, 105, 854, [['0', 52, TEXT, 600, 0], ['–', 40, SUB, 400, 0], ['0', 52, TEXT, 600, 0], ['°', 40, SUB, 400, 0]]);
+  P.coolant = label(g, 335, 854, [['--', 52, TEXT, 600, 0], ['°', 40, SUB, 400, 0]]);
+})();
+
+/* ── Speedometer ── */
+const S = {};
+// Dial scale: km/h runs to 280 (the Model 3 Performance tops out at 261 km/h); mph runs to 180 (it tops out at 162 mph).
+// Same 270 degree sweep either way. drawScale() redraws the ticks and labels when the unit changes.
+let dialMax = 280, dialImperial = false;
+const speedAngle = (v) => -135 + clamp(v, 0, dialMax) / dialMax * 270;
+// Ticks every 5 units, a longer one every 20 (every 4th), and a label every 20: km/h or mph.
+function drawScale() {
+  const g = S.scale;
+  while (g.firstChild) g.removeChild(g.firstChild);
+  const ticksN = dialMax / 5;
+  const all = []; for (let i = 0; i <= ticksN; i++) all.push(-135 + i * 270 / ticksN);
+  ticks(g, all.filter((_, i) => i % 4 !== 0), 306, 14, 3, DIM);
+  ticks(g, all.filter((_, i) => i % 4 === 0), 306, 30, 6, TEXT);
+  S.dial = [];
+  for (let v = 0; v <= dialMax; v += 20) {
+    const a = speedAngle(v) * Math.PI / 180;
+    S.dial.push(label(g, 234 * Math.sin(a), -234 * Math.cos(a), [[String(v), 34, SUB, 600, 0]]).firstChild);
+  }
+}
+// Called each frame: switches the dial's scale when the unit changes.
+function setDialUnits(imperial) {
+  if (imperial === dialImperial) return;
+  dialImperial = imperial;
+  dialMax = imperial ? 180 : 280;
+  drawScale();
+  for (const t of S.dial) t.setAttribute('font-size', View.large ? 42 : 34);
+}
+(function buildSpeedo() {
+  const svg = $('speedo');
+  const defs = el(svg, 'defs');
+  const glow = el(defs, 'radialGradient', { id: 'glow', gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 360 });
+  el(glow, 'stop', { offset: 0, 'stop-color': '#1A1008' });
+  el(glow, 'stop', { offset: 1, 'stop-color': '#1A1008', 'stop-opacity': 0 });
+  const g = el(svg, 'g', { transform: 'translate(410 390)' });
+  el(g, 'circle', { r: 360, fill: 'url(#glow)' });
+  el(g, 'path', { d: arc(330, -135, 135), fill: 'none', stroke: TRACK, 'stroke-width': 20, 'stroke-linecap': 'round' });
+  S.g = g; S.scale = el(g, 'g');
+  drawScale();
+  S.arc = el(g, 'path', { fill: 'none', stroke: ACCENT, 'stroke-width': 20, 'stroke-linecap': 'round' });
+  S.arcCruise = el(g, 'path', { fill: 'none', stroke: BLUE, 'stroke-width': 20, 'stroke-linecap': 'round', opacity: 0 });
+  S.arcOver = el(g, 'path', { fill: 'none', stroke: RED, 'stroke-width': 20, 'stroke-linecap': 'round', opacity: 0 });
+  S.marker = el(g, 'g', { opacity: 0 });
+  el(S.marker, 'circle', { cy: -330, r: 14, fill: BG, stroke: BLUE, 'stroke-width': 6 });
+  S.limitTick = el(g, 'path', { d: 'M 0 -348 L 0 -312', stroke: RED, 'stroke-width': 7, 'stroke-linecap': 'round', opacity: 0 });
+  S.pedal = el(g, 'path', { fill: 'none', stroke: ACCENT, 'stroke-width': 6, 'stroke-linecap': 'round', opacity: 0.7 });
+  S.pointer = el(g, 'path', { d: roundedPoly([[-9, -266, 3], [0, -312, 2], [9, -266, 3]]), fill: ACCENT });
+
+  S.speed = label(g, 0, -20, [['0', 200, TEXT, 600, -6]]).firstChild;
+  S.unit = label(g, 0, 95, [['km/h', 34, SUB, 400, 1]]).firstChild;
+
+  S.set = el(g, 'g', { transform: 'translate(0 170)', opacity: 0 });
+  S.setPill = el(S.set, 'rect', { x: -110, y: -29, width: 220, height: 58, rx: 29, fill: '#262A31' });
+  S.setValue = label(S.set, 0, 0, [['SET  ', 22, 'rgba(255,255,255,0.7)', 600, 2], ['0', 34, TEXT, 600, 0]]).lastChild;
+
+  // Engagement: TACC, a comma personality, fork lateral, or Tesla Autopilot.
+  S.badge = el(g, 'g', { transform: 'translate(0 -158)', opacity: 0 });
+  S.badgeRect = el(S.badge, 'rect', { y: -22, height: 44, rx: 22, fill: 'none', 'stroke-width': 3 });
+  const badgeLabel = label(S.badge, 0, 0, [['ASSIST', 22, BLUE, 600, 3], ['', 22, PURPLE, 600, 3]]);
+  S.badgeText = badgeLabel.firstChild;
+  S.badgeExp = badgeLabel.lastChild;
+
+  S.gears = [];
+  S.gearRow = el(g, 'g', { transform: 'translate(0 248)' });
+  'PRND'.split('').forEach((letter, i) => {
+    const gg = el(S.gearRow, 'g', { transform: `translate(${-111 + i * 74} 0)` });
+    const pill = el(gg, 'rect', { x: -30, y: -30, width: 60, height: 60, rx: 16, fill: ACCENT, opacity: 0 });
+    const t = label(gg, 0, 0, [[letter, 36, DIM, 600, 0]]).firstChild;
+    S.gears.push({ pill, t });
+  });
+
+  // Traffic light and the speed-limit sign live in screen space (#driveMarks), pushed out toward
+  // the side panels so the dial can grow until it meets them. Placed in placeDriveMarks.
+  const marks = $('driveMarks');
+  S.light = el(marks, 'g', { transform: 'translate(52 86)', opacity: 0 });
+  el(S.light, 'rect', { x: -32, y: -78, width: 64, height: 156, rx: 20, fill: '#15181D', stroke: '#262A31', 'stroke-width': 2 });
+  S.lamps = [-46, 0, 46].map((y) => el(S.light, 'circle', { cy: y, r: 18, fill: '#22262D' }));
+  // Stop sign (red octagon) in the same place, for stop signs and all-way stops.
+  S.sign = el(marks, 'g', { transform: 'translate(52 86)', opacity: 0 });
+  const oct = []; for (let i = 0; i < 8; i++) { const a = (i + 0.5) * Math.PI / 4; oct.push([48 * Math.cos(a), 48 * Math.sin(a), 4]); }
+  el(S.sign, 'path', { d: roundedPoly(oct), fill: '#D7261E', stroke: '#FFFFFF', 'stroke-width': 4 });
+  label(S.sign, 0, 0, [['STOP', 23, '#FFFFFF', 600, 0.5]]);
+  S.allWay = label(S.sign, 0, 70, [['ALL-WAY', 15, '#111111', 600, 1]]);
+  S.allWayBg = el(S.sign, 'rect', { x: -40, y: 58, width: 80, height: 24, rx: 4, fill: '#FFFFFF' });
+  S.sign.insertBefore(S.allWayBg, S.allWay);
+  S.stop = label(marks, 52, 200, [['', 52, TEXT, 600, 0], [' m', 30, SUB, 400, 0]]);
+
+  // Speed limit sign: round (Vienna convention), US "SPEED LIMIT" or Canada "MAXIMUM".
+  S.limit = el(marks, 'g', { transform: 'translate(740 84)', opacity: 0 });
+  S.signRound = el(S.limit, 'g');
+  el(S.signRound, 'circle', { r: 57, fill: '#FFFFFF', stroke: '#E5251B', 'stroke-width': 13 });
+  S.limitRound = label(S.signRound, 0, 0, [['80', 50, '#111111', 600, -2]]).firstChild;
+  const rectSign = (parent) => {
+    el(parent, 'rect', { x: -58, y: -75, width: 116, height: 150, rx: 13, fill: '#FFFFFF' });
+    el(parent, 'rect', { x: -52, y: -69, width: 104, height: 138, rx: 8, fill: 'none', stroke: '#111111', 'stroke-width': 3.5 });
+  };
+  S.signUs = el(S.limit, 'g', { display: 'none' });
+  rectSign(S.signUs);
+  label(S.signUs, 0, -50, [['SPEED', 21, '#111111', 600, 1]]);
+  label(S.signUs, 0, -25, [['LIMIT', 21, '#111111', 600, 1]]);
+  S.limitUs = label(S.signUs, 0, 28, [['50', 60, '#111111', 600, -2]]).firstChild;
+  S.signCa = el(S.limit, 'g', { display: 'none' });
+  rectSign(S.signCa);
+  label(S.signCa, 0, -46, [['MAXIMUM', 17, '#111111', 600, 0.5]]);
+  S.limitCa = label(S.signCa, 0, 18, [['80', 62, '#111111', 600, -2]]).firstChild;
+})();
+
+/* ── Tyres: shaded top-down car, doors / lids, readings per wheel ── */
+const T = { wheels: {} };
+(function buildTyres() {
+  const svg = $('tyres');
+  const defs = el(svg, 'defs');
+  const bodyPaint = linGrad(defs, 'bodyPaint', -68, 0, 68, 0, [[0, '#1F242B'], [0.22, '#3A414B'], [0.5, '#4B535E'], [0.78, '#3A414B'], [1, '#1F242B']]);
+  const shadow = el(defs, 'radialGradient', { id: 'carShadow', gradientUnits: 'userSpaceOnUse', cx: 0, cy: 0, r: 175 });
+  el(shadow, 'stop', { offset: 0.6, 'stop-color': '#000', 'stop-opacity': 0.6 });
+  el(shadow, 'stop', { offset: 1, 'stop-color': '#000', 'stop-opacity': 0 });
+
+  // Readings: psi (always), temperature (°C / °F), sensor battery (V).
+  [['FL', 80, 140], ['FR', 380, 140], ['RL', 80, 330], ['RR', 380, 330]].forEach(([w, x, y]) => {
+    const side = w[1] === 'L' ? 'tyreL' : 'tyreR';
+    const g = el(svg, 'g', { class: side, transform: `translate(${x} ${y})` });
+    const p = label(g, 0, 0, [['--', 46, DIM, 600, -1], ['', 24, SUB, 400, 0]]);
+    const t = label(g, 0, 48, [['--', 28, DIM, 400, 0], ['', 22, SUB, 400, 0]]);
+    const b = label(g, 0, 84, [['', 22, SUB, 400, 0], [' V', 18, SUB, 400, 0]]);
+    T.wheels[w] = { g, p, t, b, y };
+  });
+
+  const car = el(svg, 'g', { id: 'carSvg', transform: 'translate(230 255) scale(1.4)' });
+  // Painted bottom-up: shadow, wheels, body, openings, lids, glass, doors.
+  el(car, 'ellipse', { rx: 100, ry: 175, fill: 'url(#carShadow)' });
+  const wheelPaint = linGrad(defs, 'wheelPaint', -70, 0, 70, 0, [[0, '#111317'], [0.5, '#2A2E35'], [1, '#111317']]);
+  for (const x of [-63, 63]) for (const y of [-90, 92]) {
+    el(car, 'rect', { x: x - 8, y: y - 26, width: 16, height: 52, rx: 6, fill: wheelPaint });
+  }
+  const BODY = [[-44, -150, 30], [44, -150, 30], [64, -104, 40], [68, -22, 24], [66, 92, 30], [56, 148, 26],
+                [-56, 148, 26], [-66, 92, 30], [-68, -22, 24], [-64, -104, 40]];
+  el(car, 'path', { d: roundedPoly(BODY), fill: bodyPaint, stroke: '#14171C', 'stroke-width': 2 });
+
+  const FRUNK = [[-46, 0, 2], [46, 0, 2], [60, -30, 30], [42, -72, 26], [-42, -72, 26], [-60, -30, 30]];
+  const TRUNK = [[-46, 0, 2], [46, 0, 2], [54, 30, 20], [50, 50, 18], [-50, 50, 18], [-54, 30, 20]];
+  el(car, 'path', { d: roundedPoly(FRUNK), fill: '#07080A', transform: 'translate(0 -76)' });
+  el(car, 'path', { d: roundedPoly(TRUNK), fill: '#07080A', transform: 'translate(0 96)' });
+
+  const DOORS = [['FL', -1, -60, 72], ['RL', -1, 14, 64], ['FR', 1, -60, 72], ['RR', 1, 14, 64]];
+  for (const [w, sgn, hy, len] of DOORS) {
+    const hx = 67 * sgn;
+    el(car, 'rect', { x: hx + (-8 * sgn + sgn) - 8, y: hy + 2, width: 16, height: len - 4, rx: 4, fill: '#07080A' });
+  }
+
+  // Shoulder highlights, lights, glass, roof headers, reflection.
+  const shoulder = linGrad(defs, 'shoulder', 0, -95, 0, 95, [[0, '#FFF', 0], [0.5, '#FFF', 0.2], [1, '#FFF', 0]]);
+  for (const x of [-55, 55]) el(car, 'rect', { x: x - 1.5, y: -95, width: 3, height: 190, rx: 1.5, fill: shoulder });
+  el(car, 'rect', { x: -11, y: -2.5, width: 22, height: 5, rx: 2.5, fill: '#DDE6F0', transform: 'translate(-36 -142) rotate(-14.3)' });
+  el(car, 'rect', { x: -11, y: -2.5, width: 22, height: 5, rx: 2.5, fill: '#DDE6F0', transform: 'translate(36 -142) rotate(14.3)' });
+
+  const glass = linGrad(defs, 'glass', 0, -74, 0, 94, [[0, '#2A3442'], [0.18, '#121821'], [0.8, '#0D1118'], [1, '#222B37']]);
+  el(car, 'path', { d: roundedPoly([[-40, -74, 14], [40, -74, 14], [47, -36, 10], [47, 60, 10], [39, 94, 14], [-39, 94, 14], [-47, 60, 10], [-47, -36, 10]]), fill: glass });
+  el(car, 'rect', { x: -46, y: -40.5, width: 92, height: 5, rx: 2, fill: '#2E343D' });
+  el(car, 'rect', { x: -46, y: 57.5, width: 92, height: 5, rx: 2, fill: '#2E343D' });
+  const refl = linGrad(defs, 'refl', 0, -35, 0, 35, [[0, '#FFF', 0], [0.5, '#FFF', 0.15], [1, '#FFF', 0]]);
+  el(car, 'rect', { x: -5, y: -35, width: 10, height: 70, rx: 5, fill: refl, transform: 'translate(-14 -40) rotate(28.6)' });
+
+  // Lids fold toward their hinge (frunk at the windshield, trunk at the rear glass).
+  const lid = (name, pts, hy) => {
+    const g = el(car, 'g');
+    el(g, 'path', { d: roundedPoly(pts), fill: bodyPaint, stroke: '#14171C', 'stroke-width': 1.5 });
+    const hl = el(g, 'path', { d: roundedPoly(pts), fill: 'rgba(255,176,32,0.7)', stroke: AMBER, 'stroke-width': 2, opacity: 0 });
+    T[name] = easedPart((s) => g.setAttribute('transform', `translate(0 ${hy}) scale(1 ${s.toFixed(3)})`), 1);
+    T[name + 'Hl'] = easedPart((o) => hl.setAttribute('opacity', o.toFixed(3)), 0);
+  };
+  lid('frunk', FRUNK, -76);
+  lid('trunk', TRUNK, 96);
+  el(car, 'rect', { x: -48, y: 141, width: 96, height: 4, rx: 2, fill: '#E5251B' });
+
+  // Doors swing on their front hinge; mirrors ride on the front doors.
+  for (const [w, sgn, hy, len] of DOORS) {
+    const hx = 67 * sgn, inner = -16 * sgn;
+    const pts = [[0, 0, 3], [inner, 0, 2], [inner, len, 2], [2 * sgn, len - 2, 6], [2 * sgn, 6, 6]];
+    const g = el(car, 'g');
+    const panel = linGrad(defs, 'door' + w, 2 * sgn, 0, inner, 0, [[0, '#1F242B'], [1, '#3A414B']]);
+    el(g, 'path', { d: roundedPoly(pts), fill: panel, stroke: '#14171C', 'stroke-width': 1.5 });
+    if (w[0] === 'F') {
+      const mirror = linGrad(defs, 'mirror' + w, 0, -4, 0, 4, [[0, '#4B535E'], [1, '#1F242B']]);
+      el(g, 'rect', { x: -8, y: -4, width: 16, height: 8, rx: 4, fill: mirror, transform: `translate(${9 * sgn} 10) rotate(${-20 * sgn})` });
+    }
+    el(g, 'rect', { x: -5 * sgn - 1.25, y: Math.round(len * 0.45) - 6, width: 2.5, height: 12, rx: 1.2, fill: '#5E6672' });
+    const hl = el(g, 'path', { d: roundedPoly(pts), fill: 'rgba(255,176,32,0.7)', stroke: AMBER, 'stroke-width': 2, opacity: 0 });
+    T['door' + w] = easedPart((a) => g.setAttribute('transform', `translate(${hx} ${hy}) rotate(${(a * -28.6 * sgn).toFixed(2)})`), 0);
+    T['door' + w + 'Hl'] = easedPart((o) => hl.setAttribute('opacity', o.toFixed(3)), 0);
+  }
+})();
+
+/* ── Climate: setpoints, fan, A/C, air source, keep mode ── */
+const C = {};
+(function buildClimate() {
+  const svg = $('climate');
+  el(svg, 'rect', { x: 0, y: 0, width: 460, height: 200, rx: 24, fill: TILE });
+  C.caption = caption(svg, 230, 32, 'CLIMATE').firstChild;
+  C.left = label(svg, 88, 92, [['--', 50, TEXT, 600, -1], ['°', 32, SUB, 400, 0]]);
+  C.right = label(svg, 372, 92, [['--', 50, TEXT, 600, -1], ['°', 32, SUB, 400, 0]]);
+  C.fan = label(svg, 230, 92, [['--', 38, TEXT, 600, 0]]);
+  caption(svg, 88, 134, 'DRIVER');
+  caption(svg, 230, 134, 'FAN');
+  caption(svg, 372, 134, 'PASSENGER');
+  C.mode = label(svg, 230, 174, [['', 20, SUB, 600, 2]]).firstChild;
+  C.off = label(svg, 230, 174, [['CLIMATE OFF', 20, DIM, 600, 3]]);
+})();
+
+/* ── Large size: a few values per side, sized to read from a mounted phone ── */
+const B = { tyres: {} };
+function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2]]); }
+(function buildBig() {
+  const L = $('leftBig');
+  const tileL = (y, h) => el(L, 'rect', { x: 0, y, width: 500, height: h, rx: 28, fill: TILE });
+  B.leftTiles = [tileL(0, 270), tileL(290, 270), tileL(580, 300)];
+  const Lg = B.leftBody = el(L, 'g');
+  // Power (or charge power), with the regen / drive bar.
+  B.powerCaption = bigCaption(Lg, 250, 42, 'POWER').firstChild;
+  const kw = label(Lg, 250, 134, [['0', 150, TEXT, 600, -5], [' kW', 48, SUB, 400, 0]]);
+  B.kw = kw.firstChild;
+  el(Lg, 'rect', { x: 40, y: 216, width: 420, height: 20, rx: 10, fill: TRACK });
+  B.regen = el(Lg, 'rect', { y: 216, height: 20, rx: 10, fill: GREEN, width: 0, x: 250 });
+  B.drive = el(Lg, 'rect', { x: 250, y: 216, height: 20, rx: 10, fill: ACCENT, width: 0 });
+  el(Lg, 'rect', { x: 247, y: 206, width: 6, height: 40, rx: 3, fill: TEXT });
+  // Battery: state of charge.
+  bigCaption(Lg, 250, 332, 'BATTERY');
+  B.soc = label(Lg, 250, 424, [['0', 150, TEXT, 600, -5], ['%', 60, SUB, 400, 0]]).firstChild;
+  el(Lg, 'rect', { x: 40, y: 506, width: 420, height: 20, rx: 10, fill: TRACK });
+  B.socFill = el(Lg, 'rect', { x: 40, y: 506, width: 0, height: 20, rx: 10, fill: GREEN });
+  // Range estimate and energy left.
+  bigCaption(Lg, 250, 622, 'RANGE');
+  B.range = label(Lg, 250, 714, [['0', 140, TEXT, 600, -4], [' km', 48, SUB, 400, 0]]);
+  B.kwh = label(Lg, 250, 822, [['0', 60, TEXT, 600, 0], [' kWh', 36, SUB, 400, 0]]).firstChild;
+
+  // Right: one panel. Lead car, tyre pressures laid out like the car, climate.
+  const R = $('rightBig');
+  B.rightTile = el(R, 'rect', { x: 0, y: 0, width: 520, height: 880, rx: 28, fill: TILE });
+  const Rg = B.rightBody = el(R, 'g');
+  const rule = (y) => el(Rg, 'rect', { x: 40, y, width: 440, height: 2, fill: TRACK });
+  B.leadCaption = bigCaption(Rg, 260, 46, 'LEAD CAR').firstChild;
+  B.lead = label(Rg, 260, 148, [['--', 130, DIM, 600, -4], ['', 52, SUB, 400, 0]]);
+  B.leadSub = label(Rg, 260, 244, [['', 36, TEXT, 600, 0], ['', 36, SUB, 400, 0]]);
+  rule(296);
+  B.tyreCaption = bigCaption(Rg, 260, 340, 'TYRES  ·  PSI').firstChild;
+  [['FL', 140, 428], ['FR', 380, 428], ['RL', 140, 524], ['RR', 380, 524]].forEach(([w, x, y]) => {
+    B.tyres[w] = label(Rg, x, y, [['--', 80, DIM, 600, -2]]).firstChild;
+  });
+  rule(586);
+  B.climateCaption = label(Rg, 260, 630, [['CLIMATE', 36, SUB, 600, 2]]).firstChild;
+  B.tempL = label(Rg, 134, 722, [['--', 80, TEXT, 600, -2], ['', 48, SUB, 400, 0]]);
+  B.tempR = label(Rg, 386, 722, [['--', 80, TEXT, 600, -2], ['', 48, SUB, 400, 0]]);
+  B.fan = label(Rg, 260, 824, [['', 36, TEXT, 600, 1], ['', 36, SUB, 600, 1]]);
+})();
+
+// The large cards are drawn for a narrow viewBox. Stretch the tiles to the column and keep the
+// artwork centred, so the painted panel reaches the dial instead of leaving a letterboxed gap.
+function fitDrivePanels() {
+  const root = $('root');
+  if (!root.classList.contains('large') || root.classList.contains('parked') || root.classList.contains('charging')) return;
+  const fit = (svg, tiles, body, designW) => {
+    const box = svg.getBoundingClientRect();
+    if (box.width < 2 || box.height < 2) return;
+    const vbW = 880 * box.width / box.height;
+    const s = Math.min(1, vbW / designW);
+    svg.setAttribute('viewBox', `0 0 ${vbW.toFixed(2)} 880`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    for (const t of tiles) t.setAttribute('width', vbW.toFixed(2));
+    const dx = (vbW - designW * s) / 2;
+    body.setAttribute('transform', `translate(${dx.toFixed(2)} 0) scale(${s.toFixed(4)})`);
+  };
+  fit($('leftBig'), B.leftTiles, B.leftBody, 500);
+  fit($('rightBig'), [B.rightTile], B.rightBody, 520);
+}
+
+/* Speed-limit sign and traffic light start on the side-panel top line, beside the arc's
+   upper corners and outside the ring. Sized in screen units. */
+// Parked tyres viewBox matches the ring. Drive frames the full car plus the psi
+// columns, centred in the space above the lead panel, as large as that frame allows.
+const TYRES_VB_PARK = '0 -60 460 630';
+const TYRES_CAR = { cx: 230, cy: 255, left: 110, right: 350, top: 48, bottom: 455 };
+function tyresTextWidth(node) {
+  if (!node) return 0;
+  let w = 0;
+  const spans = node.querySelectorAll ? node.querySelectorAll('tspan') : [];
+  if (spans.length) {
+    for (const s of spans) w += s.getComputedTextLength ? s.getComputedTextLength() : 0;
+  }
+  if (!w && node.getComputedTextLength) w = node.getComputedTextLength();
+  return w;
+}
+function tyresLabelWidth() {
+  let w = 0;
+  for (const r of Object.values(T.wheels)) {
+    if (!r) continue;
+    w = Math.max(w, tyresTextWidth(r.p), tyresTextWidth(r.t), tyresTextWidth(r.b));
+  }
+  return w > 20 ? w + 6 : 96;
+}
+function fitTyres() {
+  const svg = $('tyres'), root = $('root'), wrap = $('tyresWrap');
+  if (!svg || !root) return;
+  const parked = root.classList.contains('parked') || root.classList.contains('charging');
+  // End-anchor the left column and start-anchor the right so the text grows away
+  // from the body. Gap is tyres-SVG units from the body/mirrors to the nearest glyph.
+  const textW = tyresLabelWidth();
+  const want = parked ? 16 : 28;
+  let leftX = TYRES_CAR.left - want, rightX = TYRES_CAR.right + want;
+  if (parked) {
+    // The parked viewBox stays 0–460 so the ring typography does not shrink.
+    // Pull the columns in together if the full psi string would clip the SVG edge.
+    const inset = 6;
+    const minL = inset + textW, maxR = 460 - inset - textW;
+    leftX = Math.max(leftX, minL);
+    rightX = Math.min(rightX, maxR);
+    const g = Math.max(0, Math.min(TYRES_CAR.left - leftX, rightX - TYRES_CAR.right));
+    leftX = TYRES_CAR.left - g;
+    rightX = TYRES_CAR.right + g;
+  }
+  for (const w of Object.keys(T.wheels)) {
+    const r = T.wheels[w];
+    if (!r || !r.g) continue;
+    r.g.setAttribute('transform', `translate(${w[1] === 'L' ? leftX : rightX} ${r.y})`);
+  }
+  if (parked) {
+    svg.setAttribute('viewBox', TYRES_VB_PARK);
+  } else {
+    const box = wrap ? wrap.getBoundingClientRect() : { width: 0, height: 0 };
+    // Roof sits on the tyresWrap top (same line as the left panel and signs).
+    // Extra room hangs below so the car can stay as large as the width allows.
+    const contentL = leftX - textW, contentR = rightX + textW;
+    const contentT = TYRES_CAR.top, contentB = TYRES_CAR.bottom + 16;
+    const contentW = contentR - contentL, contentH = contentB - contentT;
+    const ccx = (contentL + contentR) / 2;
+    let vbW = contentW, vbH = contentH;
+    if (box.width > 2 && box.height > 2) {
+      const aspect = box.width / box.height;
+      if (aspect > contentW / contentH) vbW = contentH * aspect;
+      else vbH = contentW / aspect;
+    }
+    const vbX = ccx - vbW / 2, vbY = contentT;
+    svg.setAttribute('viewBox', `${vbX.toFixed(1)} ${vbY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}`);
+  }
+  if (window.car3d && typeof window.car3d.refit === 'function') window.car3d.refit();
+}
+
+function clearDetailLeftLayout() {
+  const left = $('leftWrap'), slot = $('speedoSlot'), main = $('main');
+  if (main) main.style.gap = '';
+  if (left) { left.style.flex = ''; left.style.marginRight = ''; left.style.width = ''; }
+  if (slot) { slot.style.flex = ''; slot.style.marginRight = ''; }
+}
+
+// Stretch the detailed left tiles and their contents across the column width.
+function fitDetailLeft() {
+  const svg = $('left');
+  if (!svg || !P.tiles || !P.body) return;
+  const box = svg.getBoundingClientRect();
+  if (box.width < 2 || box.height < 2) return;
+  const vbW = 880 * box.width / box.height;
+  const sx = vbW / 440;
+  svg.setAttribute('viewBox', `0 0 ${vbW.toFixed(2)} 880`);
+  svg.setAttribute('preserveAspectRatio', 'xMinYMin meet');
+  for (const t of P.tiles) t.setAttribute('width', vbW.toFixed(2));
+  P.leftSx = sx;
+  const skip = new Set([P.regen, P.drive, P.socFill]);
+  const walk = (el) => {
+    for (const n of el.children) {
+      if (skip.has(n)) continue;
+      const tag = n.tagName;
+      if (tag === 'rect') {
+        if (n.dataset.ox == null) {
+          n.dataset.ox = n.getAttribute('x') || 0;
+          n.dataset.ow = n.getAttribute('width') || 0;
+        }
+        n.setAttribute('x', (Number(n.dataset.ox) * sx).toFixed(2));
+        n.setAttribute('width', (Number(n.dataset.ow) * sx).toFixed(2));
+      } else if (tag === 'text') {
+        if (n.dataset.ox == null) n.dataset.ox = n.getAttribute('x') || 0;
+        n.setAttribute('x', (Number(n.dataset.ox) * sx).toFixed(2));
+      }
+      if (n.children.length) walk(n);
+    }
+  };
+  walk(P.body);
+  if (P.soc != null) {
+    P.socFill.setAttribute('x', (40 * sx).toFixed(1));
+    P.socFill.setAttribute('width', (P.soc * 3.6 * sx).toFixed(1));
+  }
+  if (P.powerV != null) {
+    const regenW = Math.max(0, -P.powerV) * 1.8;
+    P.drive.setAttribute('x', (220 * sx).toFixed(1));
+    P.drive.setAttribute('width', (Math.max(0, P.powerV) * 1.8 * sx).toFixed(1));
+    P.regen.setAttribute('x', ((220 - regenW) * sx).toFixed(1));
+    P.regen.setAttribute('width', (regenW * sx).toFixed(1));
+  }
+  placePowerBar();
+}
+
+// Grow the detailed left column until it meets the stop / traffic-light mark,
+// leaving the same gap as the speed-limit sign has to the tyres column.
+function layoutDetailLeft() {
+  const root = $('root'), left = $('leftWrap'), right = $('right');
+  clearDetailLeftLayout();
+  if (!root || !left || !right) return;
+  if (root.classList.contains('parked') || root.classList.contains('charging') || View.large) return;
+  if (!S.limit || !S.sign || !S.light) { fitDetailLeft(); return; }
+  const limitBox = S.limit.getBoundingClientRect();
+  const rightBox = right.getBoundingClientRect();
+  const leftBox = left.getBoundingClientRect();
+  const signBox = S.sign.getBoundingClientRect();
+  const lightBox = S.light.getBoundingClientRect();
+  if (limitBox.width < 2 || rightBox.width < 2 || leftBox.width < 2) { fitDetailLeft(); return; }
+  const gap = rightBox.left - limitBox.right;
+  if (!(gap >= 0)) { fitDetailLeft(); return; }
+  const markLeft = Math.min(
+    signBox.width > 1 ? signBox.left : Infinity,
+    lightBox.width > 1 ? lightBox.left : Infinity
+  );
+  if (!isFinite(markLeft)) { fitDetailLeft(); return; }
+  const extra = markLeft - gap - leftBox.right;
+  if (Math.abs(extra) > 0.5) {
+    left.style.flex = `0 0 ${(leftBox.width + extra).toFixed(2)}px`;
+    left.style.marginRight = `${(-extra).toFixed(2)}px`;
+  }
+  fitDetailLeft();
+}
+
+// Painted glyph ink of an SVG text / tspan, not its em box (same method as the badge).
+function glyphInk(el, sample) {
+  if (!el) return null;
+  const rect = el.getBoundingClientRect();
+  const ctx = glyphInk.ctx || (glyphInk.ctx = document.createElement('canvas').getContext('2d'));
+  ctx.font = "600 100px Inter, sans-serif";
+  const m = ctx.measureText(sample || el.textContent || '0');
+  const em = m.fontBoundingBoxAscent + m.fontBoundingBoxDescent;
+  if (!em || rect.height < 1) return rect.height < 1 ? null : { top: rect.top, bottom: rect.bottom };
+  const base = rect.top + rect.height * (m.fontBoundingBoxAscent / em);
+  return {
+    top: base - rect.height * (m.actualBoundingBoxAscent / em),
+    bottom: base + rect.height * (m.actualBoundingBoxDescent / em)
+  };
+}
+
+// Center the detailed POWER bar between the kW value ink and the torque / limit row ink.
+function placePowerBar() {
+  const svg = $('left');
+  if (!svg || !P.barTrack || !P.needle) return;
+  const box = svg.getBoundingClientRect();
+  if (box.height < 2) return;
+  const kwEl = $('pKw');
+  const kw = glyphInk(kwEl, (kwEl && kwEl.textContent) || '0');
+  let rowTop = Infinity;
+  const rowEls = [P.regenMax, P.driveMax, ...(P.torque ? P.torque.childNodes : [])];
+  for (const el of rowEls) {
+    const t = (el.textContent || '').trim();
+    if (!t) continue;
+    const g = glyphInk(el, t);
+    if (g && g.top < rowTop) rowTop = g.top;
+  }
+  if (!kw || !isFinite(rowTop)) return;
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return;
+  const inv = ctm.inverse();
+  const toSvgY = (cssY) => {
+    const pt = svg.createSVGPoint();
+    pt.x = box.left + box.width / 2;
+    pt.y = cssY;
+    return pt.matrixTransform(inv).y;
+  };
+  const mid = toSvgY((kw.bottom + rowTop) / 2);
+  const barH = 18, needleH = 34;
+  // Bar centre at the mid-point; the needle stays centred on the bar.
+  let barY = mid - barH / 2;
+  let needleY = mid - needleH / 2;
+  const pad = 1;
+  const kwBot = toSvgY(kw.bottom), rowT = toSvgY(rowTop);
+  if (needleY < kwBot + pad) {
+    const d = kwBot + pad - needleY;
+    barY += d; needleY += d;
+  }
+  if (needleY + needleH > rowT - pad) {
+    const d = (needleY + needleH) - (rowT - pad);
+    barY -= d; needleY -= d;
+  }
+  P.barTrack.setAttribute('y', barY.toFixed(1));
+  P.regen.setAttribute('y', barY.toFixed(1));
+  P.drive.setAttribute('y', barY.toFixed(1));
+  P.needle.setAttribute('y', needleY.toFixed(1));
+}
+
+function placeDriveMarks() {
+  const marks = $('driveMarks');
+  const speedo = $('speedo');
+  const box = speedo.getBoundingClientRect();
+  if (!marks || box.width < 2) { placePowerBar(); fitTyres(); return; }
+  fitDrivePanels();
+  const u = innerHeight / 1080;
+  marks.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
+  const pt = speedo.createSVGPoint();
+  pt.x = 410; pt.y = 390;
+  const c = pt.matrixTransform(speedo.getScreenCTM());
+  const R = 340 * box.width / 820;
+  const ks = u;
+  const panelTop = $('leftWrap').getBoundingClientRect().top || (36 + 136) * u;
+  const signW = 116 * ks, signH = 150 * ks;
+  const sy = panelTop + signH / 2;
+  let ringX = c.x;
+  for (let y = panelTop; y <= panelTop + signH; y += 2) {
+    const dy = y - c.y;
+    if (Math.abs(dy) < R) ringX = Math.max(ringX, c.x + Math.sqrt(R * R - dy * dy));
+  }
+  const sx = ringX + 6 + signW / 2;
+  S.limit.setAttribute('transform', `translate(${sx.toFixed(1)} ${sy.toFixed(1)}) scale(${ks.toFixed(3)})`);
+  const lightH = 156 * ks;
+  const ly = panelTop + lightH / 2;
+  const lx = c.x - (sx - c.x);
+  S.light.setAttribute('transform', `translate(${lx.toFixed(1)} ${ly.toFixed(1)}) scale(${ks.toFixed(3)})`);
+  // Stop octagon vertices sit at 22.5°, so the top flat is 48·cos(π/8) plus the stroke.
+  const stopR = (48 * Math.cos(Math.PI / 8) + 2) * ks;
+  const signY = panelTop + stopR;
+  S.sign.setAttribute('transform', `translate(${lx.toFixed(1)} ${signY.toFixed(1)}) scale(${ks.toFixed(3)})`);
+  // Same val / unit pair as parked: 52u number, 30u unit. Clear the mark by 10u.
+  const numSize = 52 * u, unitSize = 30 * u, gap = 10 * u;
+  S.stop.firstChild.setAttribute('font-size', numSize);
+  S.stop.lastChild.setAttribute('font-size', unitSize);
+  // Sit the distance under the visible mark (the octagon is shorter than the light).
+  const signOn = Number(S.sign.getAttribute('opacity') || 0) > 0;
+  const lightOn = Number(S.light.getAttribute('opacity') || 0) > 0;
+  const markBottom = (lightOn || signOn)
+    ? Math.max(lightOn ? ly + lightH / 2 : -Infinity, signOn ? signY + stopR : -Infinity)
+    : ly + lightH / 2;
+  const yUnder = markBottom + numSize / 2 + gap;
+  // Settle the left column before measuring the gutter for the label.
+  layoutDetailLeft();
+  // The stop-sign label already clears the ring when centered underneath. The
+  // light is taller, so that same placement hits the ring; keep the size and
+  // sit the text in the gutter between the light and the dial, as low as it
+  // can stay with a visible gap.
+  if (lightOn) {
+    // 6 CSS px to the ring outer edge is a visible gap (the stop-sign case is ~4).
+    // Sit as close to the light as needed to earn that gap.
+    const minRing = Math.max(6, 18 * u);
+    const minSide = Math.max(2, 6 * u);
+    const bb = S.stop.getBBox();
+    const lw = bb.width || (80 * u), lh = bb.height || numSize;
+    const leftPanel = $('leftWrap').getBoundingClientRect().right;
+    const lightBox = S.light.getBoundingClientRect();
+    const clears = (cx, cy) => {
+      const l = cx - lw / 2, rgt = cx + lw / 2, t = cy - lh / 2, b = cy + lh / 2;
+      if (l < leftPanel + minSide - 0.5) return false;
+      if (t < lightBox.bottom && b > lightBox.top &&
+          !(rgt <= lightBox.left - minSide + 0.5 || l >= lightBox.right + minSide - 0.5)) return false;
+      const px = Math.max(l, Math.min(rgt, c.x));
+      const py = Math.max(t, Math.min(b, c.y));
+      return Math.hypot(px - c.x, py - c.y) - R >= minRing - 0.5;
+    };
+    let x = lx, y = yUnder;
+    if (!clears(x, y)) {
+      const maxShift = (lx - lw / 2) - (leftPanel + minSide);
+      let placed = false;
+      for (let sh = 0.5; sh <= maxShift + 0.1; sh += 0.5) {
+        if (clears(lx - sh, yUnder)) { x = lx - sh; placed = true; break; }
+      }
+      if (!placed) {
+        const xRight = lightBox.right + minSide + lw / 2;
+        const yMin = panelTop + lh / 2;
+        for (let cy = yUnder; cy >= yMin - 0.1; cy -= 0.5) {
+          if (clears(xRight, cy)) { x = xRight; y = cy; placed = true; break; }
+        }
+        if (!placed) {
+          // Pull closer to the light (down to a 1 u sliver) to win ring gap.
+          for (let g = minSide; g >= 1; g -= 0.5) {
+            const cx = lightBox.right + g + lw / 2;
+            if (clears(cx, yMin)) { x = cx; y = yMin; placed = true; break; }
+          }
+        }
+        if (!placed) { x = xRight; y = yMin; }
+      }
+    }
+    S.stop.setAttribute('x', x.toFixed(1));
+    S.stop.setAttribute('y', y.toFixed(1));
+  } else {
+    S.stop.setAttribute('x', lx.toFixed(1));
+    S.stop.setAttribute('y', yUnder.toFixed(1));
+  }
+  placePowerBar();
+  fitTyres();
+}
+
+// placeDriveMarks measures the page (a forced layout), searches for the stop-distance spot and refits the tyres and the
+// 3D car. Run it only when something that moves those changed: the window, the mode or size, which mark shows, the
+// fonts, or the shape of a label. Digits are tabular, so a reading that keeps its shape keeps its width and ink.
+const shape = (s) => String(s || '').replace(/\d/g, '0');
+let layoutSig = '';
+function relayout(force) {
+  const sig = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', $('root').className, $('leftWrap').className,
+    S.sign.getAttribute('opacity'), S.light.getAttribute('opacity'), S.allWay.getAttribute('opacity'),
+    shape(S.stop.textContent), shape($('pKw').textContent), shape(P.regenMax.textContent), shape(P.driveMax.textContent),
+    shape(P.torque.textContent), ...Object.values(T.wheels).map((r) => shape(r.g.textContent))].join('|');
+  if (!force && sig === layoutSig) return;
+  layoutSig = sig;
+  placeDriveMarks();
+}
+
+/* ── Size. "Aa" switches between the detailed layout and the large one; the choice is kept.
+      Large: tap the left side for its detail, tap again to return. The right side is one panel. ── */
+const View = { large: false, leftDetail: false };
+function store(key, value) { try { localStorage.setItem(key, value); } catch (_) {} }
+function stored(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
+function applyView() {
+  const large = View.large;
+  $('root').classList.toggle('large', large);
+  $('leftWrap').classList.toggle('detail', View.leftDetail);
+  // Speedometer: larger dial numbers, gear row, set speed, engagement badge, limit sign and stop distance.
+  for (const t of S.dial) t.setAttribute('font-size', large ? 42 : 34);
+  S.gearRow.setAttribute('transform', `translate(0 248) scale(${large ? 1.28 : 1})`);
+  // The set-speed pill sits between the dial's 0 and its top, above the gear row.
+  S.set.setAttribute('transform', large ? 'translate(0 158) scale(1.02)' : 'translate(0 164)');
+  relayout(true);
+}
+(function initView() {
+  const size = stored('sportSize');
+  // No choice made yet: large on a phone-sized screen, detailed on a tablet.
+  View.large = size ? size === 'large' : Math.min(window.innerWidth, window.innerHeight) < 500;
+  View.leftDetail = View.large && stored('sportLeft') === 'detail';
+  applyView();
+  $('sizeBtn').addEventListener('click', () => {
+    View.large = !View.large;
+    View.leftDetail = false;
+    store('sportSize', View.large ? 'large' : 'detail');
+    store('sportLeft', 'big');
+    applyView();
+  });
+  window.addEventListener('resize', () => {
+    if (!$('root').classList.contains('parked') && !$('root').classList.contains('charging')) relayout(true);
+  });
+  // Inter arriving changes every measured width and ink.
+  if (document.fonts) document.fonts.ready.then(() => relayout(true));
+  $('leftWrap').addEventListener('click', () => {
+    if (!View.large || Mode.now !== 'drive') return;
+    View.leftDetail = !View.leftDetail;
+    store('sportLeft', View.leftDetail ? 'detail' : 'big');
+    applyView();
+  });
+})();
+
+/* ── Modes: drive; parked in P; charging (BMS_uiChargeStatus 3) ── */
+const WHEELS = ['FL', 'FR', 'RL', 'RR'];
+const Mode = { now: '', ready: false };
+function json(key) { try { return JSON.parse(stored(key)); } catch (_) { return null; } }
+let Trip = json('sportTrip'), Park = json('sportPark'), Sess = json('sportCharge'), Last = json('sportLast');
+if (Trip && Trip.eng == null) Trip.eng = 0;
+if (Park && Park.odo === undefined) Park = null;  // an older record without its odometer cannot be checked for a drive since
+const psi = (c, w) => num(c['tpmsPressure' + w], -1) * 14.5038;  // < 0: not reported
+// Units: the app sends the odometer in miles and pack / coolant / cabin / outside temperatures in °F when isImperial;
+// egoSpeed, accSetSpeed and the speed limit are in the display unit. Rated range, tyre temperatures and distances
+// (lead, stop line) stay metric. Trip, park and last-trip records keep kilometres so a unit switch does not skew them.
+const odoKm = (c) => num(c.odometer, 0) / (c.isImperial ? 0.621371 : 1);
+const toC = (t, imperial) => (imperial ? (t - 32) / 1.8 : t);
+const fmtDur = (ms) => { const m = Math.floor(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+// Clock: the phone's own local time. The app sends localSeconds (seconds since midnight on the phone's clock) with the
+// epoch currentTime; their difference is the phone's zone offset, so the dash does not depend on the WebView's zone.
+let phoneOffset = null;  // ms to add to an epoch time to get the phone's local time, or null until the app sends it
+const pad2 = (n) => String(n).padStart(2, '0');
+function syncPhoneClock(c) {
+  const ls = num(c.localSeconds, -1), now = num(c.currentTime, 0);
+  if (ls < 0 || !(now > 0)) return;
+  const d = ls * 1000 - (now % 86400000);
+  phoneOffset = ((d + 43200000) % 86400000 + 86400000) % 86400000 - 43200000;  // the nearest offset, within 12 h
+}
+function hhmm(ms) {
+  if (phoneOffset == null) { const t = new Date(ms); return pad2(t.getHours()) + ':' + pad2(t.getMinutes()); }
+  const t = new Date(ms + phoneOffset);
+  return pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes());
+}
+const fmtClock = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+
+// Parked: P, or no valid gear (0 INVALID, 7 SNA, or DI_systemStatus not received yet) while standing still.
+function isParked(c) {
+  const g = num(c.gear, 0);
+  return g === 1 || ((g < 2 || g > 4) && num(c.egoSpeed, 0) < 1);
+}
+
+// LAST TRIP: distance and energy from the odometer and the pack's own count. A trip that ended while the page was
+// closed ends at its last save if the car has not moved since; if it has, the time is unknown (no time or average).
+function finishTrip(c, now) {
+  const km = odoKm(c) - Trip.odo;
+  if (!(Trip.odo > 0) || km <= 0.1) return;
+  const atSave = Trip.lastOdo > 0 && Math.abs(odoKm(c) - Trip.lastOdo) <= 0.5;
+  const ms = !Trip.cold ? now - Trip.t0 : atSave && Trip.last > Trip.t0 ? Trip.last - Trip.t0 : null;
+  const nom = Trip.cold && atSave && Trip.lastNom > 0 ? Trip.lastNom : num(c.nominalEnergyRemaining, 0);
+  Last = { km, ms, kwh: Trip.nom - nom };
+  store('sportLast', JSON.stringify(Last));
+}
+
+// Records from the app, cached by their JSON text; null when the app does not send them (iOS, an older app).
+let recText = '', recObj = null;
+function nativeRecords(c) {
+  const t = c.sportRecords;
+  if (typeof t !== 'string' || !t) return null;
+  if (t !== recText) { try { recObj = JSON.parse(t); recText = t; } catch (_) { return null; } }
+  return recObj && recObj.v === 1 ? recObj : null;
+}
+
+function updateMode(c, soc, rangeKm) {
+  const mode = num(c.chargeStatus, 0) === 3 ? 'charging' : isParked(c) ? 'parked' : 'drive';
+  const now = Date.now();
+  // The app keeps the trip, park and last-trip records itself (getSportRecords, Android): use them, so they are right
+  // even for what happened while the dash was closed. The charge session stays the page's own.
+  const rec = nativeRecords(c);
+  if (rec) {
+    Trip = rec.trip; Park = rec.park; Last = rec.last;
+    Mode.ready = true; Mode.at = now;
+    if (mode === 'charging' && num(c.fullPackEnergy, 0) > 0 && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues
+      Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
+  } else {
+    // A trip whose odometer went backwards, or further than 300 km/h since it started, began on another car's
+    // odometer (the demo's, kept in storage or still on screen when the DashKit connected): start a new one.
+    if (Trip && Trip.odo && odoKm(c) > 0) {
+      const km = odoKm(c) - Trip.odo;
+      if (km < -0.5 || km > (now - Trip.t0) / 3600000 * 300 + 1) Trip = null;
+    }
+    // A real frame with the pack's energy in it: page load or a change.
+    if (c.chargeStatus !== undefined && num(c.fullPackEnergy, 0) > 0 && (!Mode.ready || mode !== Mode.now)) {
+      const load = !Mode.ready;
+      Mode.ready = true;
+      // A trip ends when the drive does. On page load a stored trip goes on only while still driving and saved in the last
+      // 10 min (a swipe rebuilds the page); otherwise it ended while the page was closed, and still becomes LAST TRIP.
+      if (Trip && (load ? mode !== 'drive' || now - Trip.last > 600000 : Mode.now === 'drive')) { Trip.done = true; Trip.cold = load; }
+      // A new park or charge starts on a change; on page load the stored one goes on.
+      if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
+      if (mode === 'charging' && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues the session
+        Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
+    }
+    // The stored park goes on across a page load only if the car has not moved since: the dash may have been closed (or
+    // another dashboard shown) for a whole drive. The odometer can arrive after the first frame; take it then.
+    if (mode === 'parked' && Park && Mode.ready && odoKm(c) > 0) {
+      if (!Park.odo) { Park.odo = odoKm(c); store('sportPark', JSON.stringify(Park)); }
+      else if (Math.abs(odoKm(c) - Park.odo) > 0.5) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
+    }
+    // The odometer can arrive after the first frame: an ended trip is recorded once it is in.
+    if (Trip && Trip.done && odoKm(c) > 0) { finishTrip(c, now); Trip = null; store('sportTrip', ''); }
+    if (mode === 'drive' && !Trip && odoKm(c) > 0 && num(c.fullPackEnergy, 0) > 0)
+      Trip = { t0: now, odo: odoKm(c), nom: num(c.nominalEnergyRemaining, 0), p: null, last: 0, mov: 0, eng: 0 };
+    // Seconds moving, and of those with the car driving itself: openpilot while a comma is connected, else Tesla's own
+    // TACC, Autosteer or FSD (DAS_autopilotState does not tell Autosteer and FSD apart).
+    if (mode === 'drive' && Trip && !Trip.done) {
+      const dt = Mode.at ? clamp((now - Mode.at) / 1000, 0, 1) : 0;
+      const on = c.commaConnected ? c.selfdriveActive : c.autosteerActive || c.adasOn;
+      if (num(c.egoSpeed, 0) > 1) { Trip.mov = (Trip.mov || 0) + dt; if (on) Trip.eng = (Trip.eng || 0) + dt; }
+    }
+    Mode.at = now;
+    if (mode === 'drive' && Trip && !Trip.p && WHEELS.every((w) => psi(c, w) > 0))
+      Trip.p = Object.fromEntries(WHEELS.map((w) => [w, psi(c, w)]));
+    if (mode === 'drive' && Trip && !Trip.done && now - Trip.last > 30000) {
+      Object.assign(Trip, { last: now, lastOdo: odoKm(c), lastNom: num(c.nominalEnergyRemaining, 0) });
+      store('sportTrip', JSON.stringify(Trip));
+    }
+  }
+  if (mode === Mode.now) return;
+  Mode.now = mode;
+  $('root').classList.toggle('parked', mode === 'parked');
+  $('root').classList.toggle('charging', mode === 'charging');
+  requestAnimationFrame(() => { window.dispatchEvent(new Event('resize')); relayout(); });  // the 3D car refits; the sign follows the panels
+}
+
+// Per wheel: change since the trip started (psi), a slow leak (lower than the others' change: warm-up raises all
+// four together) and heat (sensor air temperature). 0 fine, 1 watch, 2 warning.
+function tyreState(c) {
+  const d = {}, out = {};
+  for (const w of WHEELS) d[w] = Trip && Trip.p && psi(c, w) > 0 ? psi(c, w) - Trip.p[w] : null;
+  for (const w of WHEELS) {
+    const others = WHEELS.filter((o) => o !== w && d[o] !== null);
+    const rel = d[w] === null || !others.length ? 0 : d[w] - others.reduce((a, o) => a + d[o], 0) / others.length;
+    const t = num(c['tpmsTemp' + w], -100);
+    out[w] = { d: d[w], low: rel <= -4 ? 2 : rel <= -2.5 ? 1 : 0, hot: t >= 70 ? 2 : t >= 55 ? 1 : 0 };
+  }
+  return out;
+}
+const battColor = (v) => (v < 2.6 ? RED : v < 2.75 ? AMBER : SUB);
+
+// Blind spot (0 none, 1 car there, 2 urgent: signalling toward it; 3 not available). Autopilot's warning flickers: a
+// level 1 shows once it has lasted 0.3 s and a drop-out under 0.3 s is bridged; level 2 shows at once.
+const BS = { L: { v: 0, t: 0, on: 0, near: 0 }, R: { v: 0, t: 0, on: 0, near: 0 } };
+function blindSpot(side, v) {
+  const b = BS[side], now = performance.now();
+  if (v === 3) v = 0;
+  if (v !== b.v) { b.v = v; b.t = now; }
+  if (v === 2 || (v === 1 && (b.on || now - b.t >= 300)) || (v === 0 && now - b.t >= 300)) b.on = v;
+  return b.on;
+}
+
+// Drive: Autopilot's lead car (time gap at our speed, distance, closing speed), the closest cars in the next lanes,
+// and the trip so far.
+let effNow = NaN;  // instant Wh per km (or mi), smoothed over about a second
+function renderDrive(c, imperial) {
+  const d = num(c.leadDist, 0), v = num(c.egoSpeed, 0) / (imperial ? 2.236936 : 3.6), rel = num(c.leadRelSpeed, 0) * 3.6;
+  const gap = d > 0 && v > 1 ? d / v : 0, mi = imperial ? 0.621371 : 1;
+  setText($('lGap'), gap ? gap.toFixed(1) : '--');
+  const gapColor = !gap ? DIM : gap < 1 ? RED : gap < 1.5 ? AMBER : GREEN;
+  $('lGap').style.color = gapColor;
+  setText($('lDist'), d > 0 ? Math.round(imperial ? d * 3.28084 : d) + (imperial ? ' ft' : ' m') : 'No lead car');
+  // Next lanes: a car Autopilot last saw within 8 m stays "beside" for 3 s, as it drops out of DAS_carLog (ahead only,
+  // about once a second) before the blind spot warning picks it up.
+  const now = performance.now();
+  const lane = (side, x) => {
+    if (x > 0 && x < 8) BS[side].near = now + 3000;
+    return BS[side].on || now < BS[side].near ? 'beside' : x > 0 ? Math.round(imperial ? x * 3.28084 : x) + (imperial ? ' ft' : ' m') : '–';
+  };
+  const ll = lane('L', num(c.leadLeftDist, 0)), lr = lane('R', num(c.leadRightDist, 0));
+  setText($('lLanes'), ll !== '–' || lr !== '–' ? 'left ' + ll + ' · right ' + lr : '');
+  setText($('lRel'), d > 0 && Math.abs(rel) >= 1 ? (rel < 0 ? 'closing ' : 'pulling away ') + Math.round(Math.abs(rel) * mi) + (imperial ? ' mph' : ' km/h') : '');
+  // Large panel: the time gap while moving, else the distance; the other value and closing speed below.
+  const dist = d > 0 ? Math.round(imperial ? d * 3.28084 : d) + (imperial ? ' ft' : ' m') : '';
+  setText(B.lead.firstChild, gap ? gap.toFixed(1) : d > 0 ? dist.split(' ')[0] : '--');
+  B.lead.firstChild.setAttribute('fill', gap ? gapColor : d > 0 ? TEXT : DIM);
+  setText(B.lead.lastChild, gap ? ' s' : d > 0 ? ' ' + dist.split(' ')[1] : '');
+  setText(B.leadSub.firstChild, gap ? dist : d > 0 ? '' : 'No lead car');
+  B.leadSub.firstChild.setAttribute('fill', d > 0 ? TEXT : DIM);
+  setText(B.leadSub.lastChild, $('lRel').textContent ? (gap ? '  ·  ' : '') + $('lRel').textContent : '');
+  // Trip: the odometer reads 0 until its frame arrives; ignore that instead of counting back to 0.
+  const odo = odoKm(c);
+  const km = Trip && Trip.odo && odo > 0 ? Math.max(0, odo - Trip.odo) : 0, ms = Trip && Trip.t0 ? Date.now() - Trip.t0 : 0;
+  setText($('dKm'), (km * mi).toFixed(1));
+  setText($('dUnitT'), imperial ? ' mi · ' : ' km · ');
+  setText($('dTime'), fmtDur(ms));  // the time is the same size and colour as the distance
+  // Share of moving time openpilot (or without a comma TACC / Autosteer / FSD) was in control. 0% is a drive by hand.
+  setText($('dEng'), Trip && Trip.mov > 10 ? String(Math.round((Trip.eng || 0) / Trip.mov * 100)) : '--');
+  setText($('dEff'), km > 0.5 ? String(Math.round((Trip.nom - num(c.nominalEnergyRemaining, 0)) * 1000 / (km * mi))) : '--');
+  setText($('dEffU'), imperial ? ' Wh/mi' : ' Wh/km');
+  const pw = num(c.packCurrent, 0) * num(c.packVoltage, 0), spd = num(c.egoSpeed, 0);
+  effNow = spd > 10 ? (isNaN(effNow) ? pw / spd : effNow + (pw / spd - effNow) * 0.05) : NaN;
+  setText($('dEffNow'), isNaN(effNow) ? '' : ' · now ' + String(Math.round(effNow)).replace('-', '−'));
+  setText($('dAvg'), Trip && Trip.mov > 10 && ms > 0 ? String(Math.round(km * mi / (ms / 3600000))) : '--');
+  setText($('dAvgU'), imperial ? ' mph' : ' km/h');
+  const cab = num(c.cabinTemp, 0), out = num(c.outsideTemp, 0);
+  setText($('dCab'), (cab ? Math.round(cab) + '°' : '--') + (out ? ' · ' + Math.round(out) + '°' : ''));
+}
+
+// "−2% since 14:05". The rate per day is the bottom bar's DRAIN.
+function drainText(drain) {
+  return (drain >= 0.5 ? '−' + Math.round(drain) + '%' : 'No drain') + ' since ' + hhmm(Park.t0);
+}
+// What keeps the car awake while parked.
+function drainCauses(c) {
+  const out = [];
+  const keep = ['', 'Keep climate on', 'Dog mode on', 'Camp mode on'][num(c.hvacKeepClimateOn, 0)];
+  if (keep) out.push(keep);
+  const open = [['door', c.anyDoorOpen], ['frunk', c.frunkOpen], ['trunk', c.trunkOpen]].filter(([, v]) => num(v, 0) > 0).map(([n]) => n);
+  if (open.length) out.push(open.join(', ') + ' open');
+  return out.join(' · ');
+}
+function renderParked(c, soc, rangeKm, imperial) {
+  const dist = (km) => Math.round(imperial ? km * 0.621371 : km) + (imperial ? ' mi' : ' km');
+  setText($('kSoc'), String(Math.round(soc)));
+  $('kSocBar').style.width = soc.toFixed(1) + '%';
+  $('kSocBar').style.background = soc < 19 ? RED : GREEN;
+  $('pArc').setAttribute('stroke-dasharray', clamp(soc, 0, 100).toFixed(1) + ' 100');
+  $('pArc').setAttribute('stroke', soc < 19 ? RED : GREEN);
+  setText($('pRingSoc'), Math.round(soc) + '%');
+  // Drain since parking: amber from the current level up to where it was.
+  const drain = Park ? clamp(Park.soc - soc, 0, 100) : 0;
+  $('pDrain').setAttribute('stroke-dasharray', drain.toFixed(1) + ' 100');
+  $('pDrain').setAttribute('stroke-dashoffset', (-soc).toFixed(1));
+  $('pDrain').setAttribute('opacity', drain >= 0.5 ? 1 : 0);
+  setText($('pDrainT'), Park ? drainText(drain) : '');
+  const cause = drainCauses(c);
+  setText($('pHintT'), cause ? ' · ' + cause : '');
+  setText($('kRange'), dist(rangeKm));
+  const odo = num(c.odometer, 0);
+  setText($('pOdo'), odo > 0 ? String(Math.round(odo)) : '--');  // already in the display unit
+  setText($('pOdoU'), imperial ? ' mi' : ' km');
+  const parkedH = Park ? (Date.now() - Park.t0) / 3600000 : 0;
+  setText($('pRate'), parkedH >= 1 && drain >= 1 ? (drain / parkedH * 24).toFixed(1) : '--');
+  if (typeof c.lvPower === 'number' && isFinite(c.lvPower)) setText($('pLvW'), String(Math.round(c.lvPower * 1000)));
+  else setText($('pLvW'), '--');
+  const pre = num(c.dashkitPreheat, -1), packHeat = num(c.batteryHeatPower, -1);
+  const heatOn = pre > 0 || packHeat > 0;
+  setText($('pHeat'), pre < 0 && packHeat < 0 ? '--' : heatOn ? (pre > 0 ? 'On' : 'Heating') : 'Off');
+  $('pHeat').style.color = heatOn ? AMBER : TEXT;
+  setText($('pClock'), hhmm(Date.now()));
+  if (Park) {
+    setText($('kSince'), fmtDur(Date.now() - Park.t0));
+    setText($('kLost'), Math.max(0, Math.round(Park.soc - soc)) + ' % · ' + dist(Math.max(0, Park.range - rangeKm)));
+  }
+  const lv = num(c.lvVoltage, 0);
+  setText($('kLv'), lv > 0 ? lv.toFixed(1) + ' V' : '--');
+  $('kLv').style.color = lv > 0 && lv < 12.2 ? (lv < 11.8 ? RED : AMBER) : TEXT;
+  const bat = WHEELS.map((w) => num(c['tpmsBatt' + w], -1)).filter((v) => v >= 0);
+  const lo = Math.min(...bat), hi = Math.max(...bat);
+  setText($('kTpms'), bat.length ? (lo === hi ? lo.toFixed(2) : lo.toFixed(2) + '–' + hi.toFixed(2)) + ' V' : '--');
+  $('kTpms').style.color = bat.length && lo < 2.75 ? battColor(lo) : GREEN;
+  const cab = num(c.cabinTemp, 0), out = num(c.outsideTemp, 0);
+  setText($('kCab'), cab ? Math.round(cab) + '°' : '--');
+  setText($('kOut'), out ? '  ' + Math.round(out) + '°' : '');
+  setText($('kClim'), (num(c.hvacPowerState, 0) > 0 ? 'Climate on' : 'Climate off') + (num(c.cabinHumidity, 0) > 0 ? ' · humidity ' + Math.round(c.cabinHumidity) + '%' : ''));
+  if (Last) {
+    const mi = imperial ? 0.621371 : 1, h = Last.ms > 0 ? Last.ms / 3600000 : 0;
+    setText($('tKm'), (Last.km * mi).toFixed(1));
+    setText($('tKmU'), imperial ? ' mi' : ' km');
+    setText($('tTime'), Last.ms > 0 ? fmtDur(Last.ms) : '--');
+    setText($('tKwh'), Last.kwh.toFixed(1) + ' kWh');
+    setText($('tEff'), Math.round(Last.kwh * 1000 / (Last.km * mi)) + (imperial ? ' Wh/mi' : ' Wh/km'));
+    setText($('tAvg'), h > 0 ? Math.round(Last.km * mi / h) + (imperial ? ' mph' : ' km/h') : '--');
+  }
+  // Battery health at rest: the spread between the lowest and highest cell; pack and coolant temperatures.
+  const vMin = num(c.cellVoltMin, 0), vMax = num(c.cellVoltMax, 0), spread = Math.round((vMax - vMin) * 1000);
+  const lvl = !(vMin > 0) ? -1 : spread > 60 ? 2 : spread > 30 ? 1 : 0;
+  setText($('hState'), ['--', 'Normal', 'Watch', 'Check'][lvl + 1]);
+  $('hState').style.color = [SUB, GREEN, AMBER, RED][lvl + 1];
+  setText($('hSpread'), lvl < 0 ? '--' : spread + ' mV');
+  const tmin = num(c.packTMin, 0), tmax = num(c.packTMax, 0), cool = num(c.coolantBatIn, 0);
+  setText($('hTemps'), (tmax ? Math.round(tmin) + '–' + Math.round(tmax) + '°' : '--') + ' · ' + (cool ? Math.round(cool) + '°' : '--'));
+}
+
+function drawCurve() {
+  const pts = Sess ? Sess.pts : [];
+  const end = Math.max(60, pts.length ? pts[pts.length - 1][0] : 0);
+  const top = Math.max(60, Math.ceil(Math.max(0, ...pts.map((p) => Math.max(p[1], p[2]))) / 20) * 20);
+  const line = (i) => (pts.some((p) => p[i] > 0) ? pts.map((p) => (p[0] / end * 700).toFixed(1) + ',' + (300 - p[i] / top * 300).toFixed(1)).join(' ') : '');
+  $('lC').setAttribute('points', line(1));
+  $('lB').setAttribute('points', line(2));
+  $('lH').setAttribute('points', line(3));
+  setText($('yTop'), top + ' kW');
+  setText($('yMid'), String(top / 2));
+  const t = (x) => (end < 180 ? Math.round(x) + ' s' : Math.round(x / 60) + ' min');
+  setText($('xMid'), t(end / 2));
+  setText($('xEnd'), t(end));
+}
+
+// chargerPower flaps between a small value and 0 while the plug handshakes, before power flows. Hold the last positive
+// reading for 2 s so the pill, the From-charger line, Limited by and the ring text do not flip frame to frame.
+const CHARGER_HOLD_MS = 2000;
+const Charger = { kw: 0, at: 0 };
+let StationFlag = stored('sportStationFlag') === '1';  // this car reports the station's own limit
+function renderCharge(c, soc, rangeKm, imperial) {
+  const now = Date.now(), S2 = Sess;
+  const b = Math.max(0, -num(c.packCurrent, 0) * num(c.packVoltage, 0) / 1000), chRaw = Math.max(0, num(c.chargerPower, 0));
+  const heat = Math.max(0, num(c.batteryHeatPower, 0)), lv = Math.max(0, num(c.lvPower, 0));
+  const dt = clamp((now - S2.last) / 1000, 0, 5);
+  S2.last = now;
+  if (chRaw > 0) { Charger.kw = chRaw; Charger.at = now; }
+  const ch = chRaw > 0 ? chRaw : now - Charger.at < CHARGER_HOLD_MS ? Charger.kw : 0;  // for display only
+  S2.eb += b * dt / 3600;
+  S2.ec += (chRaw > 0 ? chRaw : b) * dt / 3600;
+  S2.peak = Math.max(S2.peak, b);
+  const sec = (now - S2.t0) / 1000, lastPt = S2.pts[S2.pts.length - 1];
+  if (!lastPt || sec - lastPt[0] >= S2.step) {
+    S2.pts.push([Math.round(sec), +chRaw.toFixed(1), +b.toFixed(1), +heat.toFixed(1)]);
+    if (S2.pts.length > 240) { S2.pts = S2.pts.filter((_, i) => i % 2 === 0); S2.step *= 2; }
+    drawCurve();
+    if (!(now - S2.saved < 10000)) { S2.saved = now; store('sportCharge', JSON.stringify(S2)); }
+  }
+  const kw = (x) => x.toFixed(1);
+  setText($('chipChg'), ch > 0 ? 'DC FAST CHARGING' : 'CHARGING');
+  // Where the charger's power goes: battery, battery heating, low-voltage system, the rest (cabin, losses).
+  const other = Math.max(0, ch - b - heat - lv);
+  setText($('gC'), ch > 0 ? kw(ch) + ' kW' : '--');
+  [['gB', 'gBb', b], ['gH', 'gHb', heat], ['gL', 'gLb', lv], ['gO', 'gOb', ch > 0 ? other : 0]].forEach(([t, bar, x]) => {
+    setText($(t), kw(x));
+    $(bar).style.flex = x.toFixed(2);
+  });
+  // Who sets the rate. chargeStationLimited: the delivered current is at the station's own limit (legacy Model Y DBC
+  // only; elsewhere always 0, so a 0 means "not limited" only on a car that has raised it before, remembered in
+  // sportStationFlag). chargeCurrentTarget: the battery's own current target (legacy Model Y only); the pack current
+  // sits on it whenever the battery sets the rate, at any power or charge level. A cold-limited Supercharger session
+  // followed it within 1 A from 156 to 133 A while the battery's "up to" (chargeLimit) said 259 kW, which is why
+  // chargeLimit is only the last guess: battery within 2 kW of it, or tapering above 80%, is Battery.
+  // Cold battery, while the battery sets the rate, from the best source the car gives:
+  //  - chargeLimitMode, the battery's own reason (legacy Model Y): 6 for the whole time the car said "Battery
+  //    Temperature Low", 7 from the second it cleared. The heater was still at 2 kW then, so heating is no test here.
+  //  - else the pack more than 3 degC under heatTargetT, the temperature the battery heats it to for charging (43 degC
+  //    with the pack at 21 while cold-limited; 39 with the pack at 41 when the limit ended);
+  //  - else (iOS, Juniper) the car heating the pack. Never a fixed cut-off: the warning was on at 21-26 degC.
+  const lim = num(c.chargeLimit, 0), target = num(c.chargeCurrentTarget, 0), amps = Math.max(0, -num(c.packCurrent, 0));
+  const heatT = num(c.heatTargetT, 0), pMin = num(c.packTMin, 0), dT = imperial ? 3 * 1.8 : 3, mode = num(c.chargeLimitMode, -1);
+  if (c.chargeStationLimited && !StationFlag) { StationFlag = true; store('sportStationFlag', '1'); }
+  const station = ch > 0 && !!c.chargeStationLimited;
+  const battSets = target > 0 ? amps >= target - Math.max(3, 0.02 * target)
+    : StationFlag ? !c.chargeStationLimited : (lim > 0 && b >= lim - 2) || soc >= 80;
+  const coldReason = mode >= 0 ? mode === 6 : heatT && pMin ? pMin < heatT - dT : heat >= 0.5;
+  const cold = !station && coldReason && (target > 0 ? battSets : true);
+  setText($('gLim'), station ? 'Charger' : cold ? 'Cold battery' : ch <= 0 ? '--' : battSets ? 'Battery' : 'Charger');
+  // What the battery takes, and the pack temperature against what the battery heats it to.
+  const pT0 = num(c.packTMin, 0), pT1 = num(c.packTMax, 0), deg = imperial ? '°F' : '°C';
+  const upTo = target > 0 ? target * num(c.packVoltage, 0) / 1000 : lim;
+  setText($('gLimSub'), [upTo > 0 ? 'Battery up to ' + Math.round(upTo) + ' kW' : '',
+    pT1 ? 'pack ' + Math.round(pT0) + '–' + Math.round(pT1) + deg + (cold && heatT > pMin ? ' → ' + Math.round(heatT) + deg : '') : '']
+    .filter(Boolean).join(' · '));
+  // Arc: dim green is where the session started, bright green what it added.
+  const buf = num(c.energyBuffer, 0);
+  const soc0 = clamp(Math.max(0, S2.nom - buf) / Math.max(0.01, num(c.fullPackEnergy, 0) - buf) * 100, 0, soc), add = soc - soc0;
+  $('rArc').setAttribute('stroke-dasharray', soc0.toFixed(1) + ' 100');
+  $('rAdd').setAttribute('stroke-dasharray', add.toFixed(1) + ' 100');
+  $('rAdd').setAttribute('stroke-dashoffset', (-soc0).toFixed(1));
+  $('rAdd').setAttribute('opacity', add >= 0.5 ? 1 : 0);
+  setText($('rKw'), String(Math.round(b)));
+  setText($('rCh'), ch > 0 ? Math.round(ch) + ' kW from the charger' : '');
+  setText($('rSoc'), Math.round(soc) + '%');
+  setText($('rTime'), add >= 0.5 ? '+' + Math.round(add) + '% in ' + fmtClock(sec) : fmtClock(sec) + ' charging');
+  // Session: energy from the change in the pack's own count, range from the car's rated range; the charger's share
+  // from the two integrated powers, so a page reload or a gap in frames does not skew it.
+  const added = Math.max(0, num(c.nominalEnergyRemaining, 0) - S2.nom), gained = rangeKm - S2.range;
+  const fromCharger = S2.eb > 0.01 ? added * S2.ec / S2.eb : added, per = imperial ? 160.934 : 100;
+  setText($('sAdd'), added.toFixed(1));
+  setText($('sRng'), (gained >= 0 ? '+' : '−') + Math.round(Math.abs(imperial ? gained * 0.621371 : gained)));
+  setText($('sRngU'), imperial ? ' mi' : ' km');
+  setText($('sPerC'), imperial ? 'PER 100 MI' : 'PER 100 KM');
+  setText($('sPer'), gained > 3 ? (fromCharger / gained * per).toFixed(1) : '--');
+  setText($('sPeak'), kw(S2.peak));
+  setText($('sTime'), fmtClock(sec));
+  const cab = num(c.cabinTemp, 0), out = num(c.outsideTemp, 0);
+  setText($('sCab'), (cab ? Math.round(cab) + '°' : '--') + (out ? ' · ' + Math.round(out) + '°' : ''));
+}
+
+/* ── Render ── */
+function setText(node, s) { if (node.textContent !== s) node.textContent = s; }
+// Same for attributes: render() runs on every message, and most attributes keep their value between messages.
+// Compared with getAttribute, so a write from the layout code is never masked.
+function setAttr(node, name, v) { const s = String(v); if (node.getAttribute(name) !== s) node.setAttribute(name, s); }
+/* ── Glide: speed and power ease toward each new reading every display frame, instead of stepping at the data rate ── */
+const GLIDE_MS = 60;  // time constant: the shown value trails a reading by about this much
+const glide = {
+  speed: { to: 0, shown: NaN, draw(v) {
+    const sweep = arc(330, -135, speedAngle(v));
+    S.arc.setAttribute('d', sweep);
+    S.arcCruise.setAttribute('d', sweep);
+    S.arcOver.setAttribute('d', sweep);
+    S.pointer.setAttribute('transform', `rotate(${speedAngle(v).toFixed(2)})`);
+    setText(S.speed, String(Math.round(v)));
+  } },
+  power: { to: 0, shown: NaN, draw(v) {
+    P.powerV = v;
+    const regenW = Math.max(0, -v) * 1.8;
+    const sx = P.leftSx || 1;
+    P.drive.setAttribute('x', (220 * sx).toFixed(1));
+    P.drive.setAttribute('width', (Math.max(0, v) * 1.8 * sx).toFixed(1));
+    P.regen.setAttribute('x', ((220 - regenW) * sx).toFixed(1));
+    P.regen.setAttribute('width', (regenW * sx).toFixed(1));
+    B.drive.setAttribute('width', (Math.max(0, v) * 2.1).toFixed(1));
+    B.regen.setAttribute('x', (250 - regenW / 1.8 * 2.1).toFixed(1));
+    B.regen.setAttribute('width', (regenW / 1.8 * 2.1).toFixed(1));
+  } },
+};
+let glideFrame = 0, glideAt = 0;
+function glideTo(name, v) {
+  glide[name].to = v;
+  if (!glideFrame) { glideAt = performance.now(); glideFrame = requestAnimationFrame(glideStep); }
+}
+function glideStep(now) {
+  glideFrame = 0;
+  const k = 1 - Math.exp(-Math.max(0, now - glideAt) / GLIDE_MS);
+  glideAt = now;
+  let moving = false;
+  for (const name in glide) {
+    const g = glide[name];
+    if (g.shown === g.to) continue;
+    g.shown = !isFinite(g.shown) || Math.abs(g.to - g.shown) < 0.05 ? g.to : g.shown + (g.to - g.shown) * k;  // the first reading jumps
+    g.draw(g.shown);
+    if (g.shown !== g.to) moving = true;
+  }
+  if (moving) glideFrame = requestAnimationFrame(glideStep);
+}
+function render(c) {
+  syncPhoneClock(c);
+  const imperial = !!c.isImperial;
+  setDialUnits(imperial);
+  const speed = num(c.egoSpeed, 0), limit = num(c.fusedSpeedLimit, 0);
+
+  // Top bar, edges
+  setAttr(blinkLeft, 'opacity', num(c.leftBlinker, 0) === 2 ? 1 : 0);
+  setAttr(blinkRight, 'opacity', num(c.rightBlinker, 0) === 2 ? 1 : 0);
+  $('chipDoor').classList.toggle('on', num(c.anyDoorOpen, 0) > 0);
+  $('chipBelt').classList.toggle('on', !isParked(c) && c.buckleStatus !== undefined && num(c.buckleStatus, 1) === 0);
+  $('chipLane').classList.toggle('on', !!c.changingLane);
+  $('chipKick').classList.toggle('on', num(c.dashkitKickdown, 0) > 0);  // Standard: the DashKit's kick-down or the car's own setting; off in Chill
+  $('chipHeat').classList.toggle('on', num(c.batteryHeatPower, 0) > 0);  // the car heating the pack: preheat, Supercharger navigation or cold
+  const lbs = blindSpot('L', num(c.leftBlindSpot, 0)), rbs = blindSpot('R', num(c.rightBlindSpot, 0));
+  $('bsLeft').style.opacity = clamp(lbs, 0, 1);
+  $('bsLeftUrgent').style.opacity = clamp(lbs - 1, 0, 1);
+  $('bsRight').style.opacity = clamp(rbs, 0, 1);
+  $('bsRightUrgent').style.opacity = clamp(rbs - 1, 0, 1);
+
+  // Power: bar from the zero mark toward full regen (left) or full drive power (right).
+  glideTo('power', clamp(num(c.powerLevel, 0), -100, 100));
+  const volts = num(c.packVoltage, 0), amps = num(c.packCurrent, 0);
+  const signed = (v) => (Math.round(v) < 0 ? '−' + Math.abs(Math.round(v)) : String(Math.round(v)));
+  setText($('pKw'), signed(amps * volts / 1000));
+  // Charging (BMS_uiChargeStatus 3): the tile shows charge power and the most the battery takes now.
+  const charging = num(c.chargeStatus, 0) === 3;
+  setText(P.caption, charging ? 'CHARGING' : 'POWER');
+  setAttr($('pKw'), 'fill', charging ? GREEN : TEXT);
+  if (charging) setText($('pKw'), String(Math.max(0, Math.round(-amps * volts / 1000))));
+  const chargeLimit = num(c.chargeLimit, 0);
+  setText(P.regenMax, charging ? '' : num(c.maxRegenPower, 0) > 0 ? '−' + Math.round(c.maxRegenPower) : '');
+  setText(P.driveMax, charging ? '' : num(c.maxDischargePower, 0) > 0 ? '+' + Math.round(c.maxDischargePower) : '');
+  const tq = num(c.wheelTorque, 0);
+  const tqRow = charging ? (chargeLimit > 0 ? ['LIMIT ', String(Math.round(chargeLimit)), ' kW'] : ['', '', ''])
+                         : c.wheelTorque === undefined ? ['', '', ''] : ['', signed(tq), ' Nm'];
+  tqRow.forEach((t, i) => setText(P.torque.childNodes[i], t));
+  // Battery
+  const buffer = num(c.energyBuffer, 0);
+  const usable = Math.max(0, num(c.nominalEnergyRemaining, 0) - buffer);
+  const soc = clamp(usable / Math.max(0.01, num(c.fullPackEnergy, 0) - buffer) * 100, 0, 100);
+  setText($('pSoc'), String(Math.round(soc)));
+  P.soc = soc;
+  const leftSx = P.leftSx || 1;
+  setAttr(P.socFill, 'x', (40 * leftSx).toFixed(1));
+  setAttr(P.socFill, 'width', (soc * 3.6 * leftSx).toFixed(1));
+  setAttr(P.socFill, 'fill', soc < 19 ? RED : GREEN);
+  // The car's own rated range when it sends one (matches the Tesla screen), else an estimate from the usable energy.
+  const rangeKm = num(c.ratedRange, 0) > 0 ? c.ratedRange : usable * 1000 / RANGE_WH_PER_KM;
+  setText(P.range.childNodes[1], String(Math.round(imperial ? rangeKm * 0.621371 : rangeKm)));
+  setText(P.range.lastChild, imperial ? ' mi' : ' km');
+  updateMode(c, soc, rangeKm);
+  setText(P.kwh.firstChild, usable.toFixed(1));
+  // Pack
+  setText(P.volt.firstChild, String(Math.round(volts)));
+  setText(P.amp.firstChild, signed(amps));
+  setText(P.temp.childNodes[0], String(Math.round(num(c.packTMin, 0))));
+  setText(P.temp.childNodes[2], String(Math.round(num(c.packTMax, 0))));
+  const coolant = num(c.coolantBatIn, 0);
+  setText(P.coolant.firstChild, coolant !== 0 ? String(Math.round(coolant)) : '--');
+  const vMin = num(c.cellVoltMin, 0), vMax = num(c.cellVoltMax, 0);
+  const hasCells = vMin > 0 && vMax > 0;
+  setText(P.cellsMin.firstChild, hasCells ? vMin.toFixed(3) : '--');
+  setText(P.cellsMax.firstChild, hasCells ? vMax.toFixed(3) : '');
+  setText(P.cellsDelta.firstChild, hasCells ? `V · Δ${Math.round((vMax - vMin) * 1000)} mV` : '');
+  // Large size, left side
+  setText(B.powerCaption, charging ? 'CHARGING' : 'POWER');
+  setText(B.kw, $('pKw').textContent);
+  setAttr(B.kw, 'fill', charging ? GREEN : TEXT);
+  setText(B.soc, String(Math.round(soc)));
+  setAttr(B.socFill, 'width', (soc * 4.2).toFixed(1));
+  setAttr(B.socFill, 'fill', soc < 19 ? RED : GREEN);
+  setText(B.range.firstChild, String(Math.round(imperial ? rangeKm * 0.621371 : rangeKm)));
+  setText(B.range.lastChild, imperial ? ' mi' : ' km');
+  setText(B.kwh, usable.toFixed(1));
+
+  // Speedometer
+  glideTo('speed', speed);
+  const over = clamp((speed - (limit + 2)) / 3, 0, 1) * Math.min(1, limit);
+  // Same order as teslaAssistLabel in bridge/car/cars/tesla.h.
+  // Cruise is the stalk (ENABLED/STANDSTILL/OVERRIDE) or COMMA_active with a real vCruise.
+  // A present comma replaces TACC with bit 1's personality and beats MADS.
+  const setSp = num(c.accSetSpeed, 0), realSet = setSp > 0.5 && setSp < 255;
+  const stockCruise = c.adasOn && !c.autosteerActive;
+  const commaCruise = c.selfdriveActive && realSet;
+  const cruise = stockCruise || commaCruise;
+  const personality = c.experimentalMode ? ['EXPERIMENTAL', PURPLE] : ['CHILL', GREEN];
+  const engaged = c.autosteerActive ? ['AUTOPILOT', AMBER]
+    : (c.commaConnected && cruise) ? personality
+    : c.madsActive ? ['LATERAL', CYAN]
+    : cruise ? ['TACC', BLUE]
+    : null;
+  setAttr(S.arcCruise, 'opacity', engaged ? 1 : 0);
+  setAttr(S.arcCruise, 'stroke', engaged ? engaged[1] : BLUE);
+  setAttr(S.arcOver, 'opacity', over.toFixed(2));
+  setAttr(S.limitTick, 'opacity', limit > 0 ? 1 : 0);
+  setAttr(S.limitTick, 'transform', `rotate(${speedAngle(limit).toFixed(2)})`);
+  const pedal = clamp(num(c.accelPedal, 0), 0, 100);
+  setAttr(S.pedal, 'd', pedal > 0.5 ? arc(262, -135, -135 + pedal * 2.7) : '');
+  setAttr(S.speed, 'fill', over >= 0.5 ? RED : TEXT);
+  setText(S.unit, imperial ? 'mph' : 'km/h');
+  const setSpeed = num(c.accSetSpeed, 0);
+  // LATERAL is MADS without cruise, and a hidden badge is disengaged. A remembered
+  // set speed is not a cruise setting in either case, so the pill and dial marker stay off.
+  const showSet = engaged && engaged[0] !== 'LATERAL' && setSpeed > 0.5 && setSpeed < 255;
+  setAttr(S.set, 'opacity', showSet ? 1 : 0);
+  setAttr(S.marker, 'opacity', showSet ? 1 : 0);
+  setAttr(S.marker, 'transform', `rotate(${speedAngle(setSpeed).toFixed(2)})`);
+  setAttr(S.setPill, 'fill', engaged ? engaged[1] : '#262A31');
+  setText(S.setValue, String(Math.round(setSpeed)));
+  setAttr(S.badge, 'opacity', engaged ? 1 : 0);
+  if (engaged) {
+    setText(S.badgeText, engaged[0]);
+    setText(S.badgeExp, '');
+    setAttr(S.badgeText, 'fill', engaged[1]);
+    setAttr(S.badgeText, 'font-size', 22);
+    setAttr(S.badgeRect, 'stroke', engaged[1]);
+    setAttr(S.badgeRect, 'stroke-width', 3);
+    setAttr(S.badgeRect, 'height', 44);
+    setAttr(S.badgeRect, 'y', -22);
+    setAttr(S.badgeRect, 'rx', 22);
+    // One unscaled size for every label so EXPERIMENTAL is not shrunk and AUTOPILOT
+    // is not enlarged. Width fits EXPERIMENTAL; shorter labels keep the same height,
+    // font, and border. The 220/w scale used to change those per word.
+    if (!S.badgeWidth && (!document.fonts || document.fonts.check('600 22px Inter'))) {
+      const prev = S.badgeText.textContent;
+      setText(S.badgeText, 'EXPERIMENTAL');
+      const tw = S.badgeText.getComputedTextLength();
+      setText(S.badgeText, prev);
+      if (tw >= 80) S.badgeWidth = Math.ceil(tw + 56);
+    }
+    const w = S.badgeWidth || 260;
+    setAttr(S.badgeRect, 'x', -w / 2);
+    setAttr(S.badgeRect, 'width', w);
+    // Horizontally on the dial centre. Vertically halfway between the painted ink of
+    // the 100 label and the speed digits, not their em boxes (those sit above the glyphs).
+    const badgeKey = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', $('root').className, shape(S.speed.textContent)].join('|');
+    const hundred = badgeKey !== S.badgeKey && glyphInk(S.dial[5], '100');
+    const digits = hundred && glyphInk(S.speed, S.speed.textContent || '0');
+    if (hundred && digits) {
+      S.badgeKey = badgeKey;
+      const mid = (hundred.bottom + digits.top) / 2;
+      const speedo = $('speedo');
+      const box = speedo.getBoundingClientRect();
+      const origin = speedo.createSVGPoint();
+      origin.x = 410; origin.y = 390;
+      const c = origin.matrixTransform(speedo.getScreenCTM());
+      const y = box.width > 2 ? (mid - c.y) / (box.width / 820) : -158;
+      // mph: lowered 20.5 units (8.4 px) so the pill's top matches km/h's, clear of the digits.
+      const yAdj = y + (dialImperial ? 20.5 : 0);
+      setAttr(S.badge, 'transform', `translate(0 ${yAdj.toFixed(2)})`);
+    }
+  }
+  // Traffic light (0 none, 1 red, 2 green, 3 yellow) or stop sign, with the distance to the stop line. The
+  // DashKit says which one the line belongs to (2 stop sign, 14 all-way stop, 3 light; 254 m = none); a source
+  // without that (0) shows the light whenever there is a stop line closer than 127 m.
+  const light = num(c.trafficLightColor, 0), stopDist = num(c.stopLineDist, 0), tc = num(c.trafficControlType, 0);
+  const isSign = tc === 2 || tc === 14;
+  const isLight = tc === 3 || (tc === 0 && (light > 0 || stopDist < 127));
+  const hasStop = (isSign || isLight) && stopDist > 0 && stopDist < (tc ? 254 : 127);
+  setAttr(S.light, 'opacity', isLight && (light > 0 || hasStop) ? 1 : 0);
+  setAttr(S.sign, 'opacity', isSign ? 1 : 0);
+  setAttr(S.allWay, 'opacity', tc === 14 ? 1 : 0);
+  setAttr(S.allWayBg, 'opacity', tc === 14 ? 1 : 0);
+  const lit = { 1: [0, RED], 3: [1, AMBER], 2: [2, GREEN] }[light];
+  S.lamps.forEach((l, i) => setAttr(l, 'fill', lit && lit[0] === i ? lit[1] : '#22262D'));
+  setAttr(S.stop, 'opacity', hasStop ? 1 : 0);
+  setText(S.stop.firstChild, String(Math.round(imperial ? stopDist * 3.28084 : stopDist)));
+  setText(S.stop.lastChild, imperial ? ' ft' : ' m');
+  const gear = num(c.gear, 0);
+  S.gears.forEach((g, i) => {
+    const on = gear === i + 1;
+    setAttr(g.pill, 'opacity', on ? 1 : 0);
+    setAttr(g.t, 'fill', on ? TEXT : DIM);
+  });
+  setAttr(S.limit, 'opacity', clamp(limit, 0, 1));
+  const sign = num(c.speedLimitSignType, 0), lim = String(Math.round(limit));
+  setAttr(S.signRound, 'display', sign === 0 ? 'inline' : 'none');
+  setAttr(S.signUs, 'display', sign === 1 ? 'inline' : 'none');
+  setAttr(S.signCa, 'display', sign === 2 ? 'inline' : 'none');
+  setText(S.limitRound, lim); setText(S.limitUs, lim); setText(S.limitCa, lim);
+
+  // Tyres (native values are bar / °C / V; pressure shows in psi). Driving: the change since the trip started, amber
+  // or red for a tyre losing air against the others or running hot. Parked: the sensor batteries instead.
+  const tyre = tyreState(c), warn = [];
+  for (const w of WHEELS) {
+    const r = T.wheels[w], st = tyre[w];
+    const p = num(c['tpmsPressure' + w], -1), t = num(c['tpmsTemp' + w], -100), b = num(c['tpmsBatt' + w], -1);
+    const pc = [TEXT, AMBER, RED][st.low];
+    setText(r.p.firstChild, p >= 0 ? String(Math.round(p * 14.5038)) : '--');
+    setAttr(r.p.firstChild, 'fill', p >= 0 ? pc : DIM);
+    setText(r.p.lastChild, p >= 0 ? ' psi' : '');
+    setText(r.t.firstChild, t > -100 ? String(Math.round(imperial ? t * 1.8 + 32 : t)) : '--');
+    setAttr(r.t.firstChild, 'fill', t > -100 ? [SUB, AMBER, RED][st.hot] : DIM);
+    setText(r.t.lastChild, t > -100 ? (imperial ? '°F' : '°C') : '');
+    const trip = Mode.now === 'drive' && st.d !== null;
+    setAttr(r.b, 'opacity', trip || b >= 0 ? 1 : 0);
+    setText(r.b.firstChild, trip ? (st.d < -0.05 ? '−' : '+') + Math.abs(st.d).toFixed(1) : b >= 0 ? b.toFixed(2) : '');
+    setAttr(r.b.firstChild, 'fill', trip ? (st.low ? pc : SUB) : battColor(b));
+    setText(r.b.lastChild, trip ? ' trip' : ' V');
+    setText(B.tyres[w], p >= 0 ? String(Math.round(p * 14.5038)) : '--');
+    setAttr(B.tyres[w], 'fill', p >= 0 ? pc : DIM);
+    if (st.low) warn.push([w + ' LOW', st.low]);
+    if (st.hot) warn.push([w + ' HOT', st.hot]);
+  }
+  relayout();
+  $('chipTyre').classList.toggle('on', warn.length > 0);
+  if (warn.length) {
+    setText($('chipTyre'), 'TYRE ' + warn.map((x) => x[0]).join(' · '));
+    const red = warn.some((x) => x[1] === 2);
+    $('chipTyre').style.background = red ? '#3A1210' : '#33270A';
+    $('chipTyre').style.color = red ? RED : AMBER;
+  }
+
+  // Climate (setpoints arrive in display units; fan 0 off, 1-10, 11 auto)
+  const climateOn = num(c.hvacPowerState, 0) > 0;
+  setAttr(C.off, 'opacity', climateOn ? 0 : 1);
+  for (const n of [C.left, C.right, C.fan]) setAttr(n, 'opacity', climateOn ? 1 : 0.25);
+  setAttr(C.mode, 'opacity', climateOn ? 1 : 0);
+  const fmtTemp = (v) => (v > 0 ? (Math.round(v * 2) / 2).toString() : '--');
+  for (const [n, v] of [[C.left, num(c.acTemp, 0)], [C.right, num(c.acTempRight, 0)]]) {
+    setText(n.firstChild, fmtTemp(v));
+    setText(n.lastChild, v > 0 ? '°' : '');
+  }
+  const fan = num(c.hvacFanLevel, 0);
+  setText(C.fan.firstChild, fan >= 11 ? 'AUTO' : fan > 0 ? String(fan) : 'OFF');
+  const ac = ['A/C AUTO', 'A/C OFF', 'A/C ON'][num(c.hvacAcMode, 0)] || '';
+  const air = ['', 'RECIRC', 'FRESH'][num(c.hvacRecirc, 0)] || '';
+  const keep = ['', 'KEEP', 'DOG', 'CAMP'][num(c.hvacKeepClimateOn, 0)] || '';
+  setText(C.mode, [ac, air, keep].filter(Boolean).join('  ·  '));
+  // Caption: actual cabin temperature and humidity, outside temperature (display units from the app).
+  const cabin = num(c.cabinTemp, 0), hum = num(c.cabinHumidity, 0), out = num(c.outsideTemp, 0);
+  const cab = [cabin !== 0 ? `CABIN ${Math.round(cabin)}°` : '', hum > 0 ? `${Math.round(hum)}%` : '', out !== 0 ? `OUT ${Math.round(out)}°` : ''];
+  setText(C.caption, cab.some(Boolean) ? cab.filter(Boolean).join('  ·  ') : 'CLIMATE');
+  // Large size, climate
+  setText(B.climateCaption, C.caption.textContent);
+  for (const [n, v] of [[B.tempL, num(c.acTemp, 0)], [B.tempR, num(c.acTempRight, 0)]]) {
+    setText(n.firstChild, fmtTemp(v));
+    setText(n.lastChild, v > 0 ? '°' : '');
+    setAttr(n, 'opacity', climateOn ? 1 : 0.25);
+  }
+  setText(B.fan.firstChild, climateOn ? 'FAN ' + C.fan.firstChild.textContent : 'CLIMATE OFF');
+  setAttr(B.fan.firstChild, 'fill', climateOn ? TEXT : DIM);
+  setText(B.fan.lastChild, climateOn && ac ? '  ·  ' + ac : '');
+
+  // Doors, frunk, trunk: the liftgate angle folds the trunk; unlatched with no angle reads ajar.
+  for (const w of ['FL', 'FR', 'RL', 'RR']) {
+    const open = num(c['doorOpen' + w], 0) > 0 ? 1 : 0;
+    T['door' + w](open);
+    T['door' + w + 'Hl'](open);
+  }
+  const frunk = num(c.frunkOpen, 0) > 0 ? 1 : 0;
+  T.frunk(1 - 0.58 * frunk);
+  T.frunkHl(frunk);
+  const trunkOpen = num(c.trunkOpen, 0) > 0 ? 1 : 0;
+  const fold = Math.max(clamp(num(c.trunkPosition, 0) / 95, 0, 1), trunkOpen * 0.15);
+  T.trunk(1 - 0.58 * fold);
+  T.trunkHl(trunkOpen);
+  if (window.car3d && typeof window.car3d.update === 'function') window.car3d.update(c);
+  if (Mode.now === 'drive') renderDrive(c, imperial);
+  $('chipChg').classList.toggle('on', Mode.now === 'charging');
+  if (Mode.now === 'parked') renderParked(c, soc, rangeKm, imperial);
+  if (Mode.now === 'charging' && Sess) renderCharge(c, soc, rangeKm, imperial);
+}
+
+/* ── Data: iOS calls receiveMessage(state); Android calls onCarStateUpdate() ── */
+let pending = null, frame = 0, frameAt = 0;
+function receiveMessage(state) {
+  pending = state;
+  const now = performance.now();
+  if (frame && now - frameAt < 500) return;  // a frame asked for over 0.5 s ago was lost: ask again
+  frameAt = now;
+  frame = requestAnimationFrame(() => { frame = 0; const s = pending; pending = null; if (s) render(s); });
+}
+// A requested frame that never runs (the WebView was hidden or paused, e.g. by an incoming call) would leave
+// these latches set and nothing would draw again: clear them whenever the page becomes visible.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  frame = 0; easing = 0; glideFrame = 0;
+  if (pending) receiveMessage(pending);
+  startEasing();
+  if (window.car3dResume) window.car3dResume();
+});
+function readNative(method, fallback) {
+  try {
+    const fn = window.NativeCarState && window.NativeCarState[method];
+    return typeof fn === 'function' ? fn.call(window.NativeCarState) : fallback;
+  } catch (_) { return fallback; }
+}
+const NATIVE_KEYS = ['egoSpeed', 'gear', 'leftBlinker', 'rightBlinker', 'leftBlindSpot', 'rightBlindSpot', 'fusedSpeedLimit',
+  'anyDoorOpen', 'buckleStatus', 'accSetSpeed', 'fullPackEnergy', 'nominalEnergyRemaining', 'energyBuffer', 'powerLevel',
+  'packVoltage', 'packCurrent', 'packTMin', 'packTMax', 'odometer', 'speedLimitSignType', 'renderQuality',
+  'doorOpenFL', 'doorOpenFR', 'doorOpenRL', 'doorOpenRR', 'frunkOpen', 'trunkOpen', 'trunkPosition',
+  'maxRegenPower', 'maxDischargePower', 'trafficLightColor', 'stopLineDist',
+  'acTemp', 'acTempRight', 'hvacFanLevel', 'hvacPowerState', 'hvacAcMode', 'hvacRecirc', 'hvacKeepClimateOn',
+  'chargeCurrentTarget', 'heatTargetT', 'chargeLimitMode'];
+for (const w of ['FL', 'FR', 'RL', 'RR']) NATIVE_KEYS.push('tpmsPressure' + w, 'tpmsTemp' + w, 'tpmsBatt' + w);
+NATIVE_KEYS.push('mirrorFoldedL', 'mirrorFoldedR');
+for (const s of ['FL', 'FR', 'RL', 'RC', 'RR']) NATIVE_KEYS.push('seatHeat' + s, 'seatBelt' + s);
+NATIVE_KEYS.push('cellVoltMin', 'cellVoltMax', 'coolantBatIn', 'outsideTemp', 'cabinTemp', 'cabinHumidity', 'wheelTorque',
+  'accelLong', 'accelLat', 'accelPedal', 'chargeStatus', 'chargeLimit', 'trafficControlType', 'batteryHeatPower', 'dashkitKickdown', 'ratedRange',
+  'chargerPower', 'lvVoltage', 'lvPower', 'userPresent', 'dashkitPreheat', 'leadDist', 'leadRelSpeed', 'leadLeftDist', 'leadRightDist',
+  'currentTime', 'localSeconds');
+window.onCarStateUpdate = function () {
+  // One call for every value; an app without it gets them a getter at a time.
+  const json = readNative('getStateJson', null);
+  if (json) { const st = JSON.parse(json); st.sportRecords = readNative('getSportRecords', ''); receiveMessage(st); return; }
+  const s = {};
+  for (const k of NATIVE_KEYS) s[k] = readNative('get' + k[0].toUpperCase() + k.slice(1), undefined);
+  s.adasOn = readNative('isAdasOn', false);
+  s.madsActive = readNative('isMadsActive', false);
+  s.selfdriveActive = readNative('isSelfdriveActive', false);
+  s.experimentalMode = readNative('isExperimentalMode', false);
+  s.commaConnected = readNative('isCommaConnected', false);
+  s.autosteerActive = readNative('isAutosteerActive', false);
+  s.chargeStationLimited = readNative('isChargeStationLimited', false);
+  s.changingLane = readNative('isChangingLane', false);
+  s.isImperial = readNative('isImperial', false);
+  s.sportRecords = readNative('getSportRecords', '');
+  receiveMessage(s);
+};
+window.receiveMessage = receiveMessage;
+
+receiveMessage({ gear: 1 });
+</script>
+<script src="vendor/three-bundle.js"></script>
+<script src="car3d.js"></script>
+</body>
+</html>

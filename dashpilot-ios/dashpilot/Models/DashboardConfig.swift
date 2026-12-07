@@ -66,6 +66,13 @@ let availableDashboards: [DashboardConfig] = [
         screenshotName: "preview_rive"
     ),
     DashboardConfig(
+        id: "sport",
+        name: String(localized: "Sport"),
+        url: "sport",
+        type: .web,
+        screenshotName: "preview_sport"
+    ),
+    DashboardConfig(
         id: "felina",
         name: "Felina",
         url: "felina",

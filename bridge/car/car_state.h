@@ -144,6 +144,10 @@ struct CarState {
     // only; 0 = not reported.
     double chargeCurrentTarget = 0;
     double heatTargetT = 0;
+    // Why the battery limits the DC charge current (BMS_chargeInfo.BMS_chargeCurrentLimitMode, 0x472): 6 while the car
+    // said "Battery Temperature Low", 7 from the moment that warning cleared. Other values are not mapped yet.
+    // -1 = not reported.
+    double chargeLimitMode = -1;
     // Low-voltage system (PCS_dcdcRailStatus, 0x2B4): battery volts and DC-DC output, kW.
     double lvVoltage = 0;
     double lvPower = 0;
@@ -174,7 +178,7 @@ struct CarState {
     static constexpr size_t CABIN_OFFSET = AMBIENT_OFFSET + 3;
     static constexpr size_t CABIN_COUNT = 12;
     static constexpr size_t DRIVE_OFFSET = CABIN_OFFSET + CABIN_COUNT;
-    static constexpr size_t DRIVE_COUNT = 32;
+    static constexpr size_t DRIVE_COUNT = 33;
     static constexpr size_t FIELD_COUNT = DRIVE_OFFSET + DRIVE_COUNT;
 
     void toArray(double* out) const {
@@ -275,7 +279,7 @@ struct CarState {
                                            ratedRange, chargerPower, lvVoltage, lvPower, userPresent,
                                            leadDist, leadRelSpeed, leadLeftDist, leadRightDist, autosteerActive, commaConnected,
                                            chargeStationLimited, gestureFingers, gestureSeq,
-                                           chargeCurrentTarget, heatTargetT};
+                                           chargeCurrentTarget, heatTargetT, chargeLimitMode};
         for (size_t i = 0; i < DRIVE_COUNT; i++) out[DRIVE_OFFSET + i] = drive[i];
     }
 };

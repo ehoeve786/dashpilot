@@ -152,7 +152,8 @@ class CanFrameDecoder(
                 gestureFingers = values[101].toInt(),
                 gestureSeq = values[102].toInt(),
                 chargeCurrentTarget = values[103].toFloat(),
-                heatTargetT = values[104].toFloat()
+                heatTargetT = values[104].toFloat(),
+                chargeLimitMode = values[105].toFloat()
             )
         }
 

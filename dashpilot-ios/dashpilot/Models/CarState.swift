@@ -109,6 +109,8 @@ struct CarState: Codable {
     // BMS charge current target (A) and charge heating target (degC); legacy Model Y only, 0 = not reported.
     var chargeCurrentTarget: Float = 0
     var heatTargetT: Float = 0
+    // BMS charge current limit reason: 6 = cold battery; -1 = not reported.
+    var chargeLimitMode: Float = -1
     var lvVoltage: Float = 0
     var lvPower: Float = 0
     var userPresent: Float = -1
@@ -218,6 +220,7 @@ struct CarState: Codable {
         chargeStationLimited = bridge.chargeStationLimited > 0
         chargeCurrentTarget = Float(bridge.chargeCurrentTarget)
         heatTargetT = Float(bridge.heatTargetT)
+        chargeLimitMode = Float(bridge.chargeLimitMode)
         lvVoltage = Float(bridge.lvVoltage)
         lvPower = Float(bridge.lvPower)
         userPresent = Float(bridge.userPresent)
@@ -352,6 +355,7 @@ struct CarState: Codable {
         chargeStationLimited = try c.decodeIfPresent(Bool.self, forKey: .chargeStationLimited) ?? false
         chargeCurrentTarget = try c.decodeIfPresent(Float.self, forKey: .chargeCurrentTarget) ?? 0
         heatTargetT = try c.decodeIfPresent(Float.self, forKey: .heatTargetT) ?? 0
+        chargeLimitMode = try c.decodeIfPresent(Float.self, forKey: .chargeLimitMode) ?? -1
         lvVoltage = try c.decodeIfPresent(Float.self, forKey: .lvVoltage) ?? 0
         lvPower = try c.decodeIfPresent(Float.self, forKey: .lvPower) ?? 0
         userPresent = try c.decodeIfPresent(Float.self, forKey: .userPresent) ?? -1

@@ -115,6 +115,8 @@ data class CarState(
     // legacy Model Y only, 0 = not reported. Behind "Limited by" Battery / Cold battery on the Sport page.
     val chargeCurrentTarget: Float = 0f,
     val heatTargetT: Float = 0f,
+    // Why the battery limits the DC charge current: 6 = cold battery; -1 = not reported (legacy Model Y only).
+    val chargeLimitMode: Float = -1f,
     // Last multi-finger tap on the car's screen: its finger count (3-5, 0 = none yet) and a counter that goes up
     // once per tap. Only a change of gestureSeq is a new tap.
     val gestureFingers: Int = 0,
@@ -151,7 +153,7 @@ data class CarState(
     )
 
     companion object {
-        const val FIELD_COUNT = 105
+        const val FIELD_COUNT = 106
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

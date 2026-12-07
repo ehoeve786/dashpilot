@@ -55,6 +55,7 @@ fun DashState.dashValues(systemDarkMode: Boolean? = null): Map<String, Any> {
         "chargeStationLimited" to c.chargeStationLimited,
         "chargeCurrentTarget" to c.chargeCurrentTarget,
         "heatTargetT" to c.heatTargetT,
+        "chargeLimitMode" to c.chargeLimitMode,
         "lvVoltage" to c.lvVoltage,
         "lvPower" to c.lvPower,
         "userPresent" to c.userPresent,

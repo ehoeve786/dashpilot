@@ -128,6 +128,8 @@ typedef struct {
     // BMS charge current target (A) and charge heating target (degC); legacy Model Y only, 0 = not reported.
     double chargeCurrentTarget;
     double heatTargetT;
+    // BMS charge current limit reason (6 = cold battery); -1 = not reported.
+    double chargeLimitMode;
 } BridgeCarState;
 
 // Vehicle decoder

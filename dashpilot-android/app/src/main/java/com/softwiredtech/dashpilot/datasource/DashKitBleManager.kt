@@ -645,6 +645,11 @@ class DashKitBleManager(context: Context) {
     private fun startDiscovery(g: BluetoothGatt) {
         if (discoveryStarted) return
         discoveryStarted = true
+        if (linkAlreadyUp) {
+            linkAlreadyUp = false
+            g.requestMtu(512)
+            return
+        }
         try {
             val refresh = g.javaClass.getMethod("refresh")
             val result = refresh.invoke(g) as Boolean
@@ -685,8 +690,17 @@ class DashKitBleManager(context: Context) {
         }
     }
 
+    // The link to the DashKit was already up when this client connected (the headless session holds it): its GATT
+    // cache is current, so discovery skips the cache refresh and its pause.
+    private var linkAlreadyUp = false
+
     private fun connectTo(device: BluetoothDevice) {
         handler.removeCallbacks(scanTimeoutRunnable)
+        linkAlreadyUp = try {
+            (context.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)
+                ?.getConnectionState(device, BluetoothProfile.GATT) == BluetoothProfile.STATE_CONNECTED
+        } catch (_: SecurityException) { false }
+        if (linkAlreadyUp) Log.d(TAG, "DashKit link already up (headless session); joining it")
         pendingGatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         handler.postDelayed(connectTimeoutRunnable, CONNECT_TIMEOUT_MS)
     }

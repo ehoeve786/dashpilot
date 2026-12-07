@@ -196,7 +196,9 @@ class DashKitLinkService : Service() {
         /** The app opened a DashKit session: it takes the link, so any headless session lets go of it first. */
         fun start(context: Context) {
             appSessionActive = true
-            releaseBackgroundSession()
+            // Make before break: a headless session keeps the link until the app's own session is connected
+            // (appSessionConnected). Both are GATT clients of this app on the same BLE link, so the app connects at
+            // once instead of waiting for the DashKit to drop the link, advertise again and reconnect.
             bondedDashKit(context)  // saves its address for a boot with Bluetooth off
             status = ConnectionStatus.Connecting  // a new session; the BLE state follows through setStatus
             startService(context)
@@ -238,10 +240,15 @@ class DashKitLinkService : Service() {
         fun canHoldInBackground(context: Context): Boolean =
             hasBluetoothPermission(context) && bondedDashKit(context) != null
 
-        /** Whether a headless session holds the DashKit (the app must not scan for it: it is not advertising). */
+        /** Whether a headless session holds the DashKit (the app connects straight to it, joining that link). */
         fun hasBackgroundSession(): Boolean = backgroundSession != null
 
         /** Lets go of the DashKit if a headless session holds it. Returns whether there was one. */
+        /** The app's session is connected: the headless one, if any, can let go (the link stays up). */
+        fun appSessionConnected() {
+            if (appSessionActive && releaseBackgroundSession()) Log.w(TAG, "headless session released after app connect")
+        }
+
         fun releaseBackgroundSession(): Boolean {
             val session = backgroundSession ?: return false
             backgroundSession = null

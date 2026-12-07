@@ -70,21 +70,19 @@ class DashKitDataSource(
     @Volatile private var filterBackground = ByteArray(0)
     @Volatile private var filterSent = false
     @Volatile private var background = false
-    @Volatile private var roleSent = false
 
     /** The app went to the background (true) or came back (false): send the matching CAN filter. */
     fun setBackground(bg: Boolean) {
         if (background == bg) return
         background = bg
-        if (roleSent) writeRole()
         if (filterSent) writeFilter()
     }
 
-    // Which phone sends the commands when two are connected (0x4F: 0 claims, 1 read-only). Off screen, and in the
-    // headless session, this phone yields so the firmware keeps a phone in use as its primary; it claims again when
-    // the app is back on screen (if "DashKit controls the car" is on). Firmware without it rejects the write.
+    // Which phone sends the commands when two are connected (0x4F: 0 claims, 1 read-only), from "DashKit controls
+    // the car". The Android keeps its claim off screen and in the headless session: it is the controlling phone,
+    // and a second phone set to display only connects read-only. Firmware without it rejects the write.
     private fun writeRole() {
-        val controls = !background && getDashKitControl(manager.context)
+        val controls = getDashKitControl(manager.context)
         Log.d(TAG, if (controls) "Claiming control" else "Read-only (yielding control)")
         manager.writeCommand(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
@@ -132,7 +130,6 @@ class DashKitDataSource(
     // filters accept, as before. The DashKit clears the list on disconnect.
     override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
         if (descriptor.characteristic?.uuid != CHAR_UUID || status != BluetoothGatt.GATT_SUCCESS) return
-        roleSent = true
         writeRole()
         val payload = decoder.canFilterPayload()
         if (payload.isEmpty()) {

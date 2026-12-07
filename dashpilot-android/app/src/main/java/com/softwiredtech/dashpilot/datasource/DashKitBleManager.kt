@@ -295,7 +295,9 @@ class DashKitBleManager(context: Context) {
         _connectionState.value = ConnectionStatus.Disconnected
         failPendingOps()
         forEachListener { it.onDisconnected() }
-        // No connect timeout: an autoConnect attempt is meant to wait indefinitely.
+        // No connect timeout: an autoConnect attempt is meant to wait indefinitely. On a link the app's session still
+        // holds (hand off from the app) it connects at once.
+        noteLinkState(device)
         pendingGatt = device.connectGatt(context, true, gattCallback, BluetoothDevice.TRANSPORT_LE)
     }
 
@@ -694,13 +696,17 @@ class DashKitBleManager(context: Context) {
     // cache is current, so discovery skips the cache refresh and its pause.
     private var linkAlreadyUp = false
 
-    private fun connectTo(device: BluetoothDevice) {
-        handler.removeCallbacks(scanTimeoutRunnable)
+    private fun noteLinkState(device: BluetoothDevice) {
         linkAlreadyUp = try {
             (context.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)
                 ?.getConnectionState(device, BluetoothProfile.GATT) == BluetoothProfile.STATE_CONNECTED
         } catch (_: SecurityException) { false }
-        if (linkAlreadyUp) Log.d(TAG, "DashKit link already up (headless session); joining it")
+        if (linkAlreadyUp) Log.d(TAG, "DashKit link already up (another session of this app); joining it")
+    }
+
+    private fun connectTo(device: BluetoothDevice) {
+        handler.removeCallbacks(scanTimeoutRunnable)
+        noteLinkState(device)
         pendingGatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         handler.postDelayed(connectTimeoutRunnable, CONNECT_TIMEOUT_MS)
     }
@@ -755,6 +761,9 @@ class DashKitBleManager(context: Context) {
         connect()
     }
 
+    // Release = close only: this closes our GATT client and never writes a CCCD disable, role, filter or compact,
+    // because another session of this app may share the link and its per-connection DashKit state (handoffs in
+    // DashKitLinkService). Android drops the BLE link only when its last client closes. Keep it that way.
     fun disconnect() {
         userInitiatedDisconnect = true
         waitingInBackground = false

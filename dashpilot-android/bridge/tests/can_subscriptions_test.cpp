@@ -113,8 +113,12 @@ void legacy_per_bus_dbcs_give_the_same_list() {
     TeslaDashKitMapper a;
     Subs want = probeCanSubscriptions(one.cp, a);
     // Only the legacy vehicle DBC has CP_dcChargeLimits (0x27D), the station's current limit behind "limited by the
-    // charging station"; the single DBC does not, so the legacy list has that one extra message.
+    // charging station"; the single DBC does not, so the legacy list has extra messages.
     want.emplace_back(1, 0x27D);
+    // Also only there: BMS_chargeInfo (0x472, the battery's charge current target) and the multiplexed
+    // BMS_thermalStatus (0x312, its charge heating target); the single DBC's 0x312 layout has neither signal.
+    want.emplace_back(1, 0x312);
+    want.emplace_back(1, 0x472);
     std::sort(want.begin(), want.end());
 
     CANParsers cp;

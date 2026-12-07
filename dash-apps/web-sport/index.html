@@ -1427,18 +1427,29 @@ function renderCharge(c, soc, rangeKm, imperial) {
     setText($(t), kw(x));
     $(bar).style.flex = x.toFixed(2);
   });
-  const lim = num(c.chargeLimit, 0), cold = heat > 0 && toC(num(c.packTMin, 99), imperial) < 20;
-  // chargeStationLimited: the delivered current is at the station's own limit. Only the legacy Model Y DBC has the
-  // station's limit; elsewhere (Model 3, Juniper, iOS) the flag is always 0, so a 0 means "not limited" only on a car
-  // that has raised it before (remembered in sportStationFlag). There, anything else is the battery or its taper: a
-  // 41 kW session with the battery nearly full read "Battery Almost Full" on the car. Without the flag, a guess: the
-  // battery taking about what it can (within 2 kW), or tapering above 80%, is Battery; anything less is the Charger.
+  // Who sets the rate. chargeStationLimited: the delivered current is at the station's own limit (legacy Model Y DBC
+  // only; elsewhere always 0, so a 0 means "not limited" only on a car that has raised it before, remembered in
+  // sportStationFlag). chargeCurrentTarget: the battery's own current target (legacy Model Y only); the pack current
+  // sits on it whenever the battery sets the rate, at any power or charge level. A cold-limited Supercharger session
+  // followed it within 1 A from 156 to 133 A while the battery's "up to" (chargeLimit) said 259 kW, which is why
+  // chargeLimit is only the last guess: battery within 2 kW of it, or tapering above 80%, is Battery.
+  // Cold battery: the battery sets the rate while the car heats the pack, or while the pack is more than 3 degC under
+  // the temperature the battery heats it to for charging (heatTargetT, 43 degC in that session with the pack at 21).
+  // There is no temperature cut-off without heatTargetT: the car said "Battery Temperature Low" at 21-26 degC.
+  const lim = num(c.chargeLimit, 0), target = num(c.chargeCurrentTarget, 0), amps = Math.max(0, -num(c.packCurrent, 0));
+  const heatT = num(c.heatTargetT, 0), pMin = num(c.packTMin, 0), dT = imperial ? 3 * 1.8 : 3;
   if (c.chargeStationLimited && !StationFlag) { StationFlag = true; store('sportStationFlag', '1'); }
-  const battLimited = StationFlag ? !c.chargeStationLimited : (lim > 0 && b >= lim - 2) || soc >= 80;
-  setText($('gLim'), cold ? 'Cold battery' : ch <= 0 ? '--' : battLimited ? 'Battery' : 'Charger');
-  // What the battery takes, and the pack temperature that sets it.
+  const station = ch > 0 && !!c.chargeStationLimited;
+  const battSets = target > 0 ? amps >= target - Math.max(3, 0.02 * target)
+    : StationFlag ? !c.chargeStationLimited : (lim > 0 && b >= lim - 2) || soc >= 80;
+  const cold = !station && (heat >= 0.5 || (heatT && pMin && pMin < heatT - dT)) && (target > 0 ? battSets : true);
+  setText($('gLim'), station ? 'Charger' : cold ? 'Cold battery' : ch <= 0 ? '--' : battSets ? 'Battery' : 'Charger');
+  // What the battery takes, and the pack temperature against what the battery heats it to.
   const pT0 = num(c.packTMin, 0), pT1 = num(c.packTMax, 0), deg = imperial ? '°F' : '°C';
-  setText($('gLimSub'), [lim > 0 ? 'Up to ' + Math.round(lim) + ' kW' : '', pT1 ? 'pack ' + Math.round(pT0) + '–' + Math.round(pT1) + deg : ''].filter(Boolean).join(' · '));
+  const upTo = target > 0 ? target * num(c.packVoltage, 0) / 1000 : lim;
+  setText($('gLimSub'), [upTo > 0 ? 'Battery up to ' + Math.round(upTo) + ' kW' : '',
+    pT1 ? 'pack ' + Math.round(pT0) + '–' + Math.round(pT1) + deg + (cold && heatT ? ' → ' + Math.round(heatT) + deg : '') : '']
+    .filter(Boolean).join(' · '));
   // Arc: dim green is where the session started, bright green what it added.
   const buf = num(c.energyBuffer, 0);
   const soc0 = clamp(Math.max(0, S2.nom - buf) / Math.max(0.01, num(c.fullPackEnergy, 0) - buf) * 100, 0, soc), add = soc - soc0;
@@ -1807,7 +1818,8 @@ const NATIVE_KEYS = ['egoSpeed', 'gear', 'leftBlinker', 'rightBlinker', 'leftBli
   'packVoltage', 'packCurrent', 'packTMin', 'packTMax', 'odometer', 'speedLimitSignType', 'renderQuality',
   'doorOpenFL', 'doorOpenFR', 'doorOpenRL', 'doorOpenRR', 'frunkOpen', 'trunkOpen', 'trunkPosition',
   'maxRegenPower', 'maxDischargePower', 'trafficLightColor', 'stopLineDist',
-  'acTemp', 'acTempRight', 'hvacFanLevel', 'hvacPowerState', 'hvacAcMode', 'hvacRecirc', 'hvacKeepClimateOn'];
+  'acTemp', 'acTempRight', 'hvacFanLevel', 'hvacPowerState', 'hvacAcMode', 'hvacRecirc', 'hvacKeepClimateOn',
+  'chargeCurrentTarget', 'heatTargetT'];
 for (const w of ['FL', 'FR', 'RL', 'RR']) NATIVE_KEYS.push('tpmsPressure' + w, 'tpmsTemp' + w, 'tpmsBatt' + w);
 NATIVE_KEYS.push('mirrorFoldedL', 'mirrorFoldedR');
 for (const s of ['FL', 'FR', 'RL', 'RC', 'RR']) NATIVE_KEYS.push('seatHeat' + s, 'seatBelt' + s);

@@ -125,6 +125,23 @@ int main(int argc, char** argv) {
     std::this_thread::sleep_for(std::chrono::milliseconds(2600));  // the limits frame stops arriving
     feed(1, 0x29D, "c105e51300");
     CHECK(cs.chargeStationLimited == 0);
+    // The battery's charge current target and charge heating target. 0x312 pages are real frames from a cold-limited
+    // Supercharger session (car: "Battery Temperature Low"); the 0x472 frame is built for 133 A, that session's last
+    // target. Only the legacy vehicle DBC has these layouts; the single DBC reads 0.
+    const bool hasChargeInfo = vehicle.find("BMS_voltageRegCurrentTarget") != std::string::npos;
+    CHECK(cs.chargeCurrentTarget == 0 && cs.heatTargetT == 0);
+    feed(1, 0x472, "000ab13832000000");
+    CHECK(near(cs.chargeCurrentTarget, hasChargeInfo ? 133.0 : 0.0));
+    feed(1, 0x312, "C184C81430213A01");             // page 1: heat target 43.0 degC
+    CHECK(near(cs.heatTargetT, hasChargeInfo ? 43.0 : 0.0));
+    feed(1, 0x312, "2CDDE94F27811314");             // page 0: the target is kept
+    CHECK(near(cs.heatTargetT, hasChargeInfo ? 43.0 : 0.0));
+    feed(1, 0x472, "00ffbf3832000000");             // target raw 4095 = SNA
+    CHECK(cs.chargeCurrentTarget == 0);
+    feed(1, 0x472, "000ab13832000000");
+    std::this_thread::sleep_for(std::chrono::milliseconds(5100));  // the charge info frame stops arriving
+    feed(1, 0x29D, "c105e51300");
+    CHECK(cs.chargeCurrentTarget == 0);
     feed(0, 0x5D9, "f42e80b6264f7220");             // DAS_carLog mux 4: 46.9 m ahead in our lane, 38.7 left, 36.9 right
     CHECK(near(cs.leadDist, 46.9375) && near(cs.leadRelSpeed, 519 * 0.1 - 51.1));
     CHECK(near(cs.leadLeftDist, 38.6875) && near(cs.leadRightDist, 36.9375));

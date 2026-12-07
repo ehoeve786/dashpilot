@@ -57,6 +57,8 @@ extension DashState {
             ("ratedRange", .number(c.ratedRange)),
             ("chargerPower", .number(c.chargerPower)),
             ("chargeStationLimited", .bool(c.chargeStationLimited)),
+            ("chargeCurrentTarget", .number(c.chargeCurrentTarget)),
+            ("heatTargetT", .number(c.heatTargetT)),
             ("lvVoltage", .number(c.lvVoltage)),
             ("lvPower", .number(c.lvPower)),
             ("userPresent", .number(c.userPresent)),

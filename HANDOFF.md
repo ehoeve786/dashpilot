@@ -148,3 +148,61 @@ Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table
 - **dashkit-firmware** (`comma-via-dashkit`): the DashKit's BLE stream feeds this app. The lag fixes 1a–1e live there, alongside 2a/2b here, and its `can_filter` applies the CAN filter this app sends.
 - **CANLens:** its recordings (`Download/CANLens/comma/can-log-comma-*` on the phone) are the evidence for #34. Ask its session for new captures (taper, station-limited sessions).
 - **dashkitd.py on the C3X** (not in git): it forwards C3X frames as "C," lines to the DashKit, and is the USB peer for the comma install path.
+
+## DashPilot Bot work log
+
+Work on fork `ehoeve786/dashpilot` by **DashPilot Bot** (this agent; pushes from the workspace box). Included only when git shows the trailer `Co-authored-by: ehoeve786 <ehoeve786@users.noreply.github.com>` (author is `ehoeve786` or `Cursor Agent`). Times are **Vancouver time** (UTC−7 as on this box). SHAs are the ones on `comma-via-dashkit`, unless noted.
+
+**Not this bot:** commits by Claude (`noreply@anthropic.com`), including later boot-autostart fixes, HANDOFF.md itself (until this section), and the Dec 4–7 background/HA/charging work; GitHub "Merge pull request" commits that only landed someone else's branch.
+
+### Commits (newest first)
+
+#### 2026-12-06
+- **7:42** `c9b0633` on `ccr-42a70bfe-3hkk7o`, merged to daily as `96b7d49` — Android boot autostart: `BootReceiver`, sticky `DashKitLinkService`, headless `DashKitBackgroundSession`, README / AGENTS notes.
+
+#### 2026-12-01
+- **10:17** `89a7eb4` on daily (`ccbbee0` merge) — AGENTS.md: do not add the file to branches heading open upstream PRs.
+- **10:12** `8d53d99` on daily (`086ca47` merge) — CI: harden Android builds against Maven 429s. (An equivalent pair `ff5864f` / `218fa70` exists on another line of history; it is not an ancestor of current daily.)
+- **10:04–10:08** `a6068d4`, then `91f075d` (wording: all fork branches except `main`), then `aa6d0d8` — add `AGENTS.md` on daily / ccr.
+- **~10:08** Same "Add AGENTS.md" cherry-picks on other fork branches (not `main`): e.g. `9c89301` (`ccr-1f62ccb4-lrrg33`), `c20d6bd`, `1fe63d3`, `bf434ce`, `a4a4648`, `7c717f4`, `9d46e95`, `efd675c`. Also briefly on `dashkit-control-device` (`0a0915f`) and `fix/android-gatt-write-queue` (`a3b9009`); those two commits are **not** in the current tips of those branches (they were force-pushed off so open upstream PRs #297 / #289 would stay clean). Exact force-push time is **unverified** from git (no remote reflog here); session record says the same day, after the wording change.
+- **8:44** `70f07a1` on daily (`6e989a8` merge, owner-approved) — sport: center the detailed POWER bar between the kW and torque ink.
+- **8:08** `d24ce45` — sport: keep the traffic-light distance off the dial ring.
+- **8:02** `2a0b59f` — sport: enlarge the stop-line distance under the signs.
+- **7:54** `978536e` — sport: align the pack CELLS min and max digits.
+- **7:48** `de9d1d7` — sport: space the pack rows and clear the power needle.
+- **7:38** `3eabc23` — sport: bring drive and charge type up to the parked scale.
+- **7:28** `0a7d41a` — sport: align the drive signs and widen the left column.
+- **7:16** `212738a` — sport: clear typres labels from the car and frame it.
+- **7:06** `3f742d3` — sport: enlarge parked type and the drive car.
+- **5:43** `4505a60` — sport: keep badge pills the same height.
+
+#### 2026-11-30 (Sport layout and badge / cruise; all landed on daily)
+- **22:05** `9eb32fc` — center the badge on the painted digits.
+- **21:52** `849f6a3` — center the drive badge between 100 and the speed.
+- **21:46** `c1fa555` — hide the set speed when lateral is on.
+- **21:42** `24bba46` — align the dial and parked readout with the panels.
+- **20:53** `a9c9856` — fill the drive panels and tuck the speed sign.
+- **20:46** `5055d97` — tighten the drive panel gap around the dial.
+- **20:39** `2f7a87d` — center the drive dial and even the side panels.
+- **20:23** `e3723da` / `71e8837` — center the charge arc and even the side columns (plus comment fix).
+- **20:22** `e9e672b` — comma personality replaces stock TACC.
+- **19:08** `f1a6e04` — engage stock TACC from `DI_cruiseState`, not `ACC_ON`.
+- **17:42** `ebee0bc` — show the comma personality when cruise is on with MADS.
+- **17:34** `5e7bfcf` — keep the drive badge hidden unless cruise is controlling.
+- **17:05** `e7692c9` — treat a live `0x7F0` stream as a connected comma.
+- **16:52** `dd57791` — split the drive badge into TACC, personality, lateral, and Autopilot.
+- **16:43** `44f8b61` — badge shows CHILL, EXPERIMENTAL, or ASSIST.
+- **16:35** `dc111a3` — show ASSIST only while TACC or Autosteer is engaged.
+- **16:34** `a2fa55e` — enlarge the parked ring and its readout.
+- **16:02** `35b25f1` — add a bottom strip to the parked screen.
+- **15:33** `67d144f` — fill the drive and parked centre gaps.
+- **15:28** `0255f76` — show 0% engaged when the trip was never on openpilot.
+- **15:00** `a38c02d` — size each centre arc to its own screen.
+- **14:11** `32c6144` / **13:58** `6eb8268` — grow / enlarge the shared centre arc.
+- **13:13** `c3a9cd7` — line up the drive, parked and charging arcs.
+
+### Other work (no commits in this repo)
+
+- **2026-12-07** — Read-only review of fork/upstream PRs, CI, and this `HANDOFF.md` (no pushes).
+- **2026-12-06** — Read-only investigation of Android start/boot entry points (before the boot-autostart implementation above).
+- **2026-12-03** — Read-only Home Assistant security assessment (gestures, token placement). Written to `/workspace/dashpilot-ha-security-assessment.md` on the box; **not committed** to the repo.

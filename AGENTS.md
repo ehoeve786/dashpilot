@@ -179,6 +179,8 @@ On `ccr-42a70bfe-3hkk7o`, **not yet merged into daily** (newest first):
 
 - **Android boot autostart** — `BootReceiver`, a sticky `DashKitLinkService` and a headless `DashKitBackgroundSession` (details in Known issues, "Boot autostart and headless session"). Files: `AndroidManifest.xml`, `service/BootReceiver.kt`, `service/DashKitLinkService.kt`, `service/DashKitBackgroundSession.kt`, `DashKitBleManager.connectInBackground`, `ConnectionViewModel` (`onCleared`, `runStartupDiscovery`), `link_service_stop` strings, README "Start on boot". Not Sport; lands on ccr and daily together.
 
+- **HANDOFF.md DashPilot Bot work log** — docs-only section listing this bot's verified fork commits and read-only reviews. `[skip ci]`.
+
 Landed on `ccr-42a70bfe-3hkk7o` and merged into `comma-via-dashkit` (newest first; check `git log origin/comma-via-dashkit..origin/ccr-42a70bfe-3hkk7o` for what is still unmerged):
 
 - **Cleanups** — the CELLS labels are `P.cellsMin` (upper row) / `P.cellsMax` (lower row); they were named the other way round. `NATIVE_KEYS` (the per-getter fallback when `getStateJson` is missing) now includes `leadLeftDist` / `leadRightDist`. The per-frame `S.stop` `y` write in `render()` was removed with the layout cache (it was always overwritten).
@@ -198,7 +200,7 @@ Earlier Sport work on the same daily line (parked/charge layouts, trip bar, DAS_
 
 ## Conventions for agents
 
-- **Keep AGENTS.md current.** Every commit that changes this repo must update `AGENTS.md` in the same commit so it stays current with the work, key files, features, issues, and conventions. Also keep `HANDOFF.md` current after every piece of work (owner's standing instruction): branch state, what is on the phone and how to check it, an ordered to-do with acceptance criteria, open questions waiting on the owner, build / test / CI steps. Write both so any agent (Claude, Codex, Grok) can pick up cold. This file lives on all fork branches except `main` and branches heading open upstream PRs.
+- **Keep AGENTS.md current.** Every commit that changes this repo must update `AGENTS.md` in the same commit so it stays current with the work, key files, features, issues, and conventions. Also keep `HANDOFF.md` current after every piece of work (owner's standing instruction): branch state, what is on the phone and how to check it, an ordered to-do with acceptance criteria, open questions waiting on the owner, build / test / CI steps. Write both so any agent (Claude, Codex, Grok) can pick up cold. On daily, `HANDOFF.md` also has a **DashPilot Bot work log** (this bot's verified commits and read-only reviews, newest first). This file lives on all fork branches except `main` and branches heading open upstream PRs.
 - **Fork only.** No upstream pushes, PRs, or workflow reruns. No force-push. Do not push this file (or feature work) to `main`. Never touch a fork branch that is heading a clean open upstream PR (no commits, force-pushes, or AGENTS.md on those branches).
 - **Branch flow.** Commit Sport UI on `ccr-42a70bfe-3hkk7o` (pull the tip first). Merge into `comma-via-dashkit` only with an explicit owner approval and a short message (e.g. `Merge centered power bar`). If the merge conflicts, stop and report. Do not merge daily into other branches just to carry this file; add or update `AGENTS.md` as its own commit on a branch when the owner asks, except on `main` and on branches heading open upstream PRs.
 - **No PRs** for this Sport work; local checkout, commit, and push to the named fork branch.

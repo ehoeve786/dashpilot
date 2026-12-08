@@ -7,7 +7,7 @@ Last updated: 2026-12-07 17:40Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from G
 Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table and the "adding a car signal" checklist. This file covers what happened and what is left.
 
 ## Upstream PR #303: BMS_maxDischargePower 0.013 kW/bit (open, 2026-12-08)
-Branch `dbc/bms-max-discharge-scale` (5748233, one commit on upstream main 7a3bf23, 4 DBC lines). Evidence from the owner's comma CAN logs (2026-11-29, 91 min: car drew 225 kW while 0.01 read 194 kW, 43 readings over; 2026-12-02, 73 min: 0x2D2 Imax x V / raw median 0.0129). Daily still has 0.01 (not merged yet). `fix/bms-max-discharge-scale` is superseded. Analysis script: decode 0x252/0x2D2/0x132 on can1.
+Branch `dbc/bms-max-discharge-scale` (5748233, one commit on upstream main 7a3bf23, 4 DBC lines). Evidence from the owner's comma CAN logs (2026-11-29, 91 min: car drew 225 kW while 0.01 read 194 kW, 43 readings over; 2026-12-02, 73 min: 0x2D2 Imax x V / raw median 0.0129). Merged into daily (e2b7312), plus the fork-only `tesla_legacy_model_y_vehicle.dbc` (c50f62d); carry that line into the `legacy-model-y-dbc` PR. `fix/bms-max-discharge-scale` is superseded. Analysis script: decode 0x252/0x2D2/0x132 on can1.
 
 ## Branches
 

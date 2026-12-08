@@ -992,8 +992,11 @@ function placeDriveMarks() {
   // Sit the distance under the visible mark (the octagon is shorter than the light).
   const signOn = Number(S.sign.getAttribute('opacity') || 0) > 0;
   const lightOn = Number(S.light.getAttribute('opacity') || 0) > 0;
+  // The ALL-WAY plate hangs below the octagon, down to y 82 in the sign's own units.
+  const allWayOn = signOn && Number(S.allWay.getAttribute('opacity') || 0) > 0;
+  const signBottom = signY + (allWayOn ? 82 * ks : stopR);
   const markBottom = (lightOn || signOn)
-    ? Math.max(lightOn ? ly + lightH / 2 : -Infinity, signOn ? signY + stopR : -Infinity)
+    ? Math.max(lightOn ? ly + lightH / 2 : -Infinity, signOn ? signBottom : -Infinity)
     : ly + lightH / 2;
   const yUnder = markBottom + numSize / 2 + gap;
   // Settle the left column before measuring the gutter for the label.

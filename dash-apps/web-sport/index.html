@@ -1400,6 +1400,10 @@ function drawCurve() {
 const CHARGER_HOLD_MS = 2000;
 const Charger = { kw: 0, at: 0 };
 let StationFlag = stored('sportStationFlag') === '1';  // this car reports the station's own limit
+// The pack current trails the battery's target by about 0.5 s while it ramps (8 A steps every 0.5 s) or steps
+// down: only a current that stays under the target this long means the charger can't deliver it.
+const BEHIND_MS = 5000;
+const Behind = { since: 0, at: 0 };
 function renderCharge(c, soc, rangeKm, imperial) {
   const now = Date.now(), S2 = Sess;
   const b = Math.max(0, -num(c.packCurrent, 0) * num(c.packVoltage, 0) / 1000), chRaw = Math.max(0, num(c.chargerPower, 0));
@@ -1430,7 +1434,7 @@ function renderCharge(c, soc, rangeKm, imperial) {
   // Who sets the rate. chargeStationLimited: the delivered current is at the station's own limit (legacy Model Y DBC
   // only; elsewhere always 0, so a 0 means "not limited" only on a car that has raised it before, remembered in
   // sportStationFlag). chargeCurrentTarget: the battery's own current target (legacy Model Y only); the pack current
-  // sits on it whenever the battery sets the rate, at any power or charge level. A cold-limited Supercharger session
+  // sits on it whenever the battery sets the rate (after a ~0.5 s lag, see BEHIND_MS). A cold-limited Supercharger session
   // followed it within 1 A from 156 to 133 A while the battery's "up to" (chargeLimit) said 259 kW, which is why
   // chargeLimit is only the last guess: battery within 2 kW of it, or tapering above 80%, is Battery.
   // Cold battery, while the battery sets the rate, from the best source the car gives:
@@ -1443,7 +1447,11 @@ function renderCharge(c, soc, rangeKm, imperial) {
   const heatT = num(c.heatTargetT, 0), pMin = num(c.packTMin, 0), dT = imperial ? 3 * 1.8 : 3, mode = num(c.chargeLimitMode, -1);
   if (c.chargeStationLimited && !StationFlag) { StationFlag = true; store('sportStationFlag', '1'); }
   const station = ch > 0 && !!c.chargeStationLimited;
-  const battSets = target > 0 ? amps >= target - Math.max(3, 0.02 * target)
+  const behind = target > 0 && amps < target - Math.max(3, 0.02 * target);
+  if (!behind || now - Behind.at > 2000) Behind.since = 0;  // a gap in frames starts the wait over
+  if (behind && !Behind.since) Behind.since = now;
+  Behind.at = now;
+  const battSets = target > 0 ? !(behind && now - Behind.since >= BEHIND_MS)
     : StationFlag ? !c.chargeStationLimited : (lim > 0 && b >= lim - 2) || soc >= 80;
   const coldReason = mode >= 0 ? mode === 6 : heatT && pMin ? pMin < heatT - dT : heat >= 0.5;
   const cold = !station && coldReason && (target > 0 ? battSets : true);

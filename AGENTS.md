@@ -183,6 +183,7 @@ On `ccr-42a70bfe-3hkk7o`, **not yet merged into daily** (newest first):
 
 - **Android boot autostart** — `BootReceiver`, a sticky `DashKitLinkService` and a headless `DashKitBackgroundSession` (details in Known issues, "Boot autostart and headless session"). Files: `AndroidManifest.xml`, `service/BootReceiver.kt`, `service/DashKitLinkService.kt`, `service/DashKitBackgroundSession.kt`, `DashKitBleManager.connectInBackground`, `ConnectionViewModel` (`onCleared`, `runStartupDiscovery`), `link_service_stop` strings, README "Start on boot". Not Sport; lands on ccr and daily together.
 
+- **HANDOFF.md On-device tests (PocketPilot)** — numbered phone checks for what emulator CI cannot cover (real BLE, boot autostart after the Samsung 03:00 restart, two phones). Only when the owner is parked.
 - **HANDOFF.md DashPilot Bot work log** — docs-only section listing this bot's verified fork commits and read-only reviews. `[skip ci]`.
 
 Landed on `ccr-42a70bfe-3hkk7o` and merged into `comma-via-dashkit` (newest first; check `git log origin/comma-via-dashkit..origin/ccr-42a70bfe-3hkk7o` for what is still unmerged):

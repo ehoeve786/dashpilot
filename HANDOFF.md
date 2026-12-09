@@ -121,6 +121,18 @@ Branch `dbc/bms-max-discharge-scale` (5748233, one commit on upstream main 7a3bf
 - Samsung auto restart daily at 03:00 local (MST): a userspace restart, so `uptime` does not reset; look for init/vold lines in logcat or `dumpsys activity exit-info`.
 - How to check (read-only, e.g. PocketPilot `adb.query`): `dumpsys activity services com.softwiredtech.dashpilot.debug` (expect `DashKitLinkService`, `isForeground=true`, types `0x10`); `dumpsys activity exit-info com.softwiredtech.dashpilot.debug`; `dumpsys bluetooth_manager` (bonded `DashKit`). App logcat lines will not show (see above).
 
+## On-device tests (PocketPilot) (drafted 2026-12-09; not run yet)
+
+Covers what the emulator CI cannot: real BLE to the DashKit, boot autostart after the Samsung 03:00 restart, two-phone streaming. Run over PocketPilot on the owner's SM-S918W, **only when the owner says they are free and parked, never while driving**. Read-only: no settings changes, no app data clears, no flashing. Package below is `com.softwiredtech.dashpilot.debug` (PKG). CANLens logs: `/sdcard/Download/CANLens` (read with `shell.exec`, copy to `/sdcard/Download/claude-tmp`, `zstd -dc` in Termux, delete the copy after). Record each run (date, app sha, firmware sha, pass/fail per step) in the work log.
+
+1. **Baseline.** `adb.query`: `dumpsys package PKG | grep version`, `dumpsys bluetooth_manager` (bonded `DashKit`), `dumpsys activity services PKG`. Expect: the installed sha matches "On the device"; DashKit bonded; `DashKitLinkService` running, `isForeground=true`, type `0x10`.
+2. **BLE connect, app on screen.** `app.launch` PKG; `screen.snapshot` after 10 s. Expect: dash shows live speed/gear/SoC (not demo values), connection status connected. Check: `adb.logs` tags `DashKitDataSource`/`DashKitBleManager` show `Full CAN filter`; latest CANLens DashKit log shows the phone's `Stream handle=N` line with `sent` > 0 and `failed` 0.
+3. **Background filter.** `ui.global_action` home; wait 30 s; `app.launch` again. Expect logs `Background CAN filter` then `Full CAN filter`, each once per switch; service stays foreground (`dumpsys activity services`).
+4. **Comma badge.** With the comma running, `screen.snapshot` the Sport page. Expect the comma badge matches the comma's state (CHILL/EXPERIMENTAL/TACC/AUTOPILOT). Owner unplugs/replugs the comma only if they offer to: badge follows in under 2 s.
+5. **Boot autostart after the 03:00 restart** (check the next morning, no action needed). `dumpsys activity exit-info PKG` and `adb.logs` WARN for `BootReceiver`: expect `BOOT_COMPLETED: link service started` after 03:00 local, then `DashKitLinkService` foreground. CANLens/DashKit log: phone's stream handle reappears without the app being opened. Fail: `nothing to start` or `skip reason=...` (record the reason).
+6. **Two phones.** Owner connects the second phone (display only) while PKG stays connected. CANLens DashKit log, per-minute `Stream handle=N` for both handles: both `sent` > 0, `lost` ≈ 0, interval ≤ 30 ms; the Android stays the controlling phone (no `Control write ... rejected` for its handle). Disconnect the second phone: the Android's stream continues without a gap > 2 s.
+7. **Clean up.** Delete `/sdcard/Download/claude-tmp` copies; leave the app in the state found.
+
 ## Known issues and decisions
 
 - The iOS app ships only `bus_1_tesla_vehicle.dbc` and `new_gen_juniper.dbc`, not the per-bus legacy DBCs. iOS therefore never gets `chargeStationLimited`, `chargeCurrentTarget`, `heatTargetT` or `chargeLimitMode`, and falls back to heating for Cold battery.

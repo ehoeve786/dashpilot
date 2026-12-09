@@ -54,6 +54,7 @@ Every path below exists in the tree (generated and vendored build outputs, `node
 │   │   ├── car_state_mapper.h
 │   │   └── cars/tesla.h               # Tesla mapper, iqpilot badge, comma 0x7F0 / COMMA_status
 │   ├── common/vehicle_decoder.h
+│   ├── common/ble_packet.h              # DashKit BLE notification parser (both wire formats), used by both apps via VehicleDecoder::decodeBlePacket
 │   └── dbc/                           # DBC parsing (from Cabana)
 │       ├── dbc.cc
 │       ├── dbc.h

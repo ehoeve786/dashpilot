@@ -39,36 +39,21 @@ Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeCreateVehicleDecoder(
     return reinterpret_cast<jlong>(decoder);
 }
 
-JNIEXPORT void JNICALL
-Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeDecodeCanFrames(
+// One DashKit BLE notification as received (common/ble_packet.h parses both wire formats): decodes the frames the
+// mapper reads and runs it once. True if any frame was decoded.
+JNIEXPORT jboolean JNICALL
+Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeDecodeBlePacket(
         JNIEnv* env, jobject thiz,
         jlong decoderHandle,
-        jintArray buses,
-        jintArray addresses,
-        jintArray lengths,
-        jbyteArray data) {
+        jbyteArray payload) {
 
     auto* decoder = reinterpret_cast<VehicleDecoder*>(decoderHandle);
-    jsize count = env->GetArrayLength(buses);
-    std::vector<jint> bus(count), address(count), length(count);
-    env->GetIntArrayRegion(buses, 0, count, bus.data());
-    env->GetIntArrayRegion(addresses, 0, count, address.data());
-    env->GetIntArrayRegion(lengths, 0, count, length.data());
-    jsize dataLen = env->GetArrayLength(data);
-    jbyte* dataBytes = env->GetByteArrayElements(data, nullptr);
-
-    // One BLE packet carries several frames; the mapper runs once for them
-    // (see VehicleDecoder::addPacketFrame).
-    jsize offset = 0;
-    for (jsize i = 0; i < count; i++) {
-        if (length[i] < 0 || length[i] > dataLen - offset) break;
-        decoder->addPacketFrame(bus[i], static_cast<uint32_t>(address[i]),
-                                reinterpret_cast<const uint8_t*>(dataBytes + offset), length[i]);
-        offset += length[i];
-    }
-    decoder->finishPacket();
-
-    env->ReleaseByteArrayElements(data, dataBytes, JNI_ABORT);  // read-only: no copy back
+    jsize n = env->GetArrayLength(payload);
+    jbyte* bytes = env->GetByteArrayElements(payload, nullptr);
+    if (!bytes) return JNI_FALSE;
+    bool any = decoder->decodeBlePacket(reinterpret_cast<const uint8_t*>(bytes), static_cast<size_t>(n));
+    env->ReleaseByteArrayElements(payload, bytes, JNI_ABORT);  // read-only: no copy back
+    return any ? JNI_TRUE : JNI_FALSE;
 }
 
 // Writes the current CarState into `out` (CarState::FIELD_COUNT values): only when a state is shown, not per packet.

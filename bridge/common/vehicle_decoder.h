@@ -1,5 +1,6 @@
 #pragma once
 
+#include "common/ble_packet.h"
 #include "car/can_parsers.h"
 #include "car/can_subscriptions.h"
 #include "car/car_state.h"
@@ -69,6 +70,21 @@ public:
         pending_.clear();
     }
 
+    // One whole BLE notification (see ble_packet.h): its frames the mapper reads, then the mapper once. Other ids
+    // are skipped before decoding: another device on the DashKit (CANLens) may have it send whole buses, and
+    // running the parsers on every frame of those stalls the app. True if any frame was decoded.
+    bool decodeBlePacket(const uint8_t* p, size_t n) {
+        const auto& want = wantedKeys();
+        bool any = false;
+        forEachBleFrame(p, n, [&](int bus, uint32_t id, const uint8_t* data, size_t len) {
+            if (!want.empty() && !std::binary_search(want.begin(), want.end(), key(bus, id))) return;
+            addPacketFrame(bus, id, data, len);
+            any = true;
+        });
+        finishPacket();
+        return any;
+    }
+
     CarState& state() { return state_; }
 
 private:
@@ -82,6 +98,19 @@ private:
     }
     mutable bool subscriptionsProbed_ = false;
     mutable std::vector<std::pair<int, uint32_t>> subscriptions_;
+
+    static uint64_t key(int bus, uint32_t id) { return (static_cast<uint64_t>(bus) << 32) | id; }
+    // subscriptions() as sorted keys, for the per-frame check; empty (take everything) when there is no mapper.
+    const std::vector<uint64_t>& wantedKeys() const {
+        if (!wantedBuilt_) {
+            wantedBuilt_ = true;
+            for (const auto& s : subscriptions()) wanted_.push_back(key(s.first, s.second));
+            std::sort(wanted_.begin(), wanted_.end());
+        }
+        return wanted_;
+    }
+    mutable bool wantedBuilt_ = false;
+    mutable std::vector<uint64_t> wanted_;
 
     CANParsers parsers_;
     std::unique_ptr<CarStateMapper> mapper_;

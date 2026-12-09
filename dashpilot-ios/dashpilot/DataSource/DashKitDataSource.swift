@@ -76,59 +76,17 @@ final class DashKitDataSource: IDataSource {
         decoderLock.unlock()
     }
 
-    // Wire formats from firmware (ble_stream.h):
-    //   original: [count : 1] then per frame [timestamp_us : LE32][bus : 1][addr : LE32][len : 1][data]
-    //   compact:  [0x80] then per frame [id | bus << 11 : LE16][len : 1][data]   (after cmdCompact; no timestamp)
-    // The original format's count is below 0x80, so the first byte tells them apart.
-    private static let compactMark: UInt8 = 0x80
-
+    // The packet is parsed in the shared C++ bridge (common/ble_packet.h, both wire formats), which also skips ids
+    // the mapper doesn't read.
     private func parseAndEmit(_ payload: Data) {
         decoderLock.lock()
         defer { decoderLock.unlock() }
         guard let decoder, !payload.isEmpty else { return }
         var state = BridgeCarState()
-        let decodedAny: Bool = payload.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> Bool in
-            let bytes = raw.bindMemory(to: UInt8.self)
-            guard let base = bytes.baseAddress else { return false }
-            let size = bytes.count
-            var any = false
-            if bytes[0] == Self.compactMark {
-                var offset = 1
-                while offset + 3 <= size {
-                    let h = Int(bytes[offset]) | (Int(bytes[offset + 1]) << 8)
-                    let len = Int(bytes[offset + 2])
-                    offset += 3
-                    guard len <= 8, offset + len <= size else { break }
-                    bridge_add_can_frame(decoder, Int32(h >> 11), UInt32(h & 0x7FF), base + offset, Int32(len))
-                    any = true
-                    offset += len
-                }
-                return any
-            }
-            let count = Int(bytes[0])
-            var offset = 1
-            for _ in 0..<count {
-                // Timestamp is unused by the decoder; skip it.
-                guard offset + 4 + 1 + 4 + 1 <= size else { break }
-                offset += 4
-                let bus = Int(bytes[offset])
-                offset += 1
-                let addr = UInt32(bytes[offset])
-                    | (UInt32(bytes[offset + 1]) << 8)
-                    | (UInt32(bytes[offset + 2]) << 16)
-                    | (UInt32(bytes[offset + 3]) << 24)
-                offset += 4
-                let len = Int(bytes[offset])
-                offset += 1
-                guard offset + len <= size else { break }
-                bridge_add_can_frame(decoder, Int32(bus), addr, base + offset, Int32(len))
-                any = true
-                offset += len
-            }
-            return any
+        let decodedAny = payload.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> Bool in
+            bridge_decode_ble_packet(decoder, raw.bindMemory(to: UInt8.self).baseAddress, Int32(raw.count), &state)
         }
         guard decodedAny else { return }
-        bridge_finish_can_packet(decoder, &state)
 
         let now = ProcessInfo.processInfo.systemUptime
         guard now - lastEmit >= Self.emitInterval else { return }

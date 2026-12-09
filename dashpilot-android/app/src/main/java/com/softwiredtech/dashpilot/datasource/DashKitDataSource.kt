@@ -60,8 +60,6 @@ class DashKitDataSource(
         return currentState
     }
 
-    @Volatile private var wanted = LongArray(0)  // bus shl 32 or id, sorted, for every id the mapper reads
-
     // Two CAN filters: everything the mapper reads, and the background subset (isBackgroundMessage in
     // can_subscriptions.h: what the Sport records and Home Assistant taps need). The app switches to the small one
     // while it is not on screen, so the DashKit sends about a third of the ids: less radio time, less decoding.
@@ -137,10 +135,9 @@ class DashKitDataSource(
             Log.w(TAG, "No CAN filter for this vehicle; the DashKit sends its default set")
             return
         }
-        wanted = wantedKeys(filterIds(payload))
         filterFull = payload
         filterBackground = decoder.backgroundCanFilterPayload()
-        Log.d(TAG, "Subscribing to ${wanted.size} CAN ids (${filterIds(filterBackground).size} in the background)")
+        Log.d(TAG, "Subscribing to ${filterIds(payload).size} CAN ids (${filterIds(filterBackground).size} in the background)")
         writeFilter()
         manager.writeCommand(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
@@ -177,13 +174,9 @@ class DashKitDataSource(
 
     private fun parseAndEmit(payload: ByteArray) {
         if (payload.isEmpty()) return
-        // Decode only what the mapper reads: another device on the DashKit (CANLens over USB or Wi-Fi) may
-        // have it send more, and running the mapper on every frame of a whole bus stalls this thread.
-        val packet = parseCanPacket(payload, wanted)
-        if (packet.count > 0) {
-            if (!decoder.decode(packet)) return
-            decoded = true
-        }
+        // Parsed in C++, which decodes only what the mapper reads: another device on the DashKit (CANLens) may
+        // have it send whole buses, and running the mapper on every frame of those stalls this thread.
+        if (decoder.decode(payload)) decoded = true
         _incoming.tryEmit(Unit)
     }
 }

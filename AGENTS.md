@@ -300,7 +300,7 @@ Run every check that applies and read the output; "it compiled" is not a test.
 - Give the merge sha, run URL, artifact URL, size and expiry (America/Edmonton) after a build, and send the APK file itself (see Conventions).
 - If a test failed or a step was skipped, say so plainly.
 
-Simplify groups 1-3: status table in HANDOFF.md "Simplify status"; open items are iOS (per-packet state copy, Sport records in the bridge, duplicates).
+HANDOFF.md TODO holds only open items; finished ones move to "Done, moved from TODO" with their merge commit (tidied 2026-12-09). Simplify groups 1-3: status table in HANDOFF.md "Simplify status"; open items are iOS (per-packet state copy, Sport records in the bridge, duplicates).
 
 ## Known issues and gotchas
 

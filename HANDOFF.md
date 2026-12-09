@@ -18,6 +18,8 @@ Tests (`app/src/androidTest`):
 - `MainActivityLaunchTest`: cold start stays up 5 s.
 - Removed `ExampleInstrumentedTest` (it asserted the wrong package and would always fail).
 
+First CI run (48402185677): build green; `connectedDebugAndroidTest` hung 37 min and the job was cancelled with no logs. Likely the Compose test rule waiting for an idle main thread behind the live WebView, so `SportPageReplayTest` now uses a plain ActivityScenario. Each test now times out after 3 min (`timeout_msec`), the step after 30 min, and reports/logcat upload on cancel too.
+
 Local checks (cloud, no KVM): `assembleDebugAndroidTest` and `testDebugUnitTest` pass (CanFilterSelectorTest 4/4). The emulator run itself is CI only; first run pending. Not covered: real BLE, Samsung boot, two phones (see "On-device tests (PocketPilot)").
 
 ## In-car check: comma badge (first installed 08ea47a + firmware 3da7b6c ≈2026-12-09 13:50Z)

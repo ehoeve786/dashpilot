@@ -117,6 +117,7 @@ jobs:
           script: echo "AVD snapshot created"
 
       - name: Instrumented tests
+        timeout-minutes: 30
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ env.API_LEVEL }}
@@ -129,7 +130,7 @@ jobs:
           script: ../scripts/ci-emulator-tests.sh
 
       - name: Upload test reports and logcat
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v6
         with:
           name: emulator-tests-${{ github.sha }}

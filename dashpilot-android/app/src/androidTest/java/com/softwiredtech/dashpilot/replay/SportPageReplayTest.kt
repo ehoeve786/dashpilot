@@ -7,7 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.activity.compose.setContent
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.softwiredtech.dashpilot.datamodel.dash.CarState
 import com.softwiredtech.dashpilot.datamodel.dash.DashState
@@ -21,7 +22,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
@@ -31,28 +31,36 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * The Sport dash page (assets/web-sport) in the app's WebDashView, fed CarStates decoded from the recorded drive by
  * the real JNI decoder. Reads back what the page shows: speed, gear, SoC, tyres, climate and the assist badge.
+ * A plain ActivityScenario, not the Compose test rule: that rule waits for the main thread to go idle, which a live
+ * WebView page never lets it do (the first CI run hung there).
  */
 @RunWith(AndroidJUnit4::class)
 class SportPageReplayTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private lateinit var scenario: ActivityScenario<ComponentActivity>
+    private lateinit var activity: ComponentActivity
 
     private lateinit var decoder: CanFrameDecoder
     private val drive = Replay.fixture()
     private val states = MutableStateFlow(DashState())
 
     @Before fun setUp() {
-        decoder = Replay.decoder(compose.activity)
-        compose.setContent {
+        scenario = ActivityScenario.launch(ComponentActivity::class.java)
+        scenario.onActivity { activity = it }
+        decoder = Replay.decoder(activity)
+        scenario.onActivity { it.setContent {
             WebDashView(
                 modifier = Modifier.fillMaxSize(),
                 url = LOCAL_ASSET_BASE_URL + "web-sport/index.html",
                 scope = rememberCoroutineScope(),
                 dashStateFlow = states,
             )
-        }
+        } }
     }
 
-    @After fun tearDown() = decoder.destroy()
+    @After fun tearDown() {
+        scenario.close()
+        decoder.destroy()
+    }
 
     @Test fun drivePageShowsTheRecordedDrive() {
         show(Replay.decode(decoder, drive))
@@ -107,8 +115,8 @@ class SportPageReplayTest {
     private fun probe(): String? {
         val result = AtomicReference<String?>()
         val done = CountDownLatch(1)
-        compose.activity.runOnUiThread {
-            val web = findWebView(compose.activity.window.decorView)
+        activity.runOnUiThread {
+            val web = findWebView(activity.window.decorView)
             if (web == null) done.countDown()
             else web.evaluateJavascript(PROBE) { result.set(it); done.countDown() }
         }

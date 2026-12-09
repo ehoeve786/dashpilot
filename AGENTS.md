@@ -40,7 +40,7 @@ Every path below exists in the tree (generated and vendored build outputs, `node
 │
 ├── .github/
 │   └── workflows/
-│       ├── android-build.yml          # Build Android App: push to main or comma-via-dashkit, and PRs; Gradle cache is writable
+│       ├── android-build.yml          # Build Android App: push to main, comma-via-dashkit or test/**, and PRs; build + unit tests, then emulator-tests (API 34 x86_64, not blocking yet); Gradle cache is writable
 │       └── ios-build.yml              # Build iOS App: push to main and refactor/fix/feat/perf branches, PRs from forks; a newer push cancels a waiting build
 │
 ├── bridge/                            # shared C++ CAN → CarState, compiled into both apps
@@ -126,7 +126,7 @@ Every path below exists in the tree (generated and vendored build outputs, `node
 │   │       │   └── res/               # strings (en, de, hu), themes, drawables, xml
 │   │       ├── debug/                 # debug google-services and strings
 │   │       ├── test/                  # unit tests (BLE, datasource, enrollment, …)
-│   │       └── androidTest/
+│   │       └── androidTest/           # emulator tests (CI emulator-tests job): replay/ (recorded drive → JNI decoder → Sport page, comma badge, CAN filter switch), service/BootStartTest, MainActivityLaunchTest; assets/replay/tacc_drive.csv
 │   └── bridge/                        # Android JNI wrapper around ../../bridge
 │       ├── CMakeLists.txt
 │       ├── build.gradle.kts
@@ -267,7 +267,8 @@ A new `CarState` value touches all of these; miss one and the value silently rea
 - User-visible text goes in `res/values/strings.xml` **and** `values-de` and `values-hu`. Escape apostrophes as `\'`; an unescaped one failed the daily build.
 - New Kotlin logic that can be plain (no Android types) should be: then it can be unit-tested on the JVM (see `SportRecordsTracker`). Keep `org.json` and `android.*` out of that part.
 - Secrets (webhook URLs, tokens) are never logged, never shown after saving, and stored only sealed (see `HomeAssistantWebhooks`).
-- CI only runs `./gradlew assembleDebug`. It does not run unit tests or lint, so a green build does not mean your tests passed: run them yourself (step 6).
+- CI runs `./gradlew assembleDebug testDebugUnitTest`, then the `emulator-tests` job (`connectedEmulatorAndroidTest` on an API 34 emulator; build type `emulator` = debug unminified, because a test APK can't link against the R8-minified debug build, via `scripts/ci-emulator-tests.sh`). That job is `continue-on-error` for now, so check its result yourself. No lint. Real Bluetooth is not covered: HANDOFF.md "On-device tests (PocketPilot)".
+- Instrumented tests can't run in a cloud session (no KVM). Compile them with `./gradlew assembleEmulatorAndroidTest` and check page-side assertions with Playwright (step 6); the emulator run is in CI.
 
 ### 6. Test before you commit
 

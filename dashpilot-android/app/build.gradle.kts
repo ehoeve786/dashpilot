@@ -34,6 +34,10 @@ android {
         }
     }
 
+    testBuildType = "emulator"
+    // The emulator build is the debug app unminified: same Firebase config (src/emulator, a copy of src/debug's) and resources.
+    sourceSets.maybeCreate("emulator").res.srcDir("src/debug/res")
+
     buildTypes {
         debug {
             // Installs beside the Play Store app instead of replacing it
@@ -43,6 +47,15 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // Emulator tests only (CI emulator-tests job): the debug build is minified, and a test APK can't link
+        // against R8-renamed Kotlin and AndroidX classes. Same package and key as debug, not shrunk.
+        create("emulator") {
+            initWith(getByName("debug"))
+            isDebuggable = true
+            isMinifyEnabled = false
+            isShrinkResources = false
+            matchingFallbacks += listOf("debug")
         }
         release {
             isMinifyEnabled = true
@@ -127,4 +140,5 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+    "emulatorImplementation"(libs.androidx.compose.ui.test.manifest)
 }

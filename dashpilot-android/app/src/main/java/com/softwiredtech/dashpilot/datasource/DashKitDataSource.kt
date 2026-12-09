@@ -63,15 +63,12 @@ class DashKitDataSource(
     // Two CAN filters: everything the mapper reads, and the background subset (isBackgroundMessage in
     // can_subscriptions.h: what the Sport records and Home Assistant taps need). The app switches to the small one
     // while it is not on screen, so the DashKit sends about a third of the ids: less radio time, less decoding.
-    @Volatile private var filterFull = ByteArray(0)
-    @Volatile private var filterBackground = ByteArray(0)
-    @Volatile private var background = false
+    private val filters = CanFilterSelector()
+    private val background get() = filters.background
 
     /** The app went to the background (true) or came back (false): send the matching CAN filter. */
     fun setBackground(bg: Boolean) {
-        if (background == bg) return
-        background = bg
-        if (filterFull.isNotEmpty()) writeFilter()
+        filters.setBackground(bg)?.let(::writeFilter)
     }
 
     // Which phone sends the commands when two are connected (0x4F: 0 claims, 1 read-only), from "DashKit controls
@@ -89,11 +86,8 @@ class DashKitDataSource(
         )
     }
 
-    private fun writeFilter() {
-        val small = background && filterBackground.isNotEmpty()
-        val payload = if (small) filterBackground else filterFull
-        if (payload.isEmpty()) return
-        Log.d(TAG, if (small) "Background CAN filter" else "Full CAN filter")
+    private fun writeFilter(payload: ByteArray) {
+        Log.d(TAG, if (filters.isBackgroundPayload(payload)) "Background CAN filter" else "Full CAN filter")
         manager.writeCommand(SERVICE_UUID, FILTER_UUID, payload, TAG, urgent = true)
     }
 
@@ -135,10 +129,9 @@ class DashKitDataSource(
             Log.w(TAG, "No CAN filter for this vehicle; the DashKit sends its default set")
             return
         }
-        filterFull = payload
-        filterBackground = decoder.backgroundCanFilterPayload()
-        Log.d(TAG, "Subscribing to ${filterIds(payload).size} CAN ids (${filterIds(filterBackground).size} in the background)")
-        writeFilter()
+        val backgroundPayload = decoder.backgroundCanFilterPayload()
+        Log.d(TAG, "Subscribing to ${filterIds(payload).size} CAN ids (${filterIds(backgroundPayload).size} in the background)")
+        filters.setFilters(payload, backgroundPayload)?.let(::writeFilter)
         manager.writeCommand(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
             VehicleControl.payload(VehicleControl.CMD_COMPACT, 1), TAG, noResponse = true, urgent = true

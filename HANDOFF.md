@@ -6,6 +6,26 @@ Last updated: 2026-12-09 16:45Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from G
 
 Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table and the "adding a car signal" checklist. This file covers what happened and what is left.
 
+## Emulator tests in CI (`test/emulator-ci`, merged into daily 2026-12-09)
+
+Owner approved the plan 2026-12-09. Job `emulator-tests` in `android-build.yml`: ubuntu-24.04 with KVM, `reactivecircus/android-emulator-runner@v2`, API 34 `google_apis` x86_64, AVD snapshot cached (`avd-34-google_apis-x86_64-v1`), test APKs built before the emulator boots, `scripts/ci-emulator-tests.sh` runs the instrumented tests and keeps logcat; reports + logcat uploaded on failure. `needs: build`, `continue-on-error: true` (non-blocking for its first week, then make it required if it is stable). The build job now also runs `testDebugUnitTest`, and `test/**` branches trigger the workflow.
+
+Tests (`app/src/androidTest`):
+- `replay/DecoderReplayTest`: `assets/replay/tacc_drive.csv` (33 s of canlens-logs `can-log-dashkit-2026-11-22-102056.csv`, trimmed: the last 2 s plus the last frame per bus/id/first byte before) packed into original-format BLE packets → real JNI decoder (legacy profile). Expects 60 km/h, D, TACC set 59.4, energy 54.12/55.38 kWh, cabin 16 °C, climate on, fan auto, tyres 2.80/2.85 bar. Then comma frames (0x7F3 `04`, 0x7F0 `01 5a`/`03 5a`): CHILL, EXPERIMENTAL, gone after 2.7 s (back to TACC), and DAS_autopilotState 3: AUTOPILOT.
+- `replay/SportPageReplayTest`: the same states into the app's `WebDashView` with `web-sport`; a JS probe reads the page's own `S`/`B`/`C` objects: speed "60", gear "D", SoC "98", tyres "41" psi, fan "AUTO", caption "CABIN 16°…", badge TACC → CHILL → EXPERIMENTAL → TACC → AUTOPILOT. Expected values were checked in headless Chromium with the host-decoded state (the C++ replay tool and probe were scratch, not committed).
+- `replay/CanFilterSwitchTest`: the decoder's real full/background filter payloads through `CanFilterSelector` (new, `datasource/`; the small app change: DashKitDataSource's filter choice moved there, same writes as before). JVM test `CanFilterSelectorTest` too.
+- `service/BootStartTest`: `BootReceiver` called directly (BOOT_COMPLETED is protected). Nothing set up → no service; other action → ignored; saved DashKit address with Bluetooth off (`svc bluetooth disable`) → `DashKitLinkService` starts and waits for Bluetooth, then stops. Skipped if Bluetooth can't be turned off.
+- `MainActivityLaunchTest`: cold start stays up 5 s.
+- Removed `ExampleInstrumentedTest` (it asserted the wrong package and would always fail).
+
+First CI run (48402185677): build green; `connectedDebugAndroidTest` hung 37 min and the job was cancelled with no logs. Likely the Compose test rule waiting for an idle main thread behind the live WebView, so `SportPageReplayTest` now uses a plain ActivityScenario. Each test now times out after 3 min (`timeout_msec`), the step after 30 min, and reports/logcat upload on cancel too.
+
+Second run (48412135993): the app crashed at start under the test runner (`NoSuchMethodError` in R8-renamed `kotlin.jvm.internal`): the debug build is the minified daily driver. New build type `emulator` (initWith debug, unminified, debuggable, same package/key, `src/emulator/google-services.json` = copy of debug's, res from `src/debug/res`) is `testBuildType`; CI runs `connectedEmulatorAndroidTest`. The phone's debug APK is unchanged. The first run's hang was most likely this crash too.
+
+Third run (48420415581, 44b53d6): green. 10/10 instrumented tests passed, 0 skipped (so `BootStartTest` did turn Bluetooth off), test step 75 s, whole job ≈5 min with the AVD cached. Still `continue-on-error`; make it required after a week of green runs.
+
+Local checks (cloud, no KVM): `assembleDebugAndroidTest` and `testDebugUnitTest` pass (CanFilterSelectorTest 4/4). The emulator run itself is CI only; first run pending. Not covered: real BLE, Samsung boot, two phones (see "On-device tests (PocketPilot)").
+
 ## In-car check: comma badge (first installed 08ea47a + firmware 3da7b6c ≈2026-12-09 13:50Z)
 **PASSED 2026-12-09 on app 02c1d3a + firmware c0a16e0 (owner):** cruise engaged → EXPERIMENTAL; comma unplugged → TACC; plugged back → EXPERIMENTAL; each under 1 s.
 The full checklist is in dashkit-firmware HANDOFF.md, "In-car checklist". App side: the comma badge and mode come only from DASHKIT_status bit 2 (`DASHKIT_comma`). On older firmware the dash never shows comma mode. With the comma plugged in, comma mode appears within ≈1 s; after unplugging, Autosteer/TACC mode returns within ≈2–3 s. If the dash flips between modes while the comma is plugged in, pull the CANLens log and look for gaps in the 0x7F3 frames.

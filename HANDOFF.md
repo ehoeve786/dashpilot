@@ -39,7 +39,7 @@ Branch `dbc/bms-max-discharge-scale` (5748233, one commit on upstream main 7a3bf
 
 ## Branches
 
-- `comma-via-dashkit`: the daily branch. Each push builds the Android APK ("Build Android App"). iOS builds run only on PRs and on `main`.
+- `comma-via-dashkit`: the daily branch. Each push builds the Android APK ("Build Android App"). Since 2026-12-09 the iOS app also builds on every push to `comma-via-dashkit` and to `refactor/**`, `fix/**`, `feat/**`, `perf/**` branches (and on PRs), so Swift changes get checked without a PR. `workflow_dispatch` would have to be on `main` (the default branch, an upstream mirror), so it isn't used.
 - Work goes on `feat/…`, `fix/…` or `perf/…` from daily, opened as a PR against daily, and merged only with the owner's go-ahead in the session doing the work.
 - `ccr-42a70bfe-3hkk7o` is for work on the Sport page alone.
 - `main` mirrors upstream.

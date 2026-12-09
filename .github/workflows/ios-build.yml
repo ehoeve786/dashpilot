@@ -1,8 +1,10 @@
 name: Build iOS App
 
 on:
+  # Work branches build on every push, from their own copy of this file (workflow_dispatch would have to live on
+  # main, the default branch, which mirrors upstream). The fork is public, so macOS minutes are free.
   push:
-    branches: [main]
+    branches: [main, comma-via-dashkit, 'refactor/**', 'fix/**', 'feat/**', 'perf/**']
   pull_request:
 
 jobs:

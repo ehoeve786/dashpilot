@@ -381,10 +381,9 @@ public:
 
         // openpilot state from the comma 3X. The DashKit relays its 0x7F0 frames as app-only
         // frames (not in the firmware used-message list; the CAN filter subscribes because this
-        // read runs). After more than 2 s of comma silence it injects one all-zero 0x7F0 and stops.
-        // There is no connected bit. A comma is present while frames arrive: any nonzero payload
-        // in the last 2.5 s, or at least two frames in that window. One all-zero frame after a gap
-        // of more than 2 s is the timeout marker, and 2.5 s with no frame expires the link.
+        // read runs). Whether a comma is there is DASHKIT_comma: the DashKit clears it 2 s after
+        // the comma's last status, and DASHKIT_status itself comes once a second (older than 2.5 s:
+        // the DashKit is gone too).
         uint64_t commaActive = 0, commaExp = 0, commaLane = 0, commaMads = 0, commaCruise = 0;
         if (cp.getRaw(1, "COMMA_status", "COMMA_active", &commaActive)) {
             cp.getRaw(1, "COMMA_status", "COMMA_experimental", &commaExp);
@@ -392,9 +391,9 @@ public:
             cp.getRaw(1, "COMMA_status", "COMMA_mads", &commaMads);
             cp.getRaw(1, "COMMA_status", "COMMA_vCruise", &commaCruise);
         }
-        const auto stream = cp.frameStream(1, 0x7F0, std::chrono::milliseconds(2500), std::chrono::milliseconds(2000));
-        const bool timeout = stream.any && !stream.lastNonzero && !stream.previousWithinGap;
-        const bool live = !timeout && (stream.nonzero > 0 || stream.count >= 2);
+        uint64_t comma = 0;
+        const bool live = cp.getRaw(1, "DASHKIT_status", "DASHKIT_comma", &comma) && comma &&
+                          cp.fresh(1, "DASHKIT_status", "DASHKIT_comma", std::chrono::milliseconds(2500));
         if (!live) commaActive = commaExp = commaLane = commaMads = 0;
         // COMMA_active is only "controlling" with a real set speed. The C3X sends vCruise 255
         // (V_CRUISE_UNSET) and can set the active bit while openpilot is merely available.

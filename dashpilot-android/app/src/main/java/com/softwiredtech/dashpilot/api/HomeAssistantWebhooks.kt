@@ -39,9 +39,6 @@ object HomeAssistantWebhooks {
     /** Binding control ids for a webhook start with this; the rest is the hook id. */
     const val CONTROL_PREFIX = "ha:"
 
-    /** The single-webhook binding id used by the first build; migrated to a named hook on load. */
-    const val LEGACY_CONTROL_ID = "home_assistant"
-
     /** Finger counts that can call a webhook. A 5-finger hold long enough is also the DashKit's factory reset. */
     val FINGER_COUNTS = 3..5
 
@@ -137,25 +134,6 @@ object HomeAssistantWebhooks {
             .remove(labelKey(id))
             .putString(KEY_IDS, (ids(context) - id).joinToString(","))
             .apply()
-    }
-
-    /**
-     * The first build stored one URL per finger count (keys url_3 / label_3). Turns it into a named hook and
-     * returns its id, or null when there is nothing to migrate.
-     */
-    fun migrateLegacy(context: Context, fingers: Int): String? {
-        val p = prefs(context)
-        val sealed = p.getString("url_$fingers", null) ?: return null
-        val label = p.getString("label_$fingers", null).orEmpty()
-        val id = newId(context)
-        p.edit()
-            .remove("url_$fingers")
-            .remove("label_$fingers")
-            .putString(urlKey(id), sealed)
-            .putString(labelKey(id), label)
-            .putString(KEY_IDS, (ids(context) + id).joinToString(","))
-            .apply()
-        return id
     }
 
     /**

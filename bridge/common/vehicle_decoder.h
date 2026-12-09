@@ -31,19 +31,14 @@ public:
 
     // The CAN filter payload a DashKit needs for this vehicle (see
     // car/can_subscriptions.h); empty if the vehicle type has no mapper.
-    // Probes with a throwaway mapper so the live one keeps its state.
     std::vector<uint8_t> canFilterPayload() const {
-        auto probe = createMapper(vehicleType_);
-        if (!probe) return {};
-        return encodeCanFilter(probeCanSubscriptions(parsers_, *probe));
+        return encodeCanFilter(subscriptions());
     }
 
     // The background subset of canFilterPayload(): only the messages isBackgroundMessage() keeps.
     std::vector<uint8_t> backgroundCanFilterPayload() const {
-        auto probe = createMapper(vehicleType_);
-        if (!probe) return {};
         std::vector<std::pair<int, uint32_t>> keep;
-        for (const auto& s : probeCanSubscriptions(parsers_, *probe)) {
+        for (const auto& s : subscriptions()) {
             if (isBackgroundMessage(parsers_.messageName(s.first, s.second))) keep.push_back(s);
         }
         return encodeCanFilter(keep);
@@ -77,6 +72,17 @@ public:
     CarState& state() { return state_; }
 
 private:
+    // The (bus, id) list the mapper reads, probed once with a throwaway mapper so the live one keeps its state.
+    const std::vector<std::pair<int, uint32_t>>& subscriptions() const {
+        if (!subscriptionsProbed_) {
+            subscriptionsProbed_ = true;
+            if (auto probe = createMapper(vehicleType_)) subscriptions_ = probeCanSubscriptions(parsers_, *probe);
+        }
+        return subscriptions_;
+    }
+    mutable bool subscriptionsProbed_ = false;
+    mutable std::vector<std::pair<int, uint32_t>> subscriptions_;
+
     CANParsers parsers_;
     std::unique_ptr<CarStateMapper> mapper_;
     std::string vehicleType_;

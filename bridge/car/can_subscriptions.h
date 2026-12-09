@@ -60,7 +60,7 @@ inline bool isBackgroundMessage(const std::string& name) {
         "UI_range", "UI_rangeSOC",                            // rated range
         "VCSEC_TPMSData",                                     // tyre pressures
         "DAS_status", "DAS_status2", "DI_locStatus", "DI_state",  // Autopilot, lane keep, cruise stalk
-        "COMMA_status",                                       // openpilot
+        "COMMA_status", "DASHKIT_status",                     // openpilot, and whether a comma is there
         "UI_status2",                                         // touch points: Home Assistant taps
     };
     for (const char* n : kNames) if (name == n) return true;

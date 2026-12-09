@@ -13,14 +13,18 @@ class CanFrameDecoder(
         profile.dbcContents, profile.busIndices, profile.type
     )
 
-    // Decodes one BLE packet's frames in a single JNI call and returns the whole
-    // state as its value array; turn it into a CarState with arrayToCarState only
-    // when one is needed (the data source does that once per emitted state).
-    @Synchronized fun decodeValues(packet: CanPacket): DoubleArray? {
-        if (decoderHandle == 0L) return null
-        return bridge.nativeDecodeCanFrames(
-            decoderHandle, packet.buses, packet.addresses, packet.lengths, packet.data
-        )
+    /** Runs one BLE packet's frames through the mapper in a single JNI call. False once destroyed. */
+    @Synchronized fun decode(packet: CanPacket): Boolean {
+        if (decoderHandle == 0L) return false
+        bridge.nativeDecodeCanFrames(decoderHandle, packet.buses, packet.addresses, packet.lengths, packet.data)
+        return true
+    }
+
+    /** Writes the current state into [out] (CarState.FIELD_COUNT values; see arrayToCarState). False once destroyed. */
+    @Synchronized fun readState(out: DoubleArray): Boolean {
+        if (decoderHandle == 0L) return false
+        bridge.nativeReadState(decoderHandle, out)
+        return true
     }
 
     /** The CAN ids this vehicle's mapper reads, in the DashKit CAN filter wire

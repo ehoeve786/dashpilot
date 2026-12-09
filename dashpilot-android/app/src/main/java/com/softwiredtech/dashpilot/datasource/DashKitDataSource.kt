@@ -47,15 +47,15 @@ class DashKitDataSource(
         }
     }
 
-    @Volatile private var latestValues: DoubleArray? = null
-    private var snapshotValues: DoubleArray? = null  // the array currentState was built from
+    @Volatile private var decoded = false  // a packet changed the decoder's state since the last snapshot
+    private val stateValues = DoubleArray(CarState.FIELD_COUNT)
     private var currentState = CarState()
 
+    // The state is read out of the decoder only here, at most once per emitted state, not per packet.
     @Synchronized private fun snapshot(): CarState {
-        val values = latestValues
-        if (values != null && values !== snapshotValues) {
-            currentState = CanFrameDecoder.arrayToCarState(values)
-            snapshotValues = values
+        if (decoded) {
+            decoded = false
+            if (decoder.readState(stateValues)) currentState = CanFrameDecoder.arrayToCarState(stateValues)
         }
         return currentState
     }
@@ -181,7 +181,8 @@ class DashKitDataSource(
         // have it send more, and running the mapper on every frame of a whole bus stalls this thread.
         val packet = parseCanPacket(payload, wanted)
         if (packet.count > 0) {
-            latestValues = decoder.decodeValues(packet) ?: return
+            if (!decoder.decode(packet)) return
+            decoded = true
         }
         _incoming.tryEmit(Unit)
     }

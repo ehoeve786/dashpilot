@@ -39,7 +39,7 @@ Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeCreateVehicleDecoder(
     return reinterpret_cast<jlong>(decoder);
 }
 
-JNIEXPORT jdoubleArray JNICALL
+JNIEXPORT void JNICALL
 Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeDecodeCanFrames(
         JNIEnv* env, jobject thiz,
         jlong decoderHandle,
@@ -69,12 +69,25 @@ Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeDecodeCanFrames(
     decoder->finishPacket();
 
     env->ReleaseByteArrayElements(data, dataBytes, JNI_ABORT);  // read-only: no copy back
+}
 
-    double output[CarState::FIELD_COUNT];
-    decoder->state().toArray(output);
+// Writes the current CarState into `out` (CarState::FIELD_COUNT values): only when a state is shown, not per packet.
+JNIEXPORT void JNICALL
+Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeReadState(
+        JNIEnv* env, jobject thiz,
+        jlong decoderHandle,
+        jdoubleArray out) {
+    if (decoderHandle == 0 || env->GetArrayLength(out) < static_cast<jsize>(CarState::FIELD_COUNT)) return;
+    double values[CarState::FIELD_COUNT];
+    reinterpret_cast<VehicleDecoder*>(decoderHandle)->state().toArray(values);
+    env->SetDoubleArrayRegion(out, 0, CarState::FIELD_COUNT, values);
+}
 
-    jdoubleArray result = env->NewDoubleArray(CarState::FIELD_COUNT);
-    env->SetDoubleArrayRegion(result, 0, CarState::FIELD_COUNT, output);
+static jbyteArray toByteArray(JNIEnv* env, const std::vector<uint8_t>& bytes) {
+    jbyteArray result = env->NewByteArray(static_cast<jsize>(bytes.size()));
+    if (result != nullptr && !bytes.empty()) {
+        env->SetByteArrayRegion(result, 0, static_cast<jsize>(bytes.size()), reinterpret_cast<const jbyte*>(bytes.data()));
+    }
     return result;
 }
 
@@ -84,32 +97,16 @@ JNIEXPORT jbyteArray JNICALL
 Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeCanFilterPayload(
         JNIEnv* env, jobject thiz,
         jlong decoderHandle) {
-    std::vector<uint8_t> payload;
-    if (decoderHandle != 0) {
-        payload = reinterpret_cast<VehicleDecoder*>(decoderHandle)->canFilterPayload();
-    }
-    jbyteArray result = env->NewByteArray(static_cast<jsize>(payload.size()));
-    if (result != nullptr && !payload.empty()) {
-        env->SetByteArrayRegion(result, 0, static_cast<jsize>(payload.size()),
-                                reinterpret_cast<const jbyte*>(payload.data()));
-    }
-    return result;
+    if (decoderHandle == 0) return toByteArray(env, {});
+    return toByteArray(env, reinterpret_cast<VehicleDecoder*>(decoderHandle)->canFilterPayload());
 }
 
 JNIEXPORT jbyteArray JNICALL
 Java_com_softwiredtech_dashpilot_jni_VehicleBridge_nativeBackgroundCanFilterPayload(
         JNIEnv* env, jobject thiz,
         jlong decoderHandle) {
-    std::vector<uint8_t> payload;
-    if (decoderHandle != 0) {
-        payload = reinterpret_cast<VehicleDecoder*>(decoderHandle)->backgroundCanFilterPayload();
-    }
-    jbyteArray result = env->NewByteArray(static_cast<jsize>(payload.size()));
-    if (result != nullptr && !payload.empty()) {
-        env->SetByteArrayRegion(result, 0, static_cast<jsize>(payload.size()),
-                                reinterpret_cast<const jbyte*>(payload.data()));
-    }
-    return result;
+    if (decoderHandle == 0) return toByteArray(env, {});
+    return toByteArray(env, reinterpret_cast<VehicleDecoder*>(decoderHandle)->backgroundCanFilterPayload());
 }
 
 JNIEXPORT void JNICALL

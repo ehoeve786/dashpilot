@@ -196,22 +196,7 @@ class ConnectionViewModel : ViewModel() {
         _sportKickdownPercent.value = getSportKickdownPercent(context)
         _acSwing.value = getAcSwing(context)
         _fingerActions.value = getFingerActions(context)
-        migrateLegacyWebhooks(context)
         _haWebhooks.value = HomeAssistantWebhooks.list(context)
-    }
-
-    /** The first build kept one webhook per finger count under the binding id "home_assistant". */
-    private fun migrateLegacyWebhooks(context: Context) {
-        val actions = _fingerActions.value
-        if (actions.values.none { it == HomeAssistantWebhooks.LEGACY_CONTROL_ID }) return
-        val next = actions.toMutableMap()
-        for ((fingers, id) in actions) {
-            if (id != HomeAssistantWebhooks.LEGACY_CONTROL_ID) continue
-            val hookId = HomeAssistantWebhooks.migrateLegacy(context, fingers)
-            if (hookId != null) next[fingers] = HomeAssistantWebhooks.controlId(hookId) else next.remove(fingers)
-        }
-        _fingerActions.value = next
-        setFingerActions(context, next)
     }
 
     fun addHaWebhook(context: Context, label: String, url: String): Boolean {

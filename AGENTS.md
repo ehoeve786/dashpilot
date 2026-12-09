@@ -8,7 +8,7 @@ Lives on all fork branches except main and branches heading open upstream PRs. T
 
 [DashPilot](https://github.com/softwiredtech/dashpilot) is the companion app for [DashKit](https://github.com/softwiredtech/dashkit-firmware), an open-source Tesla controller. DashKit streams live car data over BLE; the app turns it into a dashboard (speed, gear, cruise, battery, climate, tyres, and more) and can send some car controls.
 
-This fork keeps **comma / openpilot** support on `comma-via-dashkit`. Upstream `main` removed that path (it survives only on the unmaintained `comma-data-source` branch). Here, DashKit relays comma 3X `0x7F0` / `COMMA_status` frames; a live stream (any nonzero payload in 2.5 s, or at least two frames) means a comma is present. There is no connected bit. After more than 2 s of silence the firmware injects one all-zero `0x7F0` and stops.
+This fork keeps **comma / openpilot** support on `comma-via-dashkit`. Upstream `main` removed that path (it survives only on the unmaintained `comma-data-source` branch). Here, DashKit relays comma 3X `0x7F0` / `COMMA_status` frames, and `DASHKIT_status` bit 2 (`DASHKIT_comma`) says whether a comma is there: the firmware clears it 2 s after the comma's last status, and the app also treats a `DASHKIT_status` older than 2.5 s as no comma. Needs firmware with `dashkit_status.c`; older firmware shows no comma.
 
 The owner's setup: a **comma C3X** running **IQ.Pilot** and **dashkitd**, and a **Samsung S23 Ultra** running **PocketPilot**. The app in this repo is still named DashPilot (`com.softwiredtech.dashpilot`). Badge names follow iqpilot: Chill / Experimental replace stock TACC when a comma is present (see `teslaAssistLabel` in `bridge/car/cars/tesla.h`, mirrored in `dash-apps/web-sport/index.html`).
 

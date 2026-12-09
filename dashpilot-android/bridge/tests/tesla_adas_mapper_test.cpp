@@ -32,6 +32,12 @@ void setBits(uint8_t* frame, int start, int len, uint64_t value) {
     }
 }
 
+// DASHKIT_status (0x7F3, bus 1) with DASHKIT_comma (bit 2): the DashKit hears a comma.
+void commaUp(VehicleDecoder& dec, bool on = true) {
+    uint8_t f[1] = {static_cast<uint8_t>(on ? 0x04 : 0)};
+    dec.updateFrame(1, 0x7F3, f, 1);
+}
+
 struct Harness {
     VehicleDecoder decoder;
     explicit Harness(const std::string& dbc) : decoder({dbc, dbc}, {0, 1}, "dashkit") {}
@@ -82,36 +88,27 @@ void autosteer_counts_as_assist(const std::string& dbc) {
     CHECK(h.autopilotState(AVAILABLE) == 0);
 }
 
-void comma_presence_follows_the_frame_stream(const std::string& dbc) {
+void comma_presence_follows_dashkit_status(const std::string& dbc) {
     VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
-    auto feed = [&](uint8_t b0) {
-        uint8_t f[8] = {b0, 0, 0, 0, 0, 0, 0, 0};
-        dec.updateFrame(1, 0x7F0, f, 8);
-        dec.updateMapper();
-    };
+    uint8_t f[8] = {0x02, 0, 0, 0, 0, 0, 0, 0};  // bit 1: experimental
     dec.updateMapper();
     CHECK(dec.state().commaConnected == 0);
-    feed(0);  // one all-zero frame: the timeout marker, not a live comma
-    CHECK(dec.state().commaConnected == 0);
-    feed(0x02);  // bit 1: experimental, a nonzero payload
-    CHECK(dec.state().commaConnected == 1);
-    CHECK(dec.state().experimentalMode == 1);
-    VehicleDecoder zeros({dbc, dbc}, {0, 1}, "dashkit");
-    uint8_t z[8] = {};
-    zeros.updateFrame(1, 0x7F0, z, 8);
-    zeros.updateMapper();
-    zeros.updateFrame(1, 0x7F0, z, 8);  // a second frame inside the window
-    zeros.updateMapper();
-    CHECK(zeros.state().commaConnected == 1);
-    CHECK(zeros.state().experimentalMode == 0);
-    // The firmware's one zero after more than 2 s of silence drops the link at once.
-    feed(0x02);
-    std::this_thread::sleep_for(std::chrono::milliseconds(2100));
-    feed(0);
+    dec.updateFrame(1, 0x7F0, f, 8);  // comma frames alone: no DASHKIT_comma, not connected
+    dec.updateMapper();
     CHECK(dec.state().commaConnected == 0);
     CHECK(dec.state().experimentalMode == 0);
-    // No frame for 2.5 s expires a live comma even without the zero marker.
-    feed(0x02);
+    commaUp(dec);
+    dec.updateMapper();
+    CHECK(dec.state().commaConnected == 1);
+    CHECK(dec.state().experimentalMode == 1);
+    // The DashKit clears the bit 2 s after the comma's last status: the comma's fields go too.
+    commaUp(dec, false);
+    dec.updateMapper();
+    CHECK(dec.state().commaConnected == 0);
+    CHECK(dec.state().experimentalMode == 0);
+    // No DASHKIT_status for 2.5 s (the DashKit is gone): not connected either.
+    commaUp(dec);
+    dec.updateMapper();
     CHECK(dec.state().commaConnected == 1);
     std::this_thread::sleep_for(std::chrono::milliseconds(2600));
     dec.updateMapper();
@@ -130,6 +127,7 @@ void ap_ready_not_engaged_stays_off(const std::string& dbc) {
     put(0, 0x399, {{0, 4, 2}});                 // DAS_autopilotState AVAILABLE
     put(0, 0x2B9, {{0, 12, 2550}, {12, 4, 4}});  // set speed 255 and ACC_ON: not a real set
     uint8_t comma[8] = {0x03, 255, 0, 0, 0, 0, 0, 0};  // active + experimental, vCruise unset
+    commaUp(dec);
     dec.updateFrame(1, 0x7F0, comma, 8);
     dec.updateMapper();
     CHECK(dec.state().autosteerActive == 0);
@@ -140,6 +138,7 @@ void ap_ready_not_engaged_stays_off(const std::string& dbc) {
     CHECK(dec.state().commaConnected == 1);
     // The next status, still only available, still unset.
     comma[0] = 0x02;  // experimental, not active
+    commaUp(dec);
     dec.updateFrame(1, 0x7F0, comma, 8);
     dec.updateMapper();
     CHECK(dec.state().adasOn == 0);
@@ -152,6 +151,7 @@ void ap_ready_not_engaged_stays_off(const std::string& dbc) {
 void mads_plus_comma_cruise_shows_personality(const std::string& dbc) {
     VehicleDecoder chill({dbc, dbc}, {0, 1}, "dashkit");
     uint8_t frame[8] = {0x09, 80, 0, 0, 0, 0, 0, 0};  // active + mads, 80 km/h, bit 1 off
+    commaUp(chill);
     chill.updateFrame(1, 0x7F0, frame, 8);
     chill.updateMapper();
     CHECK(chill.state().madsActive == 1);
@@ -162,6 +162,7 @@ void mads_plus_comma_cruise_shows_personality(const std::string& dbc) {
 
     VehicleDecoder experimental({dbc, dbc}, {0, 1}, "dashkit");
     frame[0] = 0x0B;  // active + experimental + mads
+    commaUp(experimental);
     experimental.updateFrame(1, 0x7F0, frame, 8);
     experimental.updateMapper();
     CHECK(experimental.state().madsActive == 1);
@@ -170,6 +171,7 @@ void mads_plus_comma_cruise_shows_personality(const std::string& dbc) {
 
     VehicleDecoder lateral({dbc, dbc}, {0, 1}, "dashkit");
     uint8_t only[8] = {0x08, 255, 0, 0, 0, 0, 0, 0};  // mads, vCruise unset, not active
+    commaUp(lateral);
     lateral.updateFrame(1, 0x7F0, only, 8);
     lateral.updateMapper();
     CHECK(lateral.state().madsActive == 1);
@@ -205,12 +207,14 @@ void acc_on_with_standby_hides_badge(const std::string& dbc) {
 void comma_engaged_needs_a_real_set_speed(const std::string& dbc) {
     VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
     uint8_t comma[8] = {0x03, 80, 0, 0, 0, 0, 0, 0};  // active + experimental, 80 km/h
+    commaUp(dec);
     dec.updateFrame(1, 0x7F0, comma, 8);
     dec.updateMapper();
     CHECK(dec.state().selfdriveActive == 1);
     CHECK(dec.state().accSetSpeed == 80);
     CHECK(dec.state().experimentalMode == 1);
     comma[1] = 0;
+    commaUp(dec);
     dec.updateFrame(1, 0x7F0, comma, 8);
     dec.updateMapper();
     CHECK(dec.state().selfdriveActive == 0);
@@ -278,10 +282,12 @@ void comma_present_di_enabled_shows_personality(const std::string& dbc) {
     putBus(dec, 0, 0x399, {{0, 4, 2}});                 // AVAILABLE, not Autosteer
     putBus(dec, 0, 0x2B9, {{0, 12, 900}, {12, 4, 4}});  // ACC_ON, which is only "ready"
     putBus(dec, 0, 0x286, {{12, 3, 2}});                // ENABLED
+    commaUp(dec);
     putBus(dec, 1, 0x7F0, {{0, 1, 1}, {8, 8, 90}});     // bit0, bit1 off, vCruise 90
     dec.updateMapper();
     CHECK(std::strcmp(teslaAssistLabel(dec.state()), "CHILL") == 0);
 
+    commaUp(dec);
     putBus(dec, 1, 0x7F0, {{0, 1, 1}, {1, 1, 1}, {8, 8, 90}});  // bit1 on
     dec.updateMapper();
     CHECK(std::strcmp(teslaAssistLabel(dec.state()), "EXPERIMENTAL") == 0);
@@ -292,11 +298,13 @@ void comma_present_di_enabled_with_mads_shows_personality(const std::string& dbc
     VehicleDecoder dec({dbc, dbc}, {0, 1}, "dashkit");
     putBus(dec, 0, 0x399, {{0, 4, 2}});
     putBus(dec, 0, 0x286, {{12, 3, 2}});
+    commaUp(dec);
     putBus(dec, 1, 0x7F0, {{0, 1, 1}, {3, 1, 1}, {8, 8, 90}});  // active + MADS, Chill
     dec.updateMapper();
     CHECK(dec.state().madsActive == 1);
     CHECK(std::strcmp(teslaAssistLabel(dec.state()), "CHILL") == 0);
 
+    commaUp(dec);
     putBus(dec, 1, 0x7F0, {{0, 1, 1}, {1, 1, 1}, {3, 1, 1}, {8, 8, 90}});
     dec.updateMapper();
     CHECK(std::strcmp(teslaAssistLabel(dec.state()), "EXPERIMENTAL") == 0);
@@ -318,6 +326,7 @@ void comma_present_di_standby_hidden(const std::string& dbc) {
     putBus(dec, 0, 0x399, {{0, 4, 2}});
     putBus(dec, 0, 0x2B9, {{0, 12, 900}, {12, 4, 4}});  // ACC_ON plus a set speed
     putBus(dec, 0, 0x286, {{12, 3, 1}});                // STANDBY
+    commaUp(dec);
     putBus(dec, 1, 0x7F0, {{1, 1, 1}});                 // bit1 only: present, not controlling
     dec.updateMapper();
     CHECK(dec.state().commaConnected == 1);
@@ -360,7 +369,7 @@ int main(int argc, char** argv) {
     autosteer_counts_as_assist(dbc);
     lane_keep_is_tacc_without_the_stalk(dbc);
     lane_keep_tacc_has_no_set_speed(dbc);
-    comma_presence_follows_the_frame_stream(dbc);
+    comma_presence_follows_dashkit_status(dbc);
     ap_ready_not_engaged_stays_off(dbc);
     acc_on_with_standby_hides_badge(dbc);
     comma_engaged_needs_a_real_set_speed(dbc);

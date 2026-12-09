@@ -166,6 +166,10 @@ enum class CarModel(val id: Int) {
 
 val DEFAULT_CAR_MODEL = CarModel.TESLA_LEGACY
 
+/** The vehicle profile (assets/vehicles/tesla/) for this car. */
+val CarModel.profileConfigFile: String
+    get() = if (this == CarModel.TESLA_JUNIPER) "config_juniper.json" else "config_dashkit.json"
+
 fun getCarModel(context: Context): CarModel {
     val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
     if (prefs.contains(PREF_CAR_MODEL)) {

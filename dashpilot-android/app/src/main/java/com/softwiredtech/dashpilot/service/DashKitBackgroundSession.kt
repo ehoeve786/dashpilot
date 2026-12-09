@@ -2,20 +2,16 @@ package com.softwiredtech.dashpilot.service
 
 import android.bluetooth.BluetoothDevice
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
-import android.widget.Toast
-import com.softwiredtech.dashpilot.api.HomeAssistantWebhooks
-import com.softwiredtech.dashpilot.datamodel.dash.CarModel
+import com.softwiredtech.dashpilot.api.watchHomeAssistantTaps
 import com.softwiredtech.dashpilot.datamodel.dash.SportRecords
 import com.softwiredtech.dashpilot.datamodel.dash.getCarModel
+import com.softwiredtech.dashpilot.datamodel.dash.profileConfigFile
 import com.softwiredtech.dashpilot.datamodel.dash.getFingerActions
 import com.softwiredtech.dashpilot.datasource.ConnectionStatus
 import com.softwiredtech.dashpilot.datasource.DashKitBleManager
 import com.softwiredtech.dashpilot.datasource.DashKitDataSource
 import com.softwiredtech.dashpilot.jni.VehicleBridge
-import com.softwiredtech.dashpilot.ui.homeAssistantResultText
 import com.softwiredtech.dashpilot.vehicle.CanFrameDecoder
 import com.softwiredtech.dashpilot.vehicle.VehicleProfileLoader
 import kotlinx.coroutines.CoroutineScope
@@ -49,8 +45,7 @@ internal class DashKitBackgroundSession(context: Context) {
     fun start(device: BluetoothDevice, onFailed: () -> Unit) {
         scope.launch {
             val carModel = getCarModel(context)
-            val configFile = if (carModel == CarModel.TESLA_JUNIPER) "config_juniper.json" else "config_dashkit.json"
-            val profile = VehicleProfileLoader.loadProfile(context, "tesla", configFile)
+            val profile = VehicleProfileLoader.loadProfile(context, "tesla", carModel.profileConfigFile)
             val decoder = CanFrameDecoder(VehicleBridge(), profile)
             val ble = DashKitBleManager(context)
             val ds = DashKitDataSource(ble, decoder)
@@ -86,30 +81,7 @@ internal class DashKitBackgroundSession(context: Context) {
             }
 
             // Bound multi-finger taps: the bridge counts each completed 3-5 finger tap (gestureSeq).
-            launch {
-                var lastSeq: Int? = null
-                var lastFiredAt = 0L
-                messages.collect { state ->
-                    val previous = lastSeq
-                    lastSeq = state.gestureSeq
-                    // The first value after connecting is history, not a new tap.
-                    if (previous == null || state.gestureSeq == previous) return@collect
-                    val fingers = state.gestureFingers
-                    if (fingers !in HomeAssistantWebhooks.FINGER_COUNTS) return@collect
-                    val hookId = HomeAssistantWebhooks.hookIdOf(getFingerActions(context)[fingers]) ?: return@collect
-                    // The same 1.5 s lockout as the app session; never queued or retried.
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    if (now - lastFiredAt < 1500L) return@collect
-                    lastFiredAt = now
-                    launch {
-                        val result = HomeAssistantWebhooks.fire(context, hookId, fingers)
-                        val text = homeAssistantResultText(context, result)
-                        Handler(Looper.getMainLooper()).post {
-                            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-            }
+            launch { watchHomeAssistantTaps(context, messages, { getFingerActions(context)[it] }) }
 
             ble.connectInBackground(device)
         }

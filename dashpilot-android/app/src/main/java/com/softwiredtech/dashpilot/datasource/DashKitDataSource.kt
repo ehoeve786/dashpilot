@@ -32,10 +32,9 @@ class DashKitDataSource(
         private const val BACKGROUND_PERIOD_MS = 250L
     }
 
-    // A new packet arrived (the value is only a counter). The CarState is built from the latest values when the
+    // A new packet arrived. The CarState is built from the latest values when the
     // throttle below lets one out, not per notification: the DashKit sends far more packets than are shown.
-    private val _incoming = MutableSharedFlow<Long>(replay = 1)
-    private var packets = 0L
+    private val _incoming = MutableSharedFlow<Unit>(replay = 1)  // a SharedFlow passes equal values on
 
     // At most one state per 40 ms on screen, 250 ms in the background (records and taps need no more). Unlike
     // sample(), which ticks every period even with no data, this waits only after a state went out: with no frames
@@ -68,14 +67,13 @@ class DashKitDataSource(
     // while it is not on screen, so the DashKit sends about a third of the ids: less radio time, less decoding.
     @Volatile private var filterFull = ByteArray(0)
     @Volatile private var filterBackground = ByteArray(0)
-    @Volatile private var filterSent = false
     @Volatile private var background = false
 
     /** The app went to the background (true) or came back (false): send the matching CAN filter. */
     fun setBackground(bg: Boolean) {
         if (background == bg) return
         background = bg
-        if (filterSent) writeFilter()
+        if (filterFull.isNotEmpty()) writeFilter()
     }
 
     // Which phone sends the commands when two are connected (0x4F: 0 claims, 1 read-only), from "DashKit controls
@@ -143,7 +141,6 @@ class DashKitDataSource(
         filterFull = payload
         filterBackground = decoder.backgroundCanFilterPayload()
         Log.d(TAG, "Subscribing to ${wanted.size} CAN ids (${filterIds(filterBackground).size} in the background)")
-        filterSent = true
         writeFilter()
         manager.writeCommand(
             VehicleControl.SERVICE_UUID, VehicleControl.CONTROL_CHAR_UUID,
@@ -186,6 +183,6 @@ class DashKitDataSource(
         if (packet.count > 0) {
             latestValues = decoder.decodeValues(packet) ?: return
         }
-        _incoming.tryEmit(++packets)
+        _incoming.tryEmit(Unit)
     }
 }

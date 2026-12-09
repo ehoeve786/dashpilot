@@ -218,7 +218,13 @@ object HomeAssistantWebhooks {
     private fun urlKey(id: String) = "hook_url_$id"
     private fun labelKey(id: String) = "hook_label_$id"
 
-    private fun key(): SecretKey {
+    // The Keystore lookup is a binder call: once per process, not once per hook.
+    @Volatile private var cachedKey: SecretKey? = null
+
+    @Synchronized
+    private fun key(): SecretKey = cachedKey ?: loadKey().also { cachedKey = it }
+
+    private fun loadKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")

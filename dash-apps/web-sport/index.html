@@ -674,14 +674,13 @@ const C = {};
 
 /* ── Large size: a few values per side, sized to read from a mounted phone ── */
 const B = { tyres: {} };
-function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2]]); }
 (function buildBig() {
   const L = $('leftBig');
   const tileL = (y, h) => el(L, 'rect', { x: 0, y, width: 500, height: h, rx: 28, fill: TILE });
   B.leftTiles = [tileL(0, 270), tileL(290, 270), tileL(580, 300)];
   const Lg = B.leftBody = el(L, 'g');
   // Power (or charge power), with the regen / drive bar.
-  B.powerCaption = bigCaption(Lg, 250, 42, 'POWER').firstChild;
+  B.powerCaption = caption(Lg, 250, 42, 'POWER').firstChild;
   const kw = label(Lg, 250, 134, [['0', 150, TEXT, 600, -5], [' kW', 48, SUB, 400, 0]]);
   B.kw = kw.firstChild;
   el(Lg, 'rect', { x: 40, y: 216, width: 420, height: 20, rx: 10, fill: TRACK });
@@ -689,12 +688,12 @@ function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2
   B.drive = el(Lg, 'rect', { x: 250, y: 216, height: 20, rx: 10, fill: ACCENT, width: 0 });
   el(Lg, 'rect', { x: 247, y: 206, width: 6, height: 40, rx: 3, fill: TEXT });
   // Battery: state of charge.
-  bigCaption(Lg, 250, 332, 'BATTERY');
+  caption(Lg, 250, 332, 'BATTERY');
   B.soc = label(Lg, 250, 424, [['0', 150, TEXT, 600, -5], ['%', 60, SUB, 400, 0]]).firstChild;
   el(Lg, 'rect', { x: 40, y: 506, width: 420, height: 20, rx: 10, fill: TRACK });
   B.socFill = el(Lg, 'rect', { x: 40, y: 506, width: 0, height: 20, rx: 10, fill: GREEN });
   // Range estimate and energy left.
-  bigCaption(Lg, 250, 622, 'RANGE');
+  caption(Lg, 250, 622, 'RANGE');
   B.range = label(Lg, 250, 714, [['0', 140, TEXT, 600, -4], [' km', 48, SUB, 400, 0]]);
   B.kwh = label(Lg, 250, 822, [['0', 60, TEXT, 600, 0], [' kWh', 36, SUB, 400, 0]]).firstChild;
 
@@ -703,11 +702,11 @@ function bigCaption(svg, x, y, s) { return label(svg, x, y, [[s, 36, SUB, 600, 2
   B.rightTile = el(R, 'rect', { x: 0, y: 0, width: 520, height: 880, rx: 28, fill: TILE });
   const Rg = B.rightBody = el(R, 'g');
   const rule = (y) => el(Rg, 'rect', { x: 40, y, width: 440, height: 2, fill: TRACK });
-  B.leadCaption = bigCaption(Rg, 260, 46, 'LEAD CAR').firstChild;
+  B.leadCaption = caption(Rg, 260, 46, 'LEAD CAR').firstChild;
   B.lead = label(Rg, 260, 148, [['--', 130, DIM, 600, -4], ['', 52, SUB, 400, 0]]);
   B.leadSub = label(Rg, 260, 244, [['', 36, TEXT, 600, 0], ['', 36, SUB, 400, 0]]);
   rule(296);
-  B.tyreCaption = bigCaption(Rg, 260, 340, 'TYRES  ·  PSI').firstChild;
+  B.tyreCaption = caption(Rg, 260, 340, 'TYRES  ·  PSI').firstChild;
   [['FL', 140, 428], ['FR', 380, 428], ['RL', 140, 524], ['RR', 380, 524]].forEach(([w, x, y]) => {
     B.tyres[w] = label(Rg, x, y, [['--', 80, DIM, 600, -2]]).firstChild;
   });
@@ -1142,8 +1141,11 @@ function hhmm(ms) {
   const t = new Date(ms + phoneOffset);
   return pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes());
 }
+// A new charge session, and a new park (stored, so it survives a page load).
+const newSess = (c, now, rangeKm) => ({ t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] });
+function newPark(c, now, soc, rangeKm) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
 const fmtClock = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
-  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+  return (h ? h + ':' + pad2(m) : m) + ':' + pad2(s % 60); };
 
 // Parked: P, or no valid gear (0 INVALID, 7 SNA, or DI_systemStatus not received yet) while standing still.
 function isParked(c) {
@@ -1182,7 +1184,7 @@ function updateMode(c, soc, rangeKm) {
     Trip = rec.trip; Park = rec.park; Last = rec.last;
     Mode.ready = true; Mode.at = now;
     if (mode === 'charging' && num(c.fullPackEnergy, 0) > 0 && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues
-      Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
+      Sess = newSess(c, now, rangeKm);
   } else {
     // A trip whose odometer went backwards, or further than 300 km/h since it started, began on another car's
     // odometer (the demo's, kept in storage or still on screen when the DashKit connected): start a new one.
@@ -1198,15 +1200,15 @@ function updateMode(c, soc, rangeKm) {
       // 10 min (a swipe rebuilds the page); otherwise it ended while the page was closed, and still becomes LAST TRIP.
       if (Trip && (load ? mode !== 'drive' || now - Trip.last > 600000 : Mode.now === 'drive')) { Trip.done = true; Trip.cold = load; }
       // A new park or charge starts on a change; on page load the stored one goes on.
-      if (mode === 'parked' && (!load || !Park)) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
+      if (mode === 'parked' && (!load || !Park)) newPark(c, now, soc, rangeKm);
       if (mode === 'charging' && (!Sess || now - Sess.last > 900000))  // a re-plug within 15 min continues the session
-        Sess = { t0: now, last: now, nom: num(c.nominalEnergyRemaining, 0), range: rangeKm, eb: 0, ec: 0, peak: 0, step: 2, pts: [] };
+        Sess = newSess(c, now, rangeKm);
     }
     // The stored park goes on across a page load only if the car has not moved since: the dash may have been closed (or
     // another dashboard shown) for a whole drive. The odometer can arrive after the first frame; take it then.
     if (mode === 'parked' && Park && Mode.ready && odoKm(c) > 0) {
       if (!Park.odo) { Park.odo = odoKm(c); store('sportPark', JSON.stringify(Park)); }
-      else if (Math.abs(odoKm(c) - Park.odo) > 0.5) { Park = { t0: now, soc, range: rangeKm, odo: odoKm(c) }; store('sportPark', JSON.stringify(Park)); }
+      else if (Math.abs(odoKm(c) - Park.odo) > 0.5) newPark(c, now, soc, rangeKm);
     }
     // The odometer can arrive after the first frame: an ended trip is recorded once it is in.
     if (Trip && Trip.done && odoKm(c) > 0) { finishTrip(c, now); Trip = null; store('sportTrip', ''); }
@@ -1728,7 +1730,7 @@ function render(c) {
     const r = T.wheels[w], st = tyre[w];
     const p = num(c['tpmsPressure' + w], -1), t = num(c['tpmsTemp' + w], -100), b = num(c['tpmsBatt' + w], -1);
     const pc = [TEXT, AMBER, RED][st.low];
-    setText(r.p.firstChild, p >= 0 ? String(Math.round(p * 14.5038)) : '--');
+    setText(r.p.firstChild, p >= 0 ? String(Math.round(psi(c, w))) : '--');
     setAttr(r.p.firstChild, 'fill', p >= 0 ? pc : DIM);
     setText(r.p.lastChild, p >= 0 ? ' psi' : '');
     setText(r.t.firstChild, t > -100 ? String(Math.round(imperial ? t * 1.8 + 32 : t)) : '--');
@@ -1739,7 +1741,7 @@ function render(c) {
     setText(r.b.firstChild, trip ? (st.d < -0.05 ? '−' : '+') + Math.abs(st.d).toFixed(1) : b >= 0 ? b.toFixed(2) : '');
     setAttr(r.b.firstChild, 'fill', trip ? (st.low ? pc : SUB) : battColor(b));
     setText(r.b.lastChild, trip ? ' trip' : ' V');
-    setText(B.tyres[w], p >= 0 ? String(Math.round(p * 14.5038)) : '--');
+    setText(B.tyres[w], p >= 0 ? String(Math.round(psi(c, w))) : '--');
     setAttr(B.tyres[w], 'fill', p >= 0 ? pc : DIM);
     if (st.low) warn.push([w + ' LOW', st.low]);
     if (st.hot) warn.push([w + ' HOT', st.hot]);

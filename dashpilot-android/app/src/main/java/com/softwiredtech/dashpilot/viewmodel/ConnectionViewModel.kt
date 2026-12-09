@@ -29,6 +29,7 @@ import com.softwiredtech.dashpilot.datamodel.dash.PREF_DARK_MODE
 import com.softwiredtech.dashpilot.datamodel.dash.PREF_DARK_MODE_BACKGROUND_GRAY
 import com.softwiredtech.dashpilot.datamodel.dash.CarModel
 import com.softwiredtech.dashpilot.datamodel.dash.getCarModel
+import com.softwiredtech.dashpilot.datamodel.dash.profileConfigFile
 import com.softwiredtech.dashpilot.datamodel.dash.setCarModel
 import com.softwiredtech.dashpilot.datamodel.dash.PREF_RENDER_QUALITY
 import com.softwiredtech.dashpilot.datamodel.dash.PREF_SHOW_CAR_BATTERY
@@ -69,8 +70,7 @@ import com.softwiredtech.dashpilot.datamodel.dash.setSportKickdownPercent
 import com.softwiredtech.dashpilot.ui.controls.ControlsState
 import com.softwiredtech.dashpilot.ui.controls.controlById
 import com.softwiredtech.dashpilot.api.HomeAssistantWebhooks
-import com.softwiredtech.dashpilot.ui.homeAssistantResultText
-import android.widget.Toast
+import com.softwiredtech.dashpilot.api.watchHomeAssistantTaps
 import com.softwiredtech.dashpilot.datasource.DataSourceType
 import com.softwiredtech.dashpilot.datasource.cacheForConnection
 import com.softwiredtech.dashpilot.datasource.ConnectionStatus
@@ -339,30 +339,6 @@ class ConnectionViewModel : ViewModel() {
         setFingerAction(context, fingers, null)
     }
 
-    private suspend fun watchHomeAssistantTaps(appContext: Context, ds: IDataSource, messages: Flow<CarState>) {
-        var lastSeq: Int? = null
-        var lastFiredAt = 0L
-        messages.collect { state ->
-            if (_dataSource.value !== ds) return@collect
-            val seq = state.gestureSeq
-            val previous = lastSeq
-            lastSeq = seq
-            // The first value after connecting is history, not a new tap.
-            if (previous == null || seq == previous) return@collect
-            val fingers = state.gestureFingers
-            if (fingers !in HomeAssistantWebhooks.FINGER_COUNTS) return@collect
-            val hookId = HomeAssistantWebhooks.hookIdOf(_fingerActions.value[fingers]) ?: return@collect
-            // Same 1.5 s lockout the firmware uses between gestures; never queued or retried.
-            val now = android.os.SystemClock.elapsedRealtime()
-            if (now - lastFiredAt < 1500L) return@collect
-            lastFiredAt = now
-            viewModelScope.launch {
-                val result = HomeAssistantWebhooks.fire(appContext, hookId, fingers)
-                Toast.makeText(appContext, homeAssistantResultText(appContext, result), Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
     private fun pushFingerAction(fingers: Int, id: String?) {
         val actionValue = controlById(id)?.gestureValue ?: VehicleControl.GESTURE_ACTION_NONE
         _bleManager.value?.let { VehicleControl.sendFingerAction(it, fingers, actionValue) }
@@ -546,11 +522,7 @@ class ConnectionViewModel : ViewModel() {
             val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
             val carModel = getCarModel(context)
             _carModel.value = carModel
-            val configFile = when {
-                carModel == CarModel.TESLA_JUNIPER -> "config_juniper.json"
-                else -> "config_dashkit.json"
-            }
-            val profile = VehicleProfileLoader.loadProfile(context, vehicleName, configFile)
+            val profile = VehicleProfileLoader.loadProfile(context, vehicleName, carModel.profileConfigFile)
             val bridge = VehicleBridge()
             val ds = when (dataSourceType) {
                 DataSourceType.DASHKIT -> {
@@ -607,7 +579,7 @@ class ConnectionViewModel : ViewModel() {
 
             // Multi-finger taps bound to Home Assistant: the bridge counts each completed 3-5 finger tap
             // (gestureSeq); the DashKit's own slot for that count is cleared, so only the app acts on it.
-            launch { watchHomeAssistantTaps(context.applicationContext, ds, messages) }
+            launch { watchHomeAssistantTaps(context.applicationContext, messages, { _fingerActions.value[it] }) { _dataSource.value === ds } }
 
             // Sport trip / park / last-trip records, kept by the app so they stay right while the dash is not on
             // screen. Only a real car: the demo's odometer would start trips of its own.

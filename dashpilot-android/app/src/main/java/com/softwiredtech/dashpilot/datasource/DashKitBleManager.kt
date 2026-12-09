@@ -49,6 +49,16 @@ class DashKitBleManager(context: Context) {
         private const val TAG = "DashKitBleManager"
         private const val DEVICE_NAME = "DashKit"
 
+        /** The bonded DashKit, or null (Bluetooth off, no permission, not bonded). */
+        fun bondedDashKit(context: Context): BluetoothDevice? =
+            try {
+                context.getSystemService(android.bluetooth.BluetoothManager::class.java)
+                    ?.adapter?.takeIf { it.isEnabled }
+                    ?.bondedDevices?.firstOrNull { it.name == DEVICE_NAME }
+            } catch (e: SecurityException) {
+                null
+            }
+
         // A connection attempt is one scan + connect cycle. Retry a few times
         // with a pause in between (DashKit may be mid-reboot, or the previous
         // link may still be tearing down) before surfacing an error. The pause
@@ -679,8 +689,7 @@ class DashKitBleManager(context: Context) {
         val g = gatt ?: return@Runnable
         if (buildReadPending) {
             buildReadPending = false
-            if (cacheCheck == CacheCheck.CACHED) refreshAndRediscover(g, "build id read timed out")
-            else { cacheCheck = CacheCheck.DONE; servicesReady(g) }
+            buildIdUnavailable(g, "build id read timed out")
         }
     }
 
@@ -692,9 +701,14 @@ class DashKitBleManager(context: Context) {
         if (!g.readCharacteristic(ch)) {
             handler.removeCallbacks(buildReadTimeout)
             buildReadPending = false
-            if (cacheCheck == CacheCheck.CACHED) refreshAndRediscover(g, "build id read refused")
-            else { cacheCheck = CacheCheck.DONE; servicesReady(g) }
+            buildIdUnavailable(g, "build id read refused")
         }
+    }
+
+    // No build id to compare: a cached table can't be trusted, a fresh one is used as it is.
+    private fun buildIdUnavailable(g: BluetoothGatt, why: String) {
+        if (cacheCheck == CacheCheck.CACHED) refreshAndRediscover(g, why)
+        else { cacheCheck = CacheCheck.DONE; servicesReady(g) }
     }
 
     // True if this read was the cache check's (consumed here).
@@ -810,15 +824,7 @@ class DashKitBleManager(context: Context) {
         waitForDashKit()
     }
 
-    // The bonded DashKit, or null (Bluetooth off, no permission, not bonded).
-    private fun bondedDashKit(): BluetoothDevice? =
-        try {
-            (context.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)
-                ?.adapter?.takeIf { it.isEnabled }
-                ?.bondedDevices?.firstOrNull { it.name == DEVICE_NAME }
-        } catch (e: SecurityException) {
-            null
-        }
+    private fun bondedDashKit(): BluetoothDevice? = bondedDashKit(context)
 
     // BluetoothDevice.removeBond is a hidden API but stable since API 19 and
     // widely relied on (e.g. Nordic's BLE library) — there is no public way to
@@ -831,14 +837,6 @@ class DashKitBleManager(context: Context) {
             crashlytics.log("BLE: removeBond failed: ${e.message}")
             false
         }
-
-    /** Options read when a connection is set up (PHY, CAN log, "Log every frame") apply to a new one. */
-    fun reconnect() {
-        val state = _connectionState.value
-        if (state != ConnectionStatus.Connected && state != ConnectionStatus.Connecting) return
-        disconnect()
-        connect()
-    }
 
     // Release = close only: this closes our GATT client and never writes a CCCD disable, role, filter or compact,
     // because another session of this app may share the link and its per-connection DashKit state (handoffs in

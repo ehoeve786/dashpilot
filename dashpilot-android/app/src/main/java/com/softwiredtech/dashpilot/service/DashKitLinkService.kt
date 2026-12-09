@@ -27,6 +27,7 @@ import com.softwiredtech.dashpilot.MainActivity
 import com.softwiredtech.dashpilot.R
 import com.softwiredtech.dashpilot.datamodel.dash.DASH_PREFS_NAME
 import com.softwiredtech.dashpilot.datasource.ConnectionStatus
+import com.softwiredtech.dashpilot.datasource.DashKitBleManager
 
 /**
  * Keeps DashPilot running while a DashKit session is open and the app is not on screen, so the BLE link, its
@@ -77,23 +78,11 @@ class DashKitLinkService : Service() {
     // Holds the bonded DashKit now, or waits for Bluetooth to come on. False when there is nothing to hold.
     private fun holdOrWait(): Boolean {
         val ctx = applicationContext
-        if (!hasBluetoothPermission(ctx)) {
-            Log.w(TAG, "skip reason=no_bluetooth_permission")
+        skipReason(ctx)?.let {
+            Log.w(TAG, "skip reason=$it")
             return false
         }
-        if (!isBluetoothOn(ctx)) {
-            if (savedDashKitAddress(ctx) == null) {
-                Log.w(TAG, "skip reason=bluetooth_off_no_saved_dashkit")
-                return false
-            }
-            waitForBluetooth()
-            return true
-        }
-        if (bondedDashKit(ctx) == null) {
-            Log.w(TAG, "skip reason=no_bonded_dashkit")
-            return false
-        }
-        startBackgroundSession(ctx)
+        if (isBluetoothOn(ctx)) startBackgroundSession(ctx) else waitForBluetooth()
         return true
     }
 
@@ -247,7 +236,6 @@ class DashKitLinkService : Service() {
             context.stopService(Intent(context, DashKitLinkService::class.java))
         }
 
-        /** The app's session ended with the app (swiped away, Back): the service carries on with a headless one. */
         /** The app's session ends but the link should carry on headless. [releaseApp] closes the app's session; it
          * runs once the headless session is connected (make before break), or after a timeout, or at once if the
          * service cannot start. */
@@ -266,19 +254,24 @@ class DashKitLinkService : Service() {
 
         /** Phone boot or app update: start with no app session. Returns false if there is nothing to hold or start. */
         fun startAtBoot(context: Context): Boolean {
+            val skip = skipReason(context)
+            if (skip != null) {
+                Log.w(TAG, "boot: skip reason=$skip")
+                return false
+            }
+            Log.w(TAG, "boot: start bluetooth=${if (isBluetoothOn(context)) "on" else "off"}")
+            return startService(context)
+        }
+
+        /** Why there is nothing to hold or wait for, or null: with Bluetooth off, a saved DashKit is enough. */
+        private fun skipReason(context: Context): String? {
             val on = isBluetoothOn(context)
-            val skip = when {
+            return when {
                 !hasBluetoothPermission(context) -> "no_bluetooth_permission"
                 on && bondedDashKit(context) == null -> "no_bonded_dashkit"
                 !on && savedDashKitAddress(context) == null -> "bluetooth_off_no_saved_dashkit"
                 else -> null
             }
-            if (skip != null) {
-                Log.w(TAG, "boot: skip reason=$skip")
-                return false
-            }
-            Log.w(TAG, "boot: start bluetooth=${if (on) "on" else "off"}")
-            return startService(context)
         }
 
         /** Bluetooth permission and a bonded DashKit (Bluetooth on): a headless session could hold the link. */
@@ -288,12 +281,12 @@ class DashKitLinkService : Service() {
         /** Whether a headless session holds the DashKit (the app connects straight to it, joining that link). */
         fun hasBackgroundSession(): Boolean = backgroundSession != null
 
-        /** Lets go of the DashKit if a headless session holds it. Returns whether there was one. */
         /** The app's session is connected: the headless one, if any, can let go (the link stays up). */
         fun appSessionConnected() {
             if (appSessionActive && releaseBackgroundSession()) Log.w(TAG, "headless session released after app connect")
         }
 
+        /** Lets go of the DashKit if a headless session holds it. Returns whether there was one. */
         fun releaseBackgroundSession(): Boolean {
             val session = backgroundSession ?: return false
             backgroundSession = null
@@ -343,21 +336,14 @@ class DashKitLinkService : Service() {
         @android.annotation.SuppressLint("MissingPermission")
         private fun bondedDashKit(context: Context): BluetoothDevice? {
             if (!hasBluetoothPermission(context)) return null
-            val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return null
-            if (!adapter.isEnabled) return null
-            return try {
-                adapter.bondedDevices.firstOrNull { it.name == DASHKIT_DEVICE_NAME }?.also { device ->
-                    val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
-                    if (prefs.getString(PREF_DASHKIT_ADDRESS, null) != device.address) {
-                        prefs.edit().putString(PREF_DASHKIT_ADDRESS, device.address).apply()
-                    }
+            return DashKitBleManager.bondedDashKit(context)?.also { device ->
+                val prefs = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE)
+                if (prefs.getString(PREF_DASHKIT_ADDRESS, null) != device.address) {
+                    prefs.edit().putString(PREF_DASHKIT_ADDRESS, device.address).apply()
                 }
-            } catch (e: SecurityException) {
-                null
             }
         }
 
-        private const val DASHKIT_DEVICE_NAME = "DashKit"
         private const val PREF_DASHKIT_ADDRESS = "dashkit_address"
     }
 }

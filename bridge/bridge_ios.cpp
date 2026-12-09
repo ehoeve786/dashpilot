@@ -5,7 +5,7 @@
 #include <cstring>
 
 static void carStateToBridge(const CarState& cs, BridgeCarState* out) {
-#define BRIDGE_COPY(name, def, bridgeType) out->name = static_cast<bridgeType>(cs.name);
+#define BRIDGE_COPY(name, def, bridgeType, kind) out->name = static_cast<bridgeType>(cs.name);
     CAR_STATE_FIELDS(BRIDGE_COPY)
 #undef BRIDGE_COPY
 }

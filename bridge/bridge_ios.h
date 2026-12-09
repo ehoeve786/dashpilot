@@ -11,7 +11,7 @@ extern "C" {
 
 // Typed struct passed to Swift: the numeric CarState fields by name, from the same table as the C++ CarState
 // (car/car_state_fields.h; meanings and units are documented there).
-#define BRIDGE_CAR_STATE_FIELD(name, def, bridgeType) bridgeType name;
+#define BRIDGE_CAR_STATE_FIELD(name, def, bridgeType, kind) bridgeType name;
 typedef struct {
     CAR_STATE_FIELDS(BRIDGE_CAR_STATE_FIELD)
 } BridgeCarState;

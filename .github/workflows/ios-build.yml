@@ -2,13 +2,22 @@ name: Build iOS App
 
 on:
   # Work branches build on every push, from their own copy of this file (workflow_dispatch would have to live on
-  # main, the default branch, which mirrors upstream). The fork is public, so macOS minutes are free.
+  # main, the default branch, which mirrors upstream). Not the daily branch: it only takes merges of work branches
+  # that already built here. macOS runners are scarce (a job that waits 15 min for one is cancelled and mails a
+  # failure), so each job here should be one that is needed.
   push:
-    branches: [main, comma-via-dashkit, 'refactor/**', 'fix/**', 'feat/**', 'perf/**']
+    branches: [main, 'refactor/**', 'fix/**', 'feat/**', 'perf/**']
   pull_request:
+
+# A newer push to the same branch or PR replaces a build still waiting for a runner.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
+    # A PR from a branch of this repository was already built by its push; PRs from forks build here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-15
 
     steps:

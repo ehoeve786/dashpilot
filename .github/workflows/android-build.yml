@@ -93,7 +93,7 @@ jobs:
       # Built before the emulator starts, so emulator time goes to the tests.
       - name: Build app and test APKs
         working-directory: dashpilot-android
-        run: ./gradlew assembleDebug assembleDebugAndroidTest
+        run: ./gradlew assembleEmulator assembleEmulatorAndroidTest
 
       - name: AVD cache
         uses: actions/cache@v4

@@ -267,8 +267,8 @@ A new `CarState` value touches all of these; miss one and the value silently rea
 - User-visible text goes in `res/values/strings.xml` **and** `values-de` and `values-hu`. Escape apostrophes as `\'`; an unescaped one failed the daily build.
 - New Kotlin logic that can be plain (no Android types) should be: then it can be unit-tested on the JVM (see `SportRecordsTracker`). Keep `org.json` and `android.*` out of that part.
 - Secrets (webhook URLs, tokens) are never logged, never shown after saving, and stored only sealed (see `HomeAssistantWebhooks`).
-- CI runs `./gradlew assembleDebug testDebugUnitTest`, then the `emulator-tests` job (`connectedDebugAndroidTest` on an API 34 emulator, via `scripts/ci-emulator-tests.sh`). That job is `continue-on-error` for now, so check its result yourself. No lint. Real Bluetooth is not covered: HANDOFF.md "On-device tests (PocketPilot)".
-- Instrumented tests can't run in a cloud session (no KVM). Compile them with `./gradlew assembleDebugAndroidTest` and check page-side assertions with Playwright (step 6); the emulator run is in CI.
+- CI runs `./gradlew assembleDebug testDebugUnitTest`, then the `emulator-tests` job (`connectedEmulatorAndroidTest` on an API 34 emulator; build type `emulator` = debug unminified, because a test APK can't link against the R8-minified debug build, via `scripts/ci-emulator-tests.sh`). That job is `continue-on-error` for now, so check its result yourself. No lint. Real Bluetooth is not covered: HANDOFF.md "On-device tests (PocketPilot)".
+- Instrumented tests can't run in a cloud session (no KVM). Compile them with `./gradlew assembleEmulatorAndroidTest` and check page-side assertions with Playwright (step 6); the emulator run is in CI.
 
 ### 6. Test before you commit
 

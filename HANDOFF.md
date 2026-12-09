@@ -8,7 +8,7 @@ Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table
 
 ## Emulator tests in CI (branch `test/emulator-ci`, 2026-12-09; not pushed yet)
 
-Owner approved the plan 2026-12-09. Job `emulator-tests` in `android-build.yml`: ubuntu-24.04 with KVM, `reactivecircus/android-emulator-runner@v2`, API 34 `google_apis` x86_64, AVD snapshot cached (`avd-34-google_apis-x86_64-v1`), test APKs built before the emulator boots, `scripts/ci-emulator-tests.sh` runs `connectedDebugAndroidTest` and keeps logcat; reports + logcat uploaded on failure. `needs: build`, `continue-on-error: true` (non-blocking for its first week, then make it required if it is stable). The build job now also runs `testDebugUnitTest`, and `test/**` branches trigger the workflow.
+Owner approved the plan 2026-12-09. Job `emulator-tests` in `android-build.yml`: ubuntu-24.04 with KVM, `reactivecircus/android-emulator-runner@v2`, API 34 `google_apis` x86_64, AVD snapshot cached (`avd-34-google_apis-x86_64-v1`), test APKs built before the emulator boots, `scripts/ci-emulator-tests.sh` runs the instrumented tests and keeps logcat; reports + logcat uploaded on failure. `needs: build`, `continue-on-error: true` (non-blocking for its first week, then make it required if it is stable). The build job now also runs `testDebugUnitTest`, and `test/**` branches trigger the workflow.
 
 Tests (`app/src/androidTest`):
 - `replay/DecoderReplayTest`: `assets/replay/tacc_drive.csv` (33 s of canlens-logs `can-log-dashkit-2026-11-22-102056.csv`, trimmed: the last 2 s plus the last frame per bus/id/first byte before) packed into original-format BLE packets → real JNI decoder (legacy profile). Expects 60 km/h, D, TACC set 59.4, energy 54.12/55.38 kWh, cabin 16 °C, climate on, fan auto, tyres 2.80/2.85 bar. Then comma frames (0x7F3 `04`, 0x7F0 `01 5a`/`03 5a`): CHILL, EXPERIMENTAL, gone after 2.7 s (back to TACC), and DAS_autopilotState 3: AUTOPILOT.
@@ -19,6 +19,8 @@ Tests (`app/src/androidTest`):
 - Removed `ExampleInstrumentedTest` (it asserted the wrong package and would always fail).
 
 First CI run (48402185677): build green; `connectedDebugAndroidTest` hung 37 min and the job was cancelled with no logs. Likely the Compose test rule waiting for an idle main thread behind the live WebView, so `SportPageReplayTest` now uses a plain ActivityScenario. Each test now times out after 3 min (`timeout_msec`), the step after 30 min, and reports/logcat upload on cancel too.
+
+Second run (48412135993): the app crashed at start under the test runner (`NoSuchMethodError` in R8-renamed `kotlin.jvm.internal`): the debug build is the minified daily driver. New build type `emulator` (initWith debug, unminified, debuggable, same package/key, `src/emulator/google-services.json` = copy of debug's, res from `src/debug/res`) is `testBuildType`; CI runs `connectedEmulatorAndroidTest`. The phone's debug APK is unchanged. The first run's hang was most likely this crash too.
 
 Local checks (cloud, no KVM): `assembleDebugAndroidTest` and `testDebugUnitTest` pass (CanFilterSelectorTest 4/4). The emulator run itself is CI only; first run pending. Not covered: real BLE, Samsung boot, two phones (see "On-device tests (PocketPilot)").
 

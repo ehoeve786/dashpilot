@@ -7,7 +7,7 @@ adb logcat -c || true
 adb logcat -v threadtime > app/build/emulator/logcat.txt 2>&1 &
 logcat=$!
 # A test that hangs fails after 3 min instead of stalling the job; the runner logs each test start/end in logcat.
-./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.timeout_msec=180000
+./gradlew connectedEmulatorAndroidTest -Pandroid.testInstrumentationRunnerArguments.timeout_msec=180000
 status=$?
 kill "$logcat" 2>/dev/null || true
 exit "$status"

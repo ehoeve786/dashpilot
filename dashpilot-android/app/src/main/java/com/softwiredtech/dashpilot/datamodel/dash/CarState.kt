@@ -3,6 +3,9 @@ package com.softwiredtech.dashpilot.datamodel.dash
 import java.util.Locale
 
 data class CarState(
+    // The numeric fields: bridge/car/car_state_fields.h (python3 scripts/gen_car_state.py).
+    // BEGIN GENERATED car_state_fields: kotlin-fields
+    // Party bus
     val egoSteeringAngle: Float = 0f,
     val egoSpeed: Float = 0f,
     val leftBlinker: Float = 0f,
@@ -28,6 +31,12 @@ data class CarState(
     val packTMin: Float = 0f,
     val packTMax: Float = 0f,
     val odometer: Float = 0f,
+    // Assist state (openpilot via the comma 3X).
+    val selfdriveActive: Boolean = false,
+    val experimentalMode: Boolean = false,
+    val madsActive: Boolean = false,
+    val changingLane: Boolean = false,
+    // Climate (vehicle bus).
     val acTemp: Float = 0f,
     val acTempRight: Float = 0f,
     val hvacFanLevel: Float = 0f,
@@ -36,15 +45,8 @@ data class CarState(
     val hvacRecirc: Float = 0f,
     val hvacKeepClimateOn: Float = 0f,
     val powerLevel: Float = 0f,
-    // Openpilot
-    val selfdriveActive: Boolean = false,
-    val experimentalMode: Boolean = false,
-    val commaConnected: Boolean = false,
-    val madsActive: Boolean = false,
-
-    val changingLane: Boolean = false,
-
-    // TPMS: pressure (bar, -1 = none), temperature (degC, -100 = none) and sensor battery (V, -1 = none) per wheel.
+    // Tyre pressure (bar), temperature (degC) and sensor battery (V) per wheel from VCSEC_TPMSData; pressure -1,
+    // temperature -100 and battery -1 = no reading.
     val tpmsPressureFL: Float = -1f,
     val tpmsPressureFR: Float = -1f,
     val tpmsPressureRL: Float = -1f,
@@ -57,19 +59,25 @@ data class CarState(
     val tpmsBattFR: Float = -1f,
     val tpmsBattRL: Float = -1f,
     val tpmsBattRR: Float = -1f,
-
-    // Closures: 1 while the door/trunk latch is not closed, else 0. Trunk angle
-    // in degrees from the powered liftgate (0 when closed or not powered).
+    // Closures from VCLEFT_doorStatus / VCRIGHT_doorStatus latch state: 1 while the latch is anything but closed
+    // (opened, opening, ajar, closing), else 0.
     val doorOpenFL: Float = 0f,
     val doorOpenFR: Float = 0f,
     val doorOpenRL: Float = 0f,
     val doorOpenRR: Float = 0f,
     val trunkOpen: Float = 0f,
+    // Powered liftgate angle in degrees from VCLEFT_liftgateStatus (mux 1); 0 when closed or when the car has no
+    // powered liftgate.
     val trunkPosition: Float = 0f,
+    // Frunk latch from VCFRONT_status (mux 0), same rule as the doors; it has no position.
     val frunkOpen: Float = 0f,
-
-    // Cabin: mirrors 1 while folded, seat heaters 0-3, seat belts 0 empty, 1 occupied
-    // but unbuckled, 2 buckled.
+    val ambientLightingAvailable: Boolean = false,
+    // Packed RGB (0xRRGGBB).
+    val ambientLightingColor: Int = 0,
+    val ambientLightingBrightness: Float = 0f,
+    // Cabin, from the vehicle bus. Mirrors 1 while folded or folding, else 0 (VCLEFT/VCRIGHT_mirrorFoldState). Seat
+    // heaters 0-3, the level the screen asks for (UI_vehicleControl). Seat belts 0 empty or unknown, 1 occupied but
+    // unbuckled, 2 buckled (VCLEFT_switchStatus mux 0, VCRIGHT_restraintStatus).
     val mirrorFoldedL: Float = 0f,
     val mirrorFoldedR: Float = 0f,
     val seatHeatFL: Float = 0f,
@@ -82,9 +90,11 @@ data class CarState(
     val seatBeltRL: Float = 0f,
     val seatBeltRC: Float = 0f,
     val seatBeltRR: Float = 0f,
-
-    // Driving data (see bridge/car/car_state.h): cell voltages V, temperatures, humidity %, wheel torque Nm,
-    // acceleration m/s^2, pedal %, charge status 0-5 and the charge power the battery can take, kW.
+    // Driving data for the Sport dashboard. Cell voltage min/max (V, BMS_bmbMinMax mux 1); battery coolant inlet,
+    // outside and cabin temperatures (degC); cabin humidity (%); wheel torque (Nm, at the axle: DI_torque);
+    // longitudinal and lateral acceleration (m/s^2, RCM_inertial2); accelerator pedal (%); charge status
+    // (BMS_uiChargeStatus: 0 disconnected, 1 no power, 2 about to charge, 3 charging, 4 complete, 5 stopped);
+    // charge power the battery can take (kW, 0 when not available); traffic control type.
     val cellVoltMin: Float = 0f,
     val cellVoltMax: Float = 0f,
     val coolantBatIn: Float = 0f,
@@ -97,47 +107,61 @@ data class CarState(
     val accelPedal: Float = 0f,
     val chargeStatus: Float = 0f,
     val chargeLimit: Float = 0f,
-    // 0 none / unknown, 2 stop sign, 3 traffic light, 14 all-way stop (see bridge/car/car_state.h).
+    // What the stop line belongs to (DAS_road, Autopilot's traffic control): 0 none, 2 stop sign, 3 traffic light,
+    // 14 all-way stop; others are yields, crosswalks, junctions. 0 also from sources that do not report it.
     val trafficControlType: Float = 0f,
-    // kW the car is putting into heating the battery (preconditioning); 0 when it is not.
+    // Battery heating power the thermal controller is aiming for (kW, VCFRONT_vehicleStatus): above 0 while the
+    // battery is preconditioned, by the car (Supercharger navigation) or by the DashKit's preheat command.
     val batteryHeatPower: Float = 0f,
-    // DashKit preheat injection: 1 on, 0 off, -1 not reported.
+    // Whether the DashKit is injecting its battery preheat request (DASHKIT_status): 1 on, 0 off, -1 not reported
+    // (firmware without it, or another source).
     val dashkitPreheat: Float = -1f,
-    // DashKit sport kick-down injecting Standard: 1 Standard, 0 not, -1 not reported.
+    // Whether the car is in Standard: the DashKit's sport kick-down injecting it over Chill (DASHKIT_status; the
+    // car's UI_pedalMap keeps saying Chill meanwhile) or the car set to Standard (UI_pedalMap). 1 Standard, 0
+    // Chill, -1 neither reported.
     val dashkitKickdown: Float = -1f,
-    // The car's own rated range, km; 0 = not reported.
+    // The car's own rated range (UI_range, 0x33A), km; 0 = not reported.
     val ratedRange: Float = 0f,
-    // DC charger output, kW (0 = not DC charging); low-voltage battery volts and DC-DC output kW.
+    // DC charger output (CP_dcChargeStatus, 0x29D), kW; 0 when not DC charging.
     val chargerPower: Float = 0f,
-    // The DC charge is limited by the station (delivered current at its current limit); legacy Model Y only.
-    val chargeStationLimited: Boolean = false,
-    // The battery's DC charge current target (A) and the temperature it heats the pack to for charging (degC);
-    // legacy Model Y only, 0 = not reported. Behind "Limited by" Battery / Cold battery on the Sport page.
-    val chargeCurrentTarget: Float = 0f,
-    val heatTargetT: Float = 0f,
-    // Why the battery limits the DC charge current: 6 = cold battery; -1 = not reported (legacy Model Y only).
-    val chargeLimitMode: Float = -1f,
-    // Last multi-finger tap on the car's screen: its finger count (3-5, 0 = none yet) and a counter that goes up
-    // once per tap. Only a change of gestureSeq is a new tap.
-    val gestureFingers: Int = 0,
-    val gestureSeq: Int = 0,
+    // Low-voltage system (PCS_dcdcRailStatus, 0x2B4): battery volts and DC-DC output, kW.
     val lvVoltage: Float = 0f,
     val lvPower: Float = 0f,
-    // Someone in the car: 1 yes, 0 no, -1 not reported.
+    // Someone in the car (UI_userPresent, 0x3B3): 1 yes, 0 no, -1 not reported.
     val userPresent: Float = -1f,
-    // Autopilot's closest car ahead: in our lane in m (0 = none) and its relative speed in m/s; next lanes in m.
+    // Autopilot's closest car ahead (DAS_carLog): in our lane, m (0 = none), its speed relative to ours, m/s, and
+    // the closest in the lane to the left and to the right, m (0 = none).
     val leadDist: Float = 0f,
     val leadRelSpeed: Float = 0f,
     val leadLeftDist: Float = 0f,
     val leadRightDist: Float = 0f,
-    // Tesla Autosteer controlling (ACTIVE_*), distinct from adasOn which is also TACC.
+    // Tesla Autosteer actually controlling (DAS_autopilotState ACTIVE_*), separate from adasOn, which is also true
+    // for TACC / cruise alone.
     val autosteerActive: Boolean = false,
-
+    // A comma 3X is on the DashKit link: DASHKIT_status (0x7F3) bit 2, DASHKIT_comma (see TeslaDashKitMapper).
+    val commaConnected: Boolean = false,
+    // The DC charge is limited by the charging station: the delivered current is at the station's own current limit
+    // (CP_dcChargeLimits, 0x27D, vehicle bus). 0 otherwise, and when that message is not in the DBC or not
+    // arriving.
+    val chargeStationLimited: Boolean = false,
+    // Multi-finger tap on the car's screen (UI_status2.UI_activeTouchPoints, 0x3DF, chassis bus): the most fingers
+    // down during the last completed touch (3-5, else 0), and a counter that goes up once per completed tap, so the
+    // app can tell a new tap from the same one read again.
+    val gestureFingers: Int = 0,
+    val gestureSeq: Int = 0,
+    // The battery's own DC charge current target (BMS_chargeInfo.BMS_voltageRegCurrentTarget, 0x472), A: the pack
+    // current follows it while the battery sets the rate. And the cell temperature the BMS heats the pack towards
+    // for charging (BMS_thermalStatus.BMS_activeHeatCellTargetT, 0x312 page 1), degC. Both legacy Model Y vehicle
+    // bus only; 0 = not reported.
+    val chargeCurrentTarget: Float = 0f,
+    val heatTargetT: Float = 0f,
+    // Why the battery limits the DC charge current (BMS_chargeInfo.BMS_chargeCurrentLimitMode, 0x472): 6 while the
+    // car said "Battery Temperature Low", 7 from the moment that warning cleared. Other values are not mapped yet.
+    // -1 = not reported.
+    val chargeLimitMode: Float = -1f,
+    // END GENERATED car_state_fields: kotlin-fields
     // Empty until fully assembled from the CAN stream by the native mapper.
     val vin: String = "",
-    val ambientLightingAvailable: Boolean = false,
-    val ambientLightingColor: Int = 0, // Packed RGB (0xRRGGBB).
-    val ambientLightingBrightness: Float = 0f,
 ) {
     fun toImperial(): CarState = copy(
         odometer = odometer * KM_TO_MILES,
@@ -153,7 +177,9 @@ data class CarState(
     )
 
     companion object {
+        // BEGIN GENERATED car_state_fields: kotlin-field-count
         const val FIELD_COUNT = 106
+        // END GENERATED car_state_fields: kotlin-field-count
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

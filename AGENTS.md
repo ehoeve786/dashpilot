@@ -51,6 +51,7 @@ Every path below exists in the tree (generated and vendored build outputs, `node
 │   │   ├── can_parsers.h
 │   │   ├── can_subscriptions.h
 │   │   ├── car_state.h
+│   │   ├── car_state_fields.h           # X-macro table: every numeric CarState field once, in Android array order
 │   │   ├── car_state_mapper.h
 │   │   └── cars/tesla.h               # Tesla mapper, iqpilot badge, comma 0x7F0 / COMMA_status
 │   ├── common/vehicle_decoder.h
@@ -252,10 +253,10 @@ Follow these steps in order. Each one fixes a mistake an agent has actually made
 A new `CarState` value touches all of these; miss one and the value silently reads 0 on that path. Follow `a904da3` (`chargeStationLimited`) as the worked example.
 
 1. DBC: the message and signal exist in the right file under `dashpilot-android/app/src/main/assets/vehicles/tesla/` (legacy Model Y has `_chassis`, `_vehicle`, `_party` per bus; iOS has only `bus_1_tesla_vehicle.dbc` and `new_gen_juniper.dbc`).
-2. `bridge/car/car_state.h`: the field, its place in `toArray()` and the `*_COUNT` / `FIELD_COUNT` sizes. Indices are positions in that array: append, never insert in the middle.
+2. `bridge/car/car_state_fields.h`: one `X(name, default, iOS type, kind)` line at the END of `CAR_STATE_FIELDS_AFTER_VIN` (kind: `NUM` Float, `FLAG` Boolean, `COUNT` app-internal Int, `RGB` colour). Its array index is its position: never insert in the middle; bump `DRIVE_COUNT` in `car_state.h`. Then run `python3 scripts/gen_car_state.py`: it writes the Kotlin and Swift lists between `BEGIN/END GENERATED car_state_fields` markers (`CarState.kt` fields and `FIELD_COUNT`, `CanFrameDecoder.arrayToCarState`, `DashValues.kt`, the `CarStateBridge.kt` JS getters; `CarState.swift` fields, bridge copy and Codable decode, `DashValues.swift`, `JS/CarStateBridge.swift` JSON). The C++ struct, `toArray()` and iOS `BridgeCarState` come from the same table through the X-macro. Android CI fails if the generated lists are stale (`--check`). `NUM`/`FLAG` fields go to the dash values and the JS API (`getX()` / `isX()`); `COUNT` and `RGB` don't (the colour's dash value is hand-written).
 3. `bridge/car/cars/tesla.h`: set it in each mapper that has the signal (legacy and Juniper), with the bus number from the DBC. If the message is new, add it to `bridge/car/can_subscriptions.h` and update the counts in `dashpilot-android/bridge/tests/can_subscriptions_test.cpp`.
-4. Android: `datamodel/dash/CarState.kt` (field with a default), `vehicle/CanFrameDecoder.kt` (`values[<index>]`), `datamodel/dash/DashValues.kt` (the key the page reads), `js/CarStateBridge.kt` (field, `update()`, and a `@JavascriptInterface` getter).
-5. iOS: `bridge/bridge_ios.h` and `bridge_ios.cpp`, `Models/CarState.swift` (bridge copy and decoder), `Models/DashValues.swift`, `JS/CarStateBridge.swift`.
+4. Anything special by hand, outside the markers: unit conversion in `toImperial()` (both apps), demo values.
+5. (iOS needs nothing else: step 2 covers it.)
 6. Tests in `dashpilot-android/bridge/tests/` (mapper and subscription tests), then the page (`NATIVE_KEYS`, README).
 
 ### 5. Android app

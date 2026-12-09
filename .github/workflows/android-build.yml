@@ -18,6 +18,9 @@ jobs:
       - name: Check web-compose widgets
         run: node scripts/build-compose-widgets.js --check
 
+      - name: Check generated CarState lists
+        run: python3 scripts/gen_car_state.py --check
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:

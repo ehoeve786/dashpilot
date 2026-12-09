@@ -47,6 +47,7 @@ class CanFrameDecoder(
     companion object {
         fun arrayToCarState(values: DoubleArray): CarState {
             return CarState(
+                // BEGIN GENERATED car_state_fields: kotlin-from-array
                 egoSteeringAngle = values[0].toFloat(),
                 egoSpeed = values[1].toFloat(),
                 leftBlinker = values[2].toFloat(),
@@ -61,7 +62,6 @@ class CanFrameDecoder(
                 anyDoorOpen = values[11].toFloat(),
                 buckleStatus = values[12].toFloat(),
                 accSetSpeed = values[13].toFloat(),
-                // Vehicle bus
                 fullPackEnergy = values[14].toFloat(),
                 nominalEnergyRemaining = values[15].toFloat(),
                 energyBuffer = values[16].toFloat(),
@@ -72,7 +72,6 @@ class CanFrameDecoder(
                 packTMin = values[21].toFloat(),
                 packTMax = values[22].toFloat(),
                 odometer = values[23].toFloat(),
-                //Openpilot
                 selfdriveActive = values[24] > 0,
                 experimentalMode = values[25] > 0,
                 madsActive = values[26] > 0,
@@ -86,7 +85,6 @@ class CanFrameDecoder(
                 hvacKeepClimateOn = values[34].toFloat(),
                 powerLevel = values[35].toFloat(),
                 vin = decodeVin(values, offset = 36),
-                // TPMS after VIN (see CarState::TPMS_OFFSET): pressures, temperatures, sensor batteries; FL FR RL RR each.
                 tpmsPressureFL = values[39].toFloat(),
                 tpmsPressureFR = values[40].toFloat(),
                 tpmsPressureRL = values[41].toFloat(),
@@ -99,7 +97,6 @@ class CanFrameDecoder(
                 tpmsBattFR = values[48].toFloat(),
                 tpmsBattRL = values[49].toFloat(),
                 tpmsBattRR = values[50].toFloat(),
-                // Closures after TPMS (see CarState::DOOR_OFFSET): doors FL FR RL RR, trunk open, trunk angle, frunk open.
                 doorOpenFL = values[51].toFloat(),
                 doorOpenFR = values[52].toFloat(),
                 doorOpenRL = values[53].toFloat(),
@@ -110,7 +107,6 @@ class CanFrameDecoder(
                 ambientLightingAvailable = values[58] > 0,
                 ambientLightingColor = values[59].toInt(),
                 ambientLightingBrightness = values[60].toFloat(),
-                // Cabin after ambient lighting (see CarState::CABIN_OFFSET): mirrors, seat heaters, seat belts.
                 mirrorFoldedL = values[61].toFloat(),
                 mirrorFoldedR = values[62].toFloat(),
                 seatHeatFL = values[63].toFloat(),
@@ -123,7 +119,6 @@ class CanFrameDecoder(
                 seatBeltRL = values[70].toFloat(),
                 seatBeltRC = values[71].toFloat(),
                 seatBeltRR = values[72].toFloat(),
-                // Driving data after the cabin (CarState::DRIVE_OFFSET).
                 cellVoltMin = values[73].toFloat(),
                 cellVoltMax = values[74].toFloat(),
                 coolantBatIn = values[75].toFloat(),
@@ -156,7 +151,8 @@ class CanFrameDecoder(
                 gestureSeq = values[102].toInt(),
                 chargeCurrentTarget = values[103].toFloat(),
                 heatTargetT = values[104].toFloat(),
-                chargeLimitMode = values[105].toFloat()
+                chargeLimitMode = values[105].toFloat(),
+                // END GENERATED car_state_fields: kotlin-from-array
             )
         }
 

@@ -2,15 +2,33 @@
 
 For the next agent or model picking this up with no history.
 
-Last updated: 2026-12-09 16:00Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
+Last updated: 2026-12-09 16:45Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
 
 Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table and the "adding a car signal" checklist. This file covers what happened and what is left.
 
 ## In-car check: 08ea47a + firmware 3da7b6c (installed ≈2026-12-09 13:50Z, not yet checked)
 The full checklist is in dashkit-firmware HANDOFF.md, "In-car checklist". App side: the comma badge and mode come only from DASHKIT_status bit 2 (`DASHKIT_comma`). On older firmware the dash never shows comma mode. With the comma plugged in, comma mode appears within ≈1 s; after unplugging, Autosteer/TACC mode returns within ≈2–3 s. If the dash flips between modes while the comma is plugged in, pull the CANLens log and look for gaps in the 0x7F3 frames.
 
-## Simplify group 2(a): BLE packet parsing in the C++ bridge (branch `refactor/bridge-ble-packet`, 2026-12-09, not merged)
-Group numbering is in dashkit-firmware HANDOFF "Simplify groups 2 and 3". `bridge/common/ble_packet.h` parses a whole DashKit BLE notification (original and compact formats). `VehicleDecoder::decodeBlePacket` skips ids the mapper doesn't read (the pre-filter Android had in Kotlin; **iOS gets it now too**), then maps once. Android: `nativeDecodeBlePacket(handle, payload)` replaces `parseCanPacket` + `nativeDecodeCanFrames`; `CanPacket.kt` and its two Kotlin tests are gone, ported to `bridge/tests/tesla_vin_mapper_test.cpp` (`assembles_vin_from_original_ble_packet`, `parses_compact_ble_packet`). iOS: `bridge_decode_ble_packet` replaces the Swift parse loop and `bridge_add_can_frame`/`bridge_finish_can_packet`. Checked here: bridge host tests 7/7, `assembleDebug`, app unit tests 45/45, `bridge_ios.cpp` compiles with g++. **Not checked: the Swift change (no Xcode; iOS CI runs only on pull requests).**
+## Simplify group 2(a): BLE packet parsing in the C++ bridge (PR #35, merged into daily 2026-12-09 as c881785)
+Group numbering is in dashkit-firmware HANDOFF "Simplify groups 2 and 3". `bridge/common/ble_packet.h` parses a whole DashKit BLE notification (original and compact formats). `VehicleDecoder::decodeBlePacket` skips ids the mapper doesn't read (the pre-filter Android had in Kotlin; **iOS gets it now too**), then maps once. Android: `nativeDecodeBlePacket(handle, payload)` replaces `parseCanPacket` + `nativeDecodeCanFrames`; `CanPacket.kt` and its two Kotlin tests are gone, ported to `bridge/tests/tesla_vin_mapper_test.cpp` (`assembles_vin_from_original_ble_packet`, `parses_compact_ble_packet`). iOS: `bridge_decode_ble_packet` replaces the Swift parse loop and `bridge_add_can_frame`/`bridge_finish_can_packet`. Checked here: bridge host tests 7/7, `assembleDebug`, app unit tests 45/45, `bridge_ios.cpp` compiles with g++. iOS CI build of the branch: green (run 48346588724).
+## Simplify group 2(d): one CarState field table (branch `refactor/car-state-fields`, merged into daily 2026-12-09 after #35; owner chose this over keeping it fork-separate, knowing it roughly doubles the CarState files' divergence from upstream)
+`bridge/car/car_state_fields.h` lists every numeric field once: `X(name, default, iOS type, kind)`, in the Android array order. The C++ side uses it as an X-macro: `CarState` fields, `toArray()` (no hand-numbered indices), iOS `BridgeCarState` and `carStateToBridge`. `scripts/gen_car_state.py` reads the same file and writes the Kotlin and Swift lists between `BEGIN/END GENERATED car_state_fields` markers (10 regions in 7 files); Android CI runs it with `--check`. The owner first got the C++-only version (091be79), then asked for the generator.
+- **Unchanged** (checked against the hand-written versions): the Android array indices and conversions; Kotlin and Swift field types and defaults; the Swift bridge copy; every existing Swift Codable key; every existing JS getter and every dash / JSON key.
+- **Additions:**
+  - one exposure rule for both apps: every `NUM`/`FLAG` field goes to the dash values and the JS API;
+  - iOS dash values gain `dashkitPreheat`, `acTemp`, `acTempRight` and the five `hvac*` values (Android had them);
+  - iOS JSON and the Android JS getters gain `ambientLightingAvailable`/`Brightness`;
+  - Swift Codable also decodes `gestureFingers`/`gestureSeq`;
+  - `CarStateBridge.kt` keeps one `@Volatile` `CarState` instead of ~50 copied fields.
+- **Checked:**
+  - old vs new `toArray()` byte-identical with distinct values and with defaults;
+  - `bridge_ios.h` compiles as C and `bridge_ios.cpp` compiles;
+  - bridge tests 7/7;
+  - `assembleDebug` builds and the app unit tests pass 48/48;
+  - `--check` fails on a stale region.
+- iOS CI build of the branch: green (run 48346598676).
+
+The upstream-maintainer caveat applies before this goes upstream.
 
 ## Simplify review (2026-12-09)
 18686f6 (and feefd32 on feat/web-sport for the dash): shared `watchHomeAssistantTaps`, `DashKitBleManager.bondedDashKit(context)`, `skipReason`, `buildIdUnavailable`, `CarModel.profileConfigFile`; unused `reconnect()` removed; Keystore key cached; dash helpers reused. No Android SDK in the cloud container: verify with the CI build. Group 1 (next commit): comma presence from `DASHKIT_comma` (DASHKIT_status bit 2; needs the matching firmware, older shows no comma), `frameStream`/`commaArrivals_` removed; JNI decodes without returning the state, `snapshot()` reads it (`nativeReadState`); CAN filter probe once per decoder; CarStateBridge's newer getters read the last CarState; old webhook migration removed (that format lived 19 min on Dec 3). Bridge tests pass on the host (`cmake -DCMAKE_CXX_FLAGS="-include cstdint"`: upstream dbc.h misses <cstdint> for gcc 13+). Deferred: one CarState field table (X-macro) instead of ~10 hand-kept lists; packet parsing and the id pre-filter in the C++ bridge (iOS has neither filter); Sport records in the bridge for iOS; iOS reads the state per packet (`bridge_finish_can_packet`) still; iOS dupes (`VehicleControl.payload`, finger-action helpers) untouched, no Xcode here.

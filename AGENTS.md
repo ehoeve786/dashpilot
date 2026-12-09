@@ -328,4 +328,4 @@ Run every check that applies and read the output; "it compiled" is not a test.
 - Do not invent typography shrinkage as a fix for crowding; adjust placement (bar, needle, labels, column width) instead.
 
 ## Upstream-ready branch (planned)
-See HANDOFF.md "Upstream-ready Bluetooth speedup". Branches `upstream/bluetooth-speedup` are built from upstream `main` by hand-porting per topic; do not cherry-pick fork-only work (op queue, 0x4F/0x52, per-device stream). Fork only; upstream PRs need the owner's explicit OK.
+See HANDOFF.md "Upstream-ready Bluetooth speedup". On hold since 2026-12-09 (owner): no rebase, no upstream PR. Branches `upstream/bluetooth-speedup` are built from upstream `main` by hand-porting per topic; do not cherry-pick fork-only work (op queue, 0x4F/0x52, per-device stream). Fork only; upstream PRs need the owner's explicit OK.

@@ -2,9 +2,13 @@
 
 For the next agent or model picking this up with no history.
 
-Last updated: 2026-12-09 16:45Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
+Last updated: 2026-12-09 23:45Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
 
 Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table and the "adding a car signal" checklist. This file covers what happened and what is left.
+
+## Current state (2026-12-09 23:45Z)
+- Daily tip at this review: `7bf430b` (emulator CI). DashKit firmware on the car: `c0a16e0` (`V,Dec 9 2026 15:42:58`, installed through the comma; see the dashkit-firmware HANDOFF).
+- TODO status: 0g, 0h, 0i, 0j, 0k (setup writes without response), 0e (HIGH while connected) are merged to daily (see `git log`: "Merge fast Android reconnect", "Merge faster app open", "Merge stream setup first", "Merge keep GATT cache…", "Merge role and compact without a response"); 0l is the measured result. 0d superseded. Still open: 0 (boot autostart check, no result recorded), 0b (on hold), 0c, 0f (not started), 1 (lag 2a/2b), 2 (taper), 3 (0x27D: one live check left), 4–7.
 
 ## Emulator tests in CI (`test/emulator-ci`, merged into daily 2026-12-09)
 
@@ -100,10 +104,10 @@ Branch `dbc/bms-max-discharge-scale` (5748233, one commit on upstream main 7a3bf
   - `chargeCurrentTarget`: `BMS_chargeInfo.BMS_voltageRegCurrentTarget`, 0x472, bus 1, fresh within 5 s.
   - `heatTargetT`: `BMS_thermalStatus` page 1 `BMS_activeHeatCellTargetT`, 0x312. Mux is bits 0|2, signal 41|9 ×0.25 −25. Converted to °F with the other temperatures.
   - `chargeLimitMode`: `BMS_chargeCurrentLimitMode`, 0x472, bits 35|5.
-  - FIELD_COUNT is now 106.
+  - FIELD_COUNT was 106 then. Historical: #34 edited the Kotlin/Swift field lists by hand. Since `02c1d3a` (2026-12-09) a field is one `X()` line in `bridge/car/car_state_fields.h` and the Kotlin/Swift lists are generated (CI checks them); follow AGENTS.md step 4.
 - **Rule order:**
   1. `chargeStationLimited` (0x27D) → **Charger**.
-  2. Pack current within max(3 A, 2%) of the target → the battery sets the rate:
+  2. Pack current within max(3 A, 2%) of the target → the battery sets the rate (since 2026-12-08 the current must stay under the target for 5 s, `BEHIND_MS`, before it counts as Charger; see "Sport Limited by flipping fixed"):
      - **Cold battery** when cold, judged by the first source available: `chargeLimitMode == 6`; else `packTMin` (0x332 brick thermistor) more than 3 °C under `heatTargetT`; else heating ≥ 0.5 kW (iOS and Juniper have no target).
      - Otherwise **Battery**.
   3. Otherwise → **Charger**.
@@ -120,7 +124,7 @@ Branch `dbc/bms-max-discharge-scale` (5748233, one commit on upstream main 7a3bf
   - Bridge ctest 7/7 with both DBC sets.
   - Android `compileDebugKotlin`.
   - Headless Sport page with the recorded values: mode 6 → Cold battery; mode 7 with heater on → Battery.
-  - Not yet seen in the car.
+  - Replayed on the 2026-12-07 Supercharger log (2026-12-08); not yet seen live in the car (owner, 2026-12-09).
 
 ### Boot autostart fix (`60c7d12`, `1dfc052`)
 
@@ -158,7 +162,7 @@ Covers what the emulator CI cannot: real BLE to the DashKit, boot autostart afte
 - The iOS app ships only `bus_1_tesla_vehicle.dbc` and `new_gen_juniper.dbc`, not the per-bus legacy DBCs. iOS therefore never gets `chargeStationLimited`, `chargeCurrentTarget`, `heatTargetT` or `chargeLimitMode`, and falls back to heating for Cold battery.
 - `BlinkerHold` (`bridge/car/cars/tesla.h`) holds "blinking" for 1000 ms after the last lamp-on frame. Dashes that test `leftBlinker > 0`, such as Ambient, show the indicator up to about 1 s after the stalk returns. Sport uses `=== 2`, the lamp phase.
 - The background CAN filter (`bridge/car/can_subscriptions.h` `isBackgroundMessage`) does not include `VCLEFT/VCRIGHT_lightStatus` (0x3E2/0x3E3, 10 Hz). Blinkers freeze while a phone is on the background filter.
-- CI runs only `assembleDebug`, not the unit tests. Run the bridge tests yourself (AGENTS.md step 6).
+- CI runs `assembleDebug testDebugUnitTest` and the `emulator-tests` job, but **not the C++ bridge ctest**. Run the bridge tests yourself (AGENTS.md step 6).
 - A residual Activity leak remains: 2 Activities after recreation.
 
 ## Upstream-ready Bluetooth speedup (plan, 2026-12-07; awaiting owner OK, nothing created yet)
@@ -223,7 +227,7 @@ Upstream: softwiredtech/dashpilot `main` (7a3bf23, 2026-12-03; this fork is 237 
 0e. (2026-12-07 ≈18:35Z, owner decision relayed by the dispatcher: "While connected keep both on fast mode so there's no slow downs") `DashKitBleManager` no longer asks for `LOW_POWER` in the background: `requestFastLink()` asks for `HIGH` on connect, 5 s later, and on every foreground/background change (local commit on `comma-via-dashkit`, not pushed). Pairs with dashkit-firmware `feat/two-phone-stream` (per-device coalescing + re-requesting 15–30 ms when a central settles outside it). Acceptance: the DashKit minute line shows both handles at ≤30 ms interval with ≈0 lost / held back over ≥15 min, with the Android in the background. Costs some battery while off screen.
 0f. (TODO, not started, 2026-12-07) **2M PHY for the Android only if the minute line shows its link near its limit.** On-device after 0bc8b19 + firmware 6c18085: the Android reconnected at 30 ms on 1M PHY (`onPhyUpdate` 1/1), while the iPhone runs 2M. **Caution:** DashPilot pins 1M on purpose (`DashKitBleManager` `setPreferredPhy` comment): on 2M this Samsung dropped the encrypted stream about every 10 min with a MIC failure (status 61). Try 2M (`PHY_LE_2M_MASK` here, or `ble_gap_set_prefered_le_phy` in the firmware) only behind a switch, and soak-test ≥1 h for status 61 before keeping it.
 0d. (raised ≈2026-12-07 16:40Z, **superseded** ≈17:20Z) The background yield (`d05f165`) is reverted by `fix/android-keep-claim`: the owner wants the Android in control at all times, and the iPhone as display only. **Owner action:** in the iPhone app turn "DashKit controls the car" off, so it connects read-only. Firmware side (msys reserve, fair order, sizing): dashkit-firmware HANDOFF TODO 0. Acceptance: DashKit serial log shows the Android handle `read_only=0 claimed=1` also with the app in the background, the iPhone `read_only=1 claimed=0`.
-1. (raised ≈2026-12-05 02:05Z) **Dashboard lag fixes in the apps** (part of the shared lag plan; the firmware items are in the dashkit-firmware HANDOFF):
+1. (raised ≈2026-12-05 02:05Z; open, owner 2026-12-09: re-judge after the next no-lag check, since the two-phone stream fixes landed; still not in code: `BlinkerHold::HOLD` is 1000 ms in `tesla.h`, `isBackgroundMessage` lacks 0x3E2/0x3E3) **Dashboard lag fixes in the apps** (part of the shared lag plan; the firmware items are in the dashkit-firmware HANDOFF):
    - 2a. `BlinkerHold` 1000 → about 500 ms, and/or Ambient (`dash-apps/web-ambient`) on the lamp phase (`=== 2`).
    - 2b. Add `VCLEFT_lightStatus` and `VCRIGHT_lightStatus` to `isBackgroundMessage`, and verify that the full filter is restored on foreground on both platforms.
    - Optional: a backgrounded Android while another phone is in the foreground keeps only the background filter.
@@ -231,7 +235,10 @@ Upstream: softwiredtech/dashpilot `main` (7a3bf23, 2026-12-03; this fork is 237 
    - Map the taper via `userChargeCurrentLimitMode` (3 = "Battery Almost Full"?). Needs a full-session recording from CANLens.
    - Then a PR for labels matching the car's wording, e.g. "Battery almost full".
    - Map other `chargeCurrentLimitMode` values (warm taper, station-limited session).
-3. (raised ≈2026-12-07 02:22Z) **0x27D:** one constant frame on all buses in recent recordings, so the `chargeStationLimited` flag may be unreliable. Find out what sends it before trusting the flag.
+3. (raised ≈2026-12-07 02:22Z; mostly answered 2026-12-09) **0x27D is a different message per bus.**
+   - Vehicle bus: `CP_dcChargeLimits` (8 bytes, `tesla_legacy_model_y_vehicle.dbc`). This feeds `chargeStationLimited` (`tesla.h` `updateDrive`: station limit amps vs delivered amps). The 2026-12-07 Supercharger log has real values: limit 613 A vs at most 197 A delivered.
+   - Chassis/party buses and `bus_1_tesla_vehicle.dbc`: `APS_eacMonitor` (3 bytes), sent by the car, not the DashKit (dashkit-firmware HANDOFF work log, 2026-12-07). That was the "constant frame on all buses".
+   - Left: one station-limited session (e.g. a slower charger) to see the flag turn on. iOS uses `bus_1_tesla_vehicle.dbc`, where 0x27D is `APS_eacMonitor`, so iOS can never get the flag (TODO 7).
 4. (raised ≈2026-12-04) **Residual Activity leak:** 2 Activities stay alive after a recreation, even with #22 and #26.
 5. (raised ≈2026-12-04) **LeakCanary, option (b):** parked until the owner asks for it.
    - #27 crashed every launch because the "debug" variant is non-debuggable and minified.

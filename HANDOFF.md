@@ -6,7 +6,8 @@ Last updated: 2026-12-09 16:45Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from G
 
 Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table and the "adding a car signal" checklist. This file covers what happened and what is left.
 
-## In-car check: 08ea47a + firmware 3da7b6c (installed ≈2026-12-09 13:50Z, not yet checked)
+## In-car check: comma badge (first installed 08ea47a + firmware 3da7b6c ≈2026-12-09 13:50Z)
+**PASSED 2026-12-09 on app 02c1d3a + firmware c0a16e0 (owner):** cruise engaged → EXPERIMENTAL; comma unplugged → TACC; plugged back → EXPERIMENTAL; each under 1 s.
 The full checklist is in dashkit-firmware HANDOFF.md, "In-car checklist". App side: the comma badge and mode come only from DASHKIT_status bit 2 (`DASHKIT_comma`). On older firmware the dash never shows comma mode. With the comma plugged in, comma mode appears within ≈1 s; after unplugging, Autosteer/TACC mode returns within ≈2–3 s. If the dash flips between modes while the comma is plugged in, pull the CANLens log and look for gaps in the 0x7F3 frames.
 
 ## Simplify group 2(a): BLE packet parsing in the C++ bridge (PR #35, merged into daily 2026-12-09 as c881785)

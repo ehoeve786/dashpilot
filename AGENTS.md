@@ -159,6 +159,8 @@ Every path below exists in the tree (generated and vendored build outputs, `node
     └── build-compose-widgets.js       # assemble web-compose widgets into _generated.js / .css
 ```
 
+Comma presence comes from DASHKIT_status bit 2 (`DASHKIT_comma`, firmware 3da7b6c+); the Sport drive badge shows CHILL/EXPERIMENTAL with a comma and TACC without (`teslaAssistLabel` in `bridge/car/cars/tesla.h`). Verified on the car 2026-12-09 (app 02c1d3a, firmware c0a16e0): it follows plug/unplug in under 1 s.
+
 Sport starting points: `dash-apps/web-sport/index.html`, `dash-apps/web-sport/car3d.js`, `bridge/car/cars/tesla.h`. Other `web-*` and `rive-*` dashboards are upstream built-ins.
 
 ## Layouts (Sport)

@@ -10,6 +10,29 @@ Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table
 - Daily tip at this review: `7bf430b` (emulator CI). DashKit firmware on the car: `c0a16e0` (`V,Dec 9 2026 15:42:58`, installed through the comma; see the dashkit-firmware HANDOFF).
 - TODO status: 0g, 0h, 0i, 0j, 0k (setup writes without response), 0e (HIGH while connected) are merged to daily (see `git log`: "Merge fast Android reconnect", "Merge faster app open", "Merge stream setup first", "Merge keep GATT cache…", "Merge role and compact without a response"); 0l is the measured result. 0d superseded. Still open: 0 (boot autostart check, no result recorded), 0b (on hold), 0c, 0f (not started), 1 (lag 2a/2b), 2 (taper), 3 (0x27D: one live check left), 4–7.
 
+## Simplify status (authoritative, 2026-12-09 23:30Z)
+
+| Group / item | Repo | Status |
+|---|---|---|
+| Review pass | app | done `18686f6` (Home Assistant tap watcher, DashKit lookup, derivable state) |
+| Review pass | firmware | done `8d36b6d` (one BLE record writer, one frame-line parser, dead code) |
+| 1: comma presence from DASHKIT_comma, read state only when shown, CAN filter probe once | app | done `08ea47a` |
+| 1: DASHKIT_status module (comma bit), per-user diag switch, no packet for a full device | firmware | done `3da7b6c` |
+| 1 deferred: iOS copies the whole state on every packet (`bridge_decode_ble_packet` fills `BridgeCarState` each call) | app (iOS) | **open** (needs Xcode / iOS CI) |
+| 2(a) BLE packet parsing + id pre-filter in the C++ bridge (iOS gets the pre-filter) | app | done, PR #35 merged `c881785` |
+| 2(b) module that owns DASHKIT_status | firmware | done `3da7b6c` (same as group 1) |
+| 2(c) USB serial protocol out of can_manager (`usb_link.c`) | firmware | done `d071d3c`, merged `c0a16e0` |
+| 2(d) one CarState field table + Kotlin/Swift generator | app | done `cdaaf36`, merged `02c1d3a` |
+| 3: gate the C3X tap on a USB listener | firmware | done `ddb0403`, merged `c0a16e0` |
+| 3: NimBLE Service Changed instead of the build-id GATT check | firmware | **open** (risky; build-id check works) |
+| 3: one idle mechanism for automations and injector tasks | firmware | **open** |
+| 3: timer-callback SPI reads into the RX task | firmware | **open** (health lines show no impact) |
+| 3: Sport records in the bridge (so iOS gets them) | app (iOS) | **open** |
+| 3: iOS duplicates (`VehicleControl.payload`, finger-action helpers) | app (iOS) | **open** (needs Xcode) |
+| 3: upstream names (`subscribeWithRetry`, the "DashKit" constant) | app | left as is by design (review: leave) |
+
+None of the open ones was skipped by an owner decision; they were deferred as "leave unless something forces it" (group 3) or for lack of Xcode (iOS).
+
 ## Emulator tests in CI (`test/emulator-ci`, merged into daily 2026-12-09)
 
 Owner approved the plan 2026-12-09. Job `emulator-tests` in `android-build.yml`: ubuntu-24.04 with KVM, `reactivecircus/android-emulator-runner@v2`, API 34 `google_apis` x86_64, AVD snapshot cached (`avd-34-google_apis-x86_64-v1`), test APKs built before the emulator boots, `scripts/ci-emulator-tests.sh` runs the instrumented tests and keeps logcat; reports + logcat uploaded on failure. `needs: build`, `continue-on-error: true` (non-blocking for its first week, then make it required if it is stable). The build job now also runs `testDebugUnitTest`, and `test/**` branches trigger the workflow.

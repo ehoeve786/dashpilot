@@ -9,6 +9,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
+#include <vector>
 
 static int failures = 0;
 
@@ -84,6 +86,50 @@ void assembles_three_pages_in_one_packet() {
     }
     dec.finishPacket();
     CHECK(std::string(dec.state().vin) == kVin);
+}
+
+// The original BLE wire format, whole notification through the shared parser (was CanPacketVinTest in Kotlin).
+void assembles_vin_from_original_ble_packet() {
+    std::vector<uint8_t> p = {3};
+    for (const std::string& f : {frameC(), frameA(), frameB()}) {
+        const uint8_t head[] = {0, 0, 0, 0, 0, 0x05, 0x04, 0, 0, 8};   // timestamp, bus 0, id 0x405 LE32, len 8
+        p.insert(p.end(), head, head + sizeof(head));
+        p.insert(p.end(), f.begin(), f.end());
+    }
+    VehicleDecoder dec({kVehicleDbc}, {0}, "dashkit");
+    CHECK(dec.decodeBlePacket(p.data(), p.size()));
+    CHECK(std::string(dec.state().vin) == kVin);
+}
+
+// The compact wire format: [0x80][id | bus << 11 LE16][len][data]; a frame cut short ends the packet, and ids the
+// mapper doesn't read are skipped (was CanPacketCompactTest).
+void parses_compact_ble_packet() {
+    const uint8_t p[] = {0x80, 0xF0, 0x0F, 2, 0x0A, 0x3C,   // 0x7F0 on bus 1, 2 bytes
+                         0x18, 0x19, 0,                     // 0x118 on bus 3, no data
+                         0x29, 0x01, 8, 1, 2};              // cut short: dropped
+    std::vector<std::pair<int, uint32_t>> seen;
+    std::vector<size_t> lens;
+    forEachBleFrame(p, sizeof(p), [&](int bus, uint32_t id, const uint8_t* d, size_t len) {
+        seen.push_back({bus, id});
+        lens.push_back(len);
+        if (id == 0x7F0) CHECK(d[0] == 0x0A && d[1] == 0x3C);
+    });
+    CHECK(seen.size() == 2);
+    CHECK(seen[0] == std::make_pair(1, 0x7F0u) && lens[0] == 2);
+    CHECK(seen[1] == std::make_pair(3, 0x118u) && lens[1] == 0);
+
+    std::vector<uint8_t> vin = {0x80};
+    for (const std::string& f : {frameA(), frameB(), frameC()}) {
+        const uint8_t head[] = {0x05, 0x04, 8};               // 0x405 on bus 0
+        vin.insert(vin.end(), head, head + sizeof(head));
+        vin.insert(vin.end(), f.begin(), f.end());
+    }
+    VehicleDecoder dec({kVehicleDbc}, {0}, "dashkit");
+    CHECK(!dec.decodeBlePacket(p, sizeof(p)));               // none of those ids is read by the mapper
+    CHECK(dec.decodeBlePacket(vin.data(), vin.size()));
+    CHECK(std::string(dec.state().vin) == kVin);
+    const uint8_t empty[] = {0};
+    CHECK(!dec.decodeBlePacket(empty, sizeof(empty)));
 }
 
 void completion_persists_across_further_frames() {
@@ -163,6 +209,8 @@ void empty_vin_encodes_as_zero_doubles() {
 int main() {
     assembles_out_of_order_frames_with_duplicates();
     assembles_three_pages_in_one_packet();
+    assembles_vin_from_original_ble_packet();
+    parses_compact_ble_packet();
     completion_persists_across_further_frames();
     rejects_illegal_vin_characters_until_retransmission();
     rejects_zero_padding_violation_on_mux_a();

@@ -1,7 +1,6 @@
 package com.softwiredtech.dashpilot.vehicle
 
 import com.softwiredtech.dashpilot.datamodel.dash.CarState
-import com.softwiredtech.dashpilot.datasource.CanPacket
 import com.softwiredtech.dashpilot.jni.VehicleBridge
 
 // Wrapper for the C++ VehicleDecoder so Kotlin data sources can decode CAN frames.
@@ -13,11 +12,11 @@ class CanFrameDecoder(
         profile.dbcContents, profile.busIndices, profile.type
     )
 
-    /** Runs one BLE packet's frames through the mapper in a single JNI call. False once destroyed. */
-    @Synchronized fun decode(packet: CanPacket): Boolean {
+    /** One DashKit BLE notification, parsed and decoded in C++ (frames the mapper doesn't read are skipped there).
+     * True if any frame was decoded; false once destroyed. */
+    @Synchronized fun decode(payload: ByteArray): Boolean {
         if (decoderHandle == 0L) return false
-        bridge.nativeDecodeCanFrames(decoderHandle, packet.buses, packet.addresses, packet.lengths, packet.data)
-        return true
+        return bridge.nativeDecodeBlePacket(decoderHandle, payload)
     }
 
     /** Writes the current state into [out] (CarState.FIELD_COUNT values; see arrayToCarState). False once destroyed. */

@@ -126,14 +126,11 @@ void bridge_destroy_vehicle_decoder(void* decoder) {
     delete static_cast<VehicleDecoder*>(decoder);
 }
 
-void bridge_add_can_frame(void* decoderPtr, int bus, uint32_t address, const uint8_t* data, int len) {
-    static_cast<VehicleDecoder*>(decoderPtr)->addPacketFrame(bus, address, data, static_cast<size_t>(len));
-}
-
-void bridge_finish_can_packet(void* decoderPtr, BridgeCarState* out) {
+bool bridge_decode_ble_packet(void* decoderPtr, const uint8_t* bytes, int len, BridgeCarState* out) {
     auto* decoder = static_cast<VehicleDecoder*>(decoderPtr);
-    decoder->finishPacket();
+    if (!decoder || !bytes || len <= 0 || !decoder->decodeBlePacket(bytes, static_cast<size_t>(len))) return false;
     carStateToBridge(decoder->state(), out);
+    return true;
 }
 
 int bridge_can_filter_payload(void* decoderPtr, uint8_t* out, int capacity) {

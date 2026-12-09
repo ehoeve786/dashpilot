@@ -6,7 +6,7 @@ Last updated: 2026-12-09 16:45Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from G
 
 Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table and the "adding a car signal" checklist. This file covers what happened and what is left.
 
-## Emulator tests in CI (branch `test/emulator-ci`, 2026-12-09; not pushed yet)
+## Emulator tests in CI (`test/emulator-ci`, merged into daily 2026-12-09)
 
 Owner approved the plan 2026-12-09. Job `emulator-tests` in `android-build.yml`: ubuntu-24.04 with KVM, `reactivecircus/android-emulator-runner@v2`, API 34 `google_apis` x86_64, AVD snapshot cached (`avd-34-google_apis-x86_64-v1`), test APKs built before the emulator boots, `scripts/ci-emulator-tests.sh` runs the instrumented tests and keeps logcat; reports + logcat uploaded on failure. `needs: build`, `continue-on-error: true` (non-blocking for its first week, then make it required if it is stable). The build job now also runs `testDebugUnitTest`, and `test/**` branches trigger the workflow.
 
@@ -21,6 +21,8 @@ Tests (`app/src/androidTest`):
 First CI run (48402185677): build green; `connectedDebugAndroidTest` hung 37 min and the job was cancelled with no logs. Likely the Compose test rule waiting for an idle main thread behind the live WebView, so `SportPageReplayTest` now uses a plain ActivityScenario. Each test now times out after 3 min (`timeout_msec`), the step after 30 min, and reports/logcat upload on cancel too.
 
 Second run (48412135993): the app crashed at start under the test runner (`NoSuchMethodError` in R8-renamed `kotlin.jvm.internal`): the debug build is the minified daily driver. New build type `emulator` (initWith debug, unminified, debuggable, same package/key, `src/emulator/google-services.json` = copy of debug's, res from `src/debug/res`) is `testBuildType`; CI runs `connectedEmulatorAndroidTest`. The phone's debug APK is unchanged. The first run's hang was most likely this crash too.
+
+Third run (48420415581, 44b53d6): green. 10/10 instrumented tests passed, 0 skipped (so `BootStartTest` did turn Bluetooth off), test step 75 s, whole job ≈5 min with the AVD cached. Still `continue-on-error`; make it required after a week of green runs.
 
 Local checks (cloud, no KVM): `assembleDebugAndroidTest` and `testDebugUnitTest` pass (CanFilterSelectorTest 4/4). The emulator run itself is CI only; first run pending. Not covered: real BLE, Samsung boot, two phones (see "On-device tests (PocketPilot)").
 

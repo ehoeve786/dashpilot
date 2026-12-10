@@ -28,6 +28,9 @@ import com.softwiredtech.dashpilot.R
 import com.softwiredtech.dashpilot.datamodel.dash.DASH_PREFS_NAME
 import com.softwiredtech.dashpilot.datasource.ConnectionStatus
 import com.softwiredtech.dashpilot.datasource.DashKitBleManager
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 /**
  * Keeps DashPilot running while a DashKit session is open and the app is not on screen, so the BLE link, its
@@ -151,8 +154,15 @@ class DashKitLinkService : Service() {
             }
         }
 
+        private val _headlessConnects = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        /** Each time the headless session gets its DashKit link up (the app shows an Error it can now clear). */
+        val headlessConnects: SharedFlow<Unit> = _headlessConnects.asSharedFlow()
+
         /** The headless session is connected: the app session it took over from, if any, can close. */
-        internal fun headlessConnected() = runPendingAppRelease("headless_connected")
+        internal fun headlessConnected() {
+            runPendingAppRelease("headless_connected")
+            _headlessConnects.tryEmit(Unit)
+        }
         @Volatile private var backgroundSession: DashKitBackgroundSession? = null
 
         @Volatile private var running = false
@@ -280,6 +290,9 @@ class DashKitLinkService : Service() {
 
         /** Whether a headless session holds the DashKit (the app connects straight to it, joining that link). */
         fun hasBackgroundSession(): Boolean = backgroundSession != null
+
+        /** Whether a headless session holds the DashKit link right now (its own GATT client connected). */
+        fun headlessLinkUp(): Boolean = backgroundSession?.isConnected == true
 
         /** The app's session is connected: the headless one, if any, can let go (the link stays up). */
         fun appSessionConnected() {

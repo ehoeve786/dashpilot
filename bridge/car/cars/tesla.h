@@ -189,9 +189,12 @@ static inline void updateDrive(const CANParsers& cp, CarState& cs) {
     cs.chargeCurrentTarget = (currentTarget > 0.0 && currentTarget < 2047.0 &&
                               cp.fresh(1, "BMS_chargeInfo", "BMS_voltageRegCurrentTarget", kChargeInfoMaxAge))
                                  ? currentTarget : 0.0;
-    // Why the battery limits the current, from the same frame: 6 for the whole cold-limited part of that session,
-    // 7 from the second the car's "Battery Temperature Low" cleared (bricks at 41-45 degC, the heater still at 2 kW).
+    // Why the battery limits the current, from the same frame (values: car_state_fields.h): 6 for the whole cold-limited
+    // part of that session, 7 from the second "Battery Temperature Low" cleared; the user mode beside it says 3 for
+    // "Battery Almost Full".
     cs.chargeLimitMode = (cs.chargeCurrentTarget > 0.0) ? cp.get(1, "BMS_chargeInfo", "BMS_chargeCurrentLimitMode") : -1.0;
+    cs.chargeUserLimitMode =
+        (cs.chargeCurrentTarget > 0.0) ? cp.get(1, "BMS_chargeInfo", "BMS_userChargeCurrentLimitMode") : -1.0;
     // The cell temperature the BMS heats the pack to for charging, on page 1 of 0x312 (page 0 has other signals at
     // the same bits). 42.5-43 degC in that session with the pack at 19-26 degC. Kept between pages.
     if (static_cast<int>(cp.get(1, "BMS_thermalStatus", "BMS_thermalStatusMultiplexer")) == 1) {

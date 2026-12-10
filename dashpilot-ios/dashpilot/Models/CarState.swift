@@ -153,10 +153,14 @@ struct CarState: Codable {
     // bus only; 0 = not reported.
     var chargeCurrentTarget: Float = 0
     var heatTargetT: Float = 0
-    // Why the battery limits the DC charge current (BMS_chargeInfo.BMS_chargeCurrentLimitMode, 0x472): 6 while the
-    // car said "Battery Temperature Low", 7 from the moment that warning cleared. Other values are not mapped yet.
-    // -1 = not reported.
+    // Why the battery limits the DC charge current (BMS_chargeInfo.BMS_chargeCurrentLimitMode, 0x472), mapped by
+    // CANLens from two full Supercharger sessions: 13 ramp after plug-in, 6 cold pack ("Battery Temperature Low"),
+    // 1 warm pack at full rate, 7 taper from ~74 %, 4 the 20 A hold at 99.4-100 %, 0 not charging. -1 = not
+    // reported.
     var chargeLimitMode: Float = -1
+    // BMS_userChargeCurrentLimitMode, same frame: 2 with mode 6, 1 with mode 1, 0 after the switch to 7, 3 from ~80
+    // % to the end ("Battery Almost Full"). -1 = not reported.
+    var chargeUserLimitMode: Float = -1
     // END GENERATED car_state_fields: swift-fields
 
     init() {}
@@ -266,6 +270,7 @@ struct CarState: Codable {
         chargeCurrentTarget = Float(bridge.chargeCurrentTarget)
         heatTargetT = Float(bridge.heatTargetT)
         chargeLimitMode = Float(bridge.chargeLimitMode)
+        chargeUserLimitMode = Float(bridge.chargeUserLimitMode)
         // END GENERATED car_state_fields: swift-from-bridge
     }
 
@@ -403,6 +408,7 @@ struct CarState: Codable {
         chargeCurrentTarget = try c.decodeIfPresent(Float.self, forKey: .chargeCurrentTarget) ?? 0
         heatTargetT = try c.decodeIfPresent(Float.self, forKey: .heatTargetT) ?? 0
         chargeLimitMode = try c.decodeIfPresent(Float.self, forKey: .chargeLimitMode) ?? -1
+        chargeUserLimitMode = try c.decodeIfPresent(Float.self, forKey: .chargeUserLimitMode) ?? -1
         // END GENERATED car_state_fields: swift-decode
     }
 }

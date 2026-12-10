@@ -109,6 +109,7 @@ fun DashState.dashValues(systemDarkMode: Boolean? = null): Map<String, Any> {
         "chargeCurrentTarget" to c.chargeCurrentTarget,
         "heatTargetT" to c.heatTargetT,
         "chargeLimitMode" to c.chargeLimitMode,
+        "chargeUserLimitMode" to c.chargeUserLimitMode,
         // END GENERATED car_state_fields: kotlin-dash-values
         // Rive numbers are 32-bit floats, too coarse for epoch milliseconds.
         "currentTime" to secondsSinceLocalMidnight(currentTime),

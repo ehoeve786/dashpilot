@@ -26,7 +26,7 @@ struct CarState {
     static constexpr size_t CABIN_OFFSET = AMBIENT_OFFSET + 3;
     static constexpr size_t CABIN_COUNT = 12;
     static constexpr size_t DRIVE_OFFSET = CABIN_OFFSET + CABIN_COUNT;
-    static constexpr size_t DRIVE_COUNT = 33;
+    static constexpr size_t DRIVE_COUNT = 34;
     static constexpr size_t FIELD_COUNT = VIN_OFFSET + VIN_DOUBLE_COUNT + (0 CAR_STATE_FIELDS_AFTER_VIN(CAR_STATE_COUNT));
 #undef CAR_STATE_COUNT
     static_assert(FIELD_COUNT == DRIVE_OFFSET + DRIVE_COUNT, "the group offsets above no longer match the field table");

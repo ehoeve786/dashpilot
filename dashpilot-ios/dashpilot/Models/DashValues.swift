@@ -113,6 +113,7 @@ extension DashState {
             ("chargeCurrentTarget", .number(c.chargeCurrentTarget)),
             ("heatTargetT", .number(c.heatTargetT)),
             ("chargeLimitMode", .number(c.chargeLimitMode)),
+            ("chargeUserLimitMode", .number(c.chargeUserLimitMode)),
             // END GENERATED car_state_fields: swift-dash-values
             // Rive numbers are 32-bit floats, too coarse for epoch milliseconds.
             ("currentTime", .number(Self.secondsSinceLocalMidnight(currentTime))),

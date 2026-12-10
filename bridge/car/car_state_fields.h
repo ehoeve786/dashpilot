@@ -165,9 +165,12 @@
      * bus only; 0 = not reported. */ \
     X(chargeCurrentTarget, 0, double, NUM) \
     X(heatTargetT, 0, double, NUM) \
-    /* Why the battery limits the DC charge current (BMS_chargeInfo.BMS_chargeCurrentLimitMode, 0x472): 6 while the \
-     * car said "Battery Temperature Low", 7 from the moment that warning cleared. Other values are not mapped yet. \
-     * -1 = not reported. */ \
-    X(chargeLimitMode, -1, double, NUM)
+    /* Why the battery limits the DC charge current (BMS_chargeInfo.BMS_chargeCurrentLimitMode, 0x472), mapped by \
+     * CANLens from two full Supercharger sessions: 13 ramp after plug-in, 6 cold pack ("Battery Temperature Low"), \
+     * 1 warm pack at full rate, 7 taper from ~74 %, 4 the 20 A hold at 99.4-100 %, 0 not charging. -1 = not reported. */ \
+    X(chargeLimitMode, -1, double, NUM) \
+    /* BMS_userChargeCurrentLimitMode, same frame: 2 with mode 6, 1 with mode 1, 0 after the switch to 7, \
+     * 3 from ~80 % to the end ("Battery Almost Full"). -1 = not reported. */ \
+    X(chargeUserLimitMode, -1, double, NUM)
 
 #define CAR_STATE_FIELDS(X) CAR_STATE_FIELDS_BEFORE_VIN(X) CAR_STATE_FIELDS_AFTER_VIN(X)

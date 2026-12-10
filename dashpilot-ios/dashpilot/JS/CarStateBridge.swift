@@ -108,6 +108,7 @@ extension DashState {
             "\"chargeCurrentTarget\":\(cs.chargeCurrentTarget)",
             "\"heatTargetT\":\(cs.heatTargetT)",
             "\"chargeLimitMode\":\(cs.chargeLimitMode)",
+            "\"chargeUserLimitMode\":\(cs.chargeUserLimitMode)",
             // END GENERATED car_state_fields: swift-json
         ]
         return "{" + car.joined(separator: ",") + ",\"speedLimitSignType\":\(Self.speedLimitSignType()),\"phoneBattery\":\(phoneBattery),\"currentTime\":\(currentTime),\"dataSourceType\":\(source),\"showPhoneBattery\":\(ds.showPhoneBattery),\"showCarBattery\":\(ds.showCarBattery),\"showOdometer\":\(ds.showOdometer),\"isImperial\":\(ds.useImperial),\"darkMode\":\(ds.darkMode),\"alwaysOnBlindSpotMonitor\":\(ds.alwaysOnBlindSpotMonitor),\"renderQuality\":\(ds.renderQuality),\"darkModeBackgroundGray\":\(ds.darkModeBackgroundGray)}"

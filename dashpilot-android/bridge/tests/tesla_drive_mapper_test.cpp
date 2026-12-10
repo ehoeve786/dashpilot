@@ -139,6 +139,14 @@ int main(int argc, char** argv) {
     CHECK(near(cs.chargeCurrentTarget, hasChargeInfo ? 204.5 : 0.0));
     feed(1, 0x472, "FF9981383200FF07");             // real: the frame before it, mode 6
     CHECK(cs.chargeLimitMode == (hasChargeInfo ? 6 : -1));
+    CHECK(cs.chargeUserLimitMode == (hasChargeInfo ? 2 : -1));  // user mode 2 beside mode 6
+    feed(1, 0x472, "FF9981383B00FF07");             // made up from it: mode 7 with user mode 3 ("Battery Almost Full")
+    CHECK(cs.chargeLimitMode == (hasChargeInfo ? 7 : -1) && cs.chargeUserLimitMode == (hasChargeInfo ? 3 : -1));
+    feed(1, 0x472, "FF9981382200FF07");             // made up: mode 4 (the 20 A hold at 99.4-100 %), user mode 2
+    CHECK(cs.chargeLimitMode == (hasChargeInfo ? 4 : -1));
+    feed(1, 0x472, "0000003868000000");             // target 0 (not charging): both not reported
+    CHECK(cs.chargeLimitMode == -1 && cs.chargeUserLimitMode == -1);
+    feed(1, 0x472, "FF9981383200FF07");
     feed(1, 0x312, "C184C81430213A01");             // page 1: heat target 43.0 degC
     CHECK(near(cs.heatTargetT, hasChargeInfo ? 43.0 : 0.0));
     feed(1, 0x312, "2CDDE94F27811314");             // page 0: the target is kept

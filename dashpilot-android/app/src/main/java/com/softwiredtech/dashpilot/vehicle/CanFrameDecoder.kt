@@ -152,6 +152,7 @@ class CanFrameDecoder(
                 chargeCurrentTarget = values[103].toFloat(),
                 heatTargetT = values[104].toFloat(),
                 chargeLimitMode = values[105].toFloat(),
+                chargeUserLimitMode = values[106].toFloat(),
                 // END GENERATED car_state_fields: kotlin-from-array
             )
         }

@@ -155,10 +155,14 @@ data class CarState(
     // bus only; 0 = not reported.
     val chargeCurrentTarget: Float = 0f,
     val heatTargetT: Float = 0f,
-    // Why the battery limits the DC charge current (BMS_chargeInfo.BMS_chargeCurrentLimitMode, 0x472): 6 while the
-    // car said "Battery Temperature Low", 7 from the moment that warning cleared. Other values are not mapped yet.
-    // -1 = not reported.
+    // Why the battery limits the DC charge current (BMS_chargeInfo.BMS_chargeCurrentLimitMode, 0x472), mapped by
+    // CANLens from two full Supercharger sessions: 13 ramp after plug-in, 6 cold pack ("Battery Temperature Low"),
+    // 1 warm pack at full rate, 7 taper from ~74 %, 4 the 20 A hold at 99.4-100 %, 0 not charging. -1 = not
+    // reported.
     val chargeLimitMode: Float = -1f,
+    // BMS_userChargeCurrentLimitMode, same frame: 2 with mode 6, 1 with mode 1, 0 after the switch to 7, 3 from ~80
+    // % to the end ("Battery Almost Full"). -1 = not reported.
+    val chargeUserLimitMode: Float = -1f,
     // END GENERATED car_state_fields: kotlin-fields
     // Empty until fully assembled from the CAN stream by the native mapper.
     val vin: String = "",
@@ -178,7 +182,7 @@ data class CarState(
 
     companion object {
         // BEGIN GENERATED car_state_fields: kotlin-field-count
-        const val FIELD_COUNT = 106
+        const val FIELD_COUNT = 107
         // END GENERATED car_state_fields: kotlin-field-count
         private const val KM_TO_MILES = 0.621371f
 

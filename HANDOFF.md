@@ -170,7 +170,7 @@ Branch `dbc/bms-max-discharge-scale` (5748233, one commit on upstream main 7a3bf
 - Samsung auto restart daily at 03:00 local (MST): a userspace restart, so `uptime` does not reset; look for init/vold lines in logcat or `dumpsys activity exit-info`.
 - How to check (read-only, e.g. PocketPilot `adb.query`): `dumpsys activity services com.softwiredtech.dashpilot.debug` (expect `DashKitLinkService`, `isForeground=true`, types `0x10`); `dumpsys activity exit-info com.softwiredtech.dashpilot.debug`; `dumpsys bluetooth_manager` (bonded `DashKit`). App logcat lines will not show (see above).
 
-## On-device tests (PocketPilot) (drafted 2026-12-09; not run yet)
+## On-device tests (PocketPilot) (drafted 2026-12-09; first run 2026-12-10, see below)
 
 Covers what the emulator CI cannot: real BLE to the DashKit, boot autostart after the Samsung 03:00 restart, two-phone streaming. Run over PocketPilot on the owner's SM-S918W, **only when the owner says they are free and parked, never while driving**. Read-only: no settings changes, no app data clears, no flashing. Package below is `com.softwiredtech.dashpilot.debug` (PKG). CANLens logs: `/sdcard/Download/CANLens` (read with `shell.exec`, copy to `/sdcard/Download/claude-tmp`, `zstd -dc` in Termux, delete the copy after). Record each run (date, app sha, firmware sha, pass/fail per step) in the work log.
 
@@ -182,6 +182,8 @@ Covers what the emulator CI cannot: real BLE to the DashKit, boot autostart afte
 6. **Two phones.** Owner connects the second phone (display only) while PKG stays connected. CANLens DashKit log, per-minute `Stream handle=N` for both handles: both `sent` > 0, `lost` ≈ 0, interval ≤ 30 ms; the Android stays the controlling phone (no `Control write ... rejected` for its handle). Disconnect the second phone: the Android's stream continues without a gap > 2 s.
 7. **Clean up.** Delete `/sdcard/Download/claude-tmp` copies; leave the app in the state found.
 
+
+**Run 2026-12-10 ≈20:44–20:56Z (owner parked, car on; app 9e5c41b/ce27b0c, firmware f097a3b):** 1 baseline: `dumpsys package` and `dumpsys activity` are refused through adb.query (need shell.exec with the owner's confirmation); versionCode 21 and Settings "0.11.0 (21)" don't show the commit, so the build was taken from the owner. 2 BLE connect: "DashKit connected", live SoC/temps/odometer ✅. 3 background filter: 17-entry filter (incl. 0x3E2/0x3E3) on background, 47 on foreground, each switch once ✅ (seen in the DashKit log; app log lines are hidden on this phone). Dash blinker follows the car (owner) ✅. One Android link drop (0x208 supervision timeout) while another app was in front; reconnected in 30 s. 4 comma badge, 5 boot autostart, 6 third device: not run.
 ## Known issues and decisions
 
 - The iOS app ships only `bus_1_tesla_vehicle.dbc` and `new_gen_juniper.dbc`, not the per-bus legacy DBCs. iOS therefore never gets `chargeStationLimited`, `chargeCurrentTarget`, `heatTargetT` or `chargeLimitMode`, and falls back to heating for Cold battery.

@@ -1,12 +1,10 @@
 name: Build iOS App
 
 on:
-  # Work branches build on every push, from their own copy of this file (workflow_dispatch would have to live on
-  # main, the default branch, which mirrors upstream). Not the daily branch: it only takes merges of work branches
-  # that already built here. macOS runners are scarce (a job that waits 15 min for one is cancelled and mails a
-  # failure), so each job here should be one that is needed.
+  # Not on the daily branch or the work branches merged into it (owner, 2026-12-10): macOS runners are scarce and a
+  # job that waits 15 min for one is cancelled and mails a failure. Builds on pushes to main and on PRs from forks.
   push:
-    branches: [main, 'refactor/**', 'fix/**', 'feat/**', 'perf/**']
+    branches: [main]
   pull_request:
 
 # A newer push to the same branch or PR replaces a build still waiting for a runner.

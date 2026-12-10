@@ -41,7 +41,7 @@ Every path below exists in the tree (generated and vendored build outputs, `node
 ├── .github/
 │   └── workflows/
 │       ├── android-build.yml          # Build Android App: push to main, comma-via-dashkit or test/**, and PRs; build + unit tests, then emulator-tests (API 34 x86_64, not blocking yet); Gradle cache is writable
-│       └── ios-build.yml              # Build iOS App: push to main and refactor/fix/feat/perf branches, PRs from forks; a newer push cancels a waiting build
+│       └── ios-build.yml              # Build iOS App: push to main and PRs from forks only (not daily or work branches); a newer push cancels a waiting build
 │
 ├── bridge/                            # shared C++ CAN → CarState, compiled into both apps
 │   ├── README.md

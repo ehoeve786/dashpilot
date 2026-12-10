@@ -89,7 +89,7 @@ Branch `dbc/bms-max-discharge-scale` (5748233, one commit on upstream main 7a3bf
 
 ## Branches
 
-- `comma-via-dashkit`: the daily branch. Each push builds the Android APK ("Build Android App"). Since 2026-12-09 the iOS app builds on every push to `refactor/**`, `fix/**`, `feat/**`, `perf/**` (and `main`), so Swift changes get checked without a PR. Not on the daily branch (it only takes merges of branches that already built), not on PRs from this repository's own branches (their push builds them), and a newer push cancels a build still waiting. Reason: macOS runners are scarce; on 2026-12-09, 5 of 7 iOS jobs waited 15 min without getting one and mailed the owner a failure. `workflow_dispatch` would have to be on `main` (the default branch, an upstream mirror), so it isn't used.
+- `comma-via-dashkit`: the daily branch. Each push builds the Android APK ("Build Android App"). Since 2026-12-10 (owner: skip iOS builds for the daily work) the iOS app builds only on pushes to `main` and on PRs from forks, not on the daily branch or `refactor/**`, `fix/**`, `feat/**`, `perf/**`; Swift changes there are not compiled in CI. Reason: macOS arm64 runners are scarce; on 2026-12-09 and 2026-12-10, 7 iOS jobs got no runner ("not acquired by Runner of type hosted"), were cancelled after 15 min and mailed the owner a failure. `workflow_dispatch` would have to be on `main` (the default branch, an upstream mirror), so it isn't used.
 - Work goes on `feat/…`, `fix/…` or `perf/…` from daily, opened as a PR against daily, and merged only with the owner's go-ahead in the session doing the work.
 - `ccr-42a70bfe-3hkk7o` is for work on the Sport page alone.
 - `main` mirrors upstream.

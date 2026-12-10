@@ -28,6 +28,9 @@ import com.softwiredtech.dashpilot.R
 import com.softwiredtech.dashpilot.datamodel.dash.DASH_PREFS_NAME
 import com.softwiredtech.dashpilot.datasource.ConnectionStatus
 import com.softwiredtech.dashpilot.datasource.DashKitBleManager
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 /**
  * Keeps DashPilot running while a DashKit session is open and the app is not on screen, so the BLE link, its
@@ -151,9 +154,9 @@ class DashKitLinkService : Service() {
             }
         }
 
-        private val _headlessConnects = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        private val _headlessConnects = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         /** Each time the headless session gets its DashKit link up (the app shows an Error it can now clear). */
-        val headlessConnects: kotlinx.coroutines.flow.SharedFlow<Unit> = _headlessConnects
+        val headlessConnects: SharedFlow<Unit> = _headlessConnects.asSharedFlow()
 
         /** The headless session is connected: the app session it took over from, if any, can close. */
         internal fun headlessConnected() {

@@ -803,21 +803,18 @@ class ConnectionViewModel : ViewModel() {
         }
     }
 
-    // HANDOFF TODO 0c (HeadlessResume): rejoin the link the headless session got back. Unlike Retry (reconnect), the
-    // service is not stopped: the headless session keeps the link until this connect is up (make before break).
+    // Rejoin the link the headless session got back (HeadlessResume). The service keeps running: the headless session
+    // holds the link until this connect is up (make before break).
     private fun resumeAfterHeadless() {
         val ctx = appContext ?: return
         if (!HeadlessResume.shouldResume(_connectionStatus.value, lastDataSourceType, _inForeground.value)) return
         Log.w("ConnectionViewModel", "headless session reconnected: rejoining it")
-        val address = lastServerAddress
-        teardownConnection(stopService = false)
-        _connectionStatus.value = ConnectionStatus.Disconnected
-        connect(ctx, address, DataSourceType.DASHKIT)
+        reconnect(ctx, DataSourceType.DASHKIT, stopService = false)
     }
 
-    private fun reconnect(context: Context, type: String) {
+    private fun reconnect(context: Context, type: String, stopService: Boolean = true) {
         val address = lastServerAddress
-        teardownConnection()
+        teardownConnection(stopService)
         _connectionStatus.value = ConnectionStatus.Disconnected
         connect(context, address, type)
     }

@@ -1014,6 +1014,7 @@ class DashKitBleManager(context: Context) {
     private val opQueue = ArrayDeque<PendingOp>()
     private var opInFlight: PendingOp? = null  // guarded by opQueue
     private val drainRunnable = Runnable { drainOps() }
+    private val lateCallbacks = LateGattCallbacks<Pair<OpKind, UUID?>>()  // guarded by opQueue
 
     // Own handler: disconnect() clears the other one.
     private val resultHandler = Handler(Looper.getMainLooper())
@@ -1040,9 +1041,15 @@ class DashKitBleManager(context: Context) {
     // A completion callback arrived: if it is the operation in flight, it is done.
     private fun completeOp(kind: OpKind, charUuid: UUID?, status: Int) {
         synchronized(opQueue) {
-            val op = opInFlight ?: return
+            val op = opInFlight
+            if (lateCallbacks.isLate(kind to charUuid, op?.let { it.kind to it.characteristic.uuid })) {
+                Log.w(TAG, "Late $kind callback for $charUuid after a timeout; ignored")
+                return
+            }
+            if (op == null) return
             if (op.kind != kind || op.characteristic.uuid != charUuid) return
             opInFlight = null
+            lateCallbacks.completed()
             finishOp(op, status == BluetoothGatt.GATT_SUCCESS)
         }
     }
@@ -1055,6 +1062,7 @@ class DashKitBleManager(context: Context) {
             opInFlight = null
             opQueue.forEach { finishOp(it, false) }
             opQueue.clear()
+            lateCallbacks.clear()
         }
     }
 
@@ -1068,6 +1076,7 @@ class DashKitBleManager(context: Context) {
                     finishOp(it, false)
                 } else if (now - it.sentAtMs > OP_TIMEOUT_MS) {
                     Log.w(it.logTag, "${it.label}: no completion after ${OP_TIMEOUT_MS} ms; giving up")
+                    lateCallbacks.gaveUp(it.kind to it.characteristic.uuid)
                     opInFlight = null
                     finishOp(it, false)
                 }
@@ -1104,6 +1113,7 @@ class DashKitBleManager(context: Context) {
                     opQueue.removeFirst()
                     next.sentAtMs = now
                     opInFlight = next
+                    lateCallbacks.sent()
                     break
                 }
                 if (next.firstRefusedAtMs == 0L) next.firstRefusedAtMs = now

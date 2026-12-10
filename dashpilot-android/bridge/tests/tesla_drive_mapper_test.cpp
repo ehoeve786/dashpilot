@@ -184,6 +184,20 @@ int main(int argc, char** argv) {
     feed(0, 0x3DF, "0000C20002C80113");
     CHECK(cs.gestureFingers == 4 && cs.gestureSeq == 2);
 
+    // Turn signal: the lamp frames come on change (≈0.35 s phases while blinking). The hold bridges a dark phase, also
+    // one stretched by BLE delay, and ends 0.6 s after the last flash.
+    {
+        using ms = std::chrono::milliseconds;
+        const auto t0 = std::chrono::steady_clock::now();
+        BlinkerHold b;
+        CHECK(b.update(0, t0) == 0.0);                               // never on: off
+        CHECK(b.update(1, t0) == 2.0);                               // lamp on
+        CHECK(b.update(0, t0 + ms(350)) == 1.0);                     // dark phase: still blinking
+        CHECK(b.update(1, t0 + ms(700)) == 2.0);
+        CHECK(b.update(0, t0 + ms(1250)) == 1.0);                    // 550 ms dark (BLE delay): still blinking
+        CHECK(b.update(0, t0 + ms(1350)) == 0.0);                    // 650 ms after the last flash: stopped
+    }
+
     if (failures) {
         std::printf("%d check(s) failed\n", failures);
         return 1;

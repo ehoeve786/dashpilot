@@ -50,7 +50,8 @@ inline std::vector<std::pair<int, uint32_t>> probeCanSubscriptions(const CANPars
 
 // Messages the app still needs while it runs in the background (Android's DashKitLinkService): the Sport trip /
 // park / last-trip records (gear, speed, odometer, pack energy, charge state, rated range, tyre pressures at a trip's
-// start, TACC / Autosteer / FSD and openpilot for ENGAGED) and multi-finger taps for Home Assistant. Everything else
+// start, TACC / Autosteer / FSD and openpilot for ENGAGED), multi-finger taps for Home Assistant, and the turn-signal
+// lamps, which come only on change: a lamp left at ON would blink on the dash after the app returns. Everything else
 // only feeds the screen, so the app narrows the DashKit's filter to these while backgrounded: far fewer frames over
 // the air and through the decoder. Names, so the same list fits the legacy Model Y and Juniper DBCs.
 inline bool isBackgroundMessage(const std::string& name) {
@@ -62,6 +63,7 @@ inline bool isBackgroundMessage(const std::string& name) {
         "DAS_status", "DAS_status2", "DI_locStatus", "DI_state",  // Autopilot, lane keep, cruise stalk
         "COMMA_status", "DASHKIT_status",                     // openpilot, and whether a comma is there
         "UI_status2",                                         // touch points: Home Assistant taps
+        "VCLEFT_lightStatus", "VCRIGHT_lightStatus",          // turn signals, current on return to the screen
     };
     for (const char* n : kNames) if (name == n) return true;
     return false;

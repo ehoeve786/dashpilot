@@ -192,7 +192,7 @@ Covers what the emulator CI cannot: real BLE to the DashKit, boot autostart afte
 
 **On hold (owner, 2026-12-09, via the Dispatcher):** leave this waiting as it is: no rebase, no upstream PR for now. No `upstream/bluetooth-speedup` branch exists in either fork (checked 2026-12-09).
 
-Upstream: softwiredtech/dashpilot `main` (7a3bf23, 2026-12-03; this fork is 237 commits ahead, 0 behind) and softwiredtech/dashkit-firmware `main` (f3ed035, 2026-12-07; this fork is 115 ahead, 2 behind). The speedup files differ heavily from upstream (`DashKitBleManager.kt` +521/−102, `ble_server.c` +435/−56; `ble_stream.c`, `DashKitLinkService`, the background session and the GATT op queue don't exist upstream). So the branches are **re-implemented by hand on upstream main**, not cherry-picked, one squashed commit per topic.
+Upstream: softwiredtech/dashpilot `main` (3ac7b4e, `#303`, the BMS_maxDischargePower scale already on daily) and softwiredtech/dashkit-firmware `main` (09ab59a, `#130`, SPI 16 MHz already on daily). Both fork `main` branches were fast-forwarded to these on 2026-12-10. The speedup files differ heavily from upstream (`DashKitBleManager.kt` +521/−102, `ble_server.c` +435/−56; `ble_stream.c`, `DashKitLinkService`, the background session and the GATT op queue don't exist upstream). So the branches are **re-implemented by hand on upstream main**, not cherry-picked, one squashed commit per topic.
 
 **Firmware branch `upstream/bluetooth-speedup` (from upstream main):**
 1. Encrypt on connect: `ble_gap_security_initiate` at CONNECT for a peer we hold a bond for (upstream has `peer_was_bonded`). ≈10 lines.

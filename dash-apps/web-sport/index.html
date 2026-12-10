@@ -1409,12 +1409,9 @@ let StationFlag = stored('sportStationFlag') === '1';  // this car reports the s
 // down: only a current that stays under the target this long means the charger can't deliver it.
 const BEHIND_MS = 5000;
 const Behind = { since: 0, at: 0 };
-// The battery's charge phase in the car's words, from BMS_chargeInfo (0x472; legacy Model Y only), as CANLens mapped
-// it from two full Supercharger sessions: chargeLimitMode 13 ramp after plug-in, 6 cold pack, 1 warm pack at full
-// rate, 7 taper, 4 the 20 A hold at 99.4-100 %; the user mode beside it is 3 from ~80 % ("Battery Almost Full").
+// The battery's charge phase in the car's words (mode values: chargeLimitMode in bridge/car/car_state_fields.h).
 // '' when not reported (other cars, iOS) or not mapped.
-function chargePhase(c) {
-  const mode = num(c.chargeLimitMode, -1), user = num(c.chargeUserLimitMode, -1);
+function chargePhase(mode, user) {
   if (mode === 13) return 'Starting';
   if (mode === 6) return 'Battery Temperature Low';
   if (mode === 4) return 'Finishing';
@@ -1456,8 +1453,8 @@ function renderCharge(c, soc, rangeKm, imperial) {
   // followed it within 1 A from 156 to 133 A while the battery's "up to" (chargeLimit) said 259 kW, which is why
   // chargeLimit is only the last guess: battery within 2 kW of it, or tapering above 80%, is Battery.
   // Cold battery, while the battery sets the rate, from the best source the car gives:
-  //  - chargeLimitMode, the battery's own reason (legacy Model Y): 6 for the whole time the car said "Battery
-  //    Temperature Low", 7 from the second it cleared. The heater was still at 2 kW then, so heating is no test here.
+  //  - chargeLimitMode, the battery's own reason (legacy Model Y; values in car_state_fields.h): 6 is the car's "Battery
+  //    Temperature Low". The heater was still at 2 kW when it ended, so heating is no test here.
   //  - else the pack more than 3 degC under heatTargetT, the temperature the battery heats it to for charging (43 degC
   //    with the pack at 21 while cold-limited; 39 with the pack at 41 when the limit ended);
   //  - else (iOS, Juniper) the car heating the pack. Never a fixed cut-off: the warning was on at 21-26 degC.
@@ -1490,7 +1487,7 @@ function renderCharge(c, soc, rangeKm, imperial) {
   setText($('rKw'), String(Math.round(b)));
   setText($('rCh'), ch > 0 ? Math.round(ch) + ' kW from the charger' : '');
   setText($('rSoc'), Math.round(soc) + '%');
-  setText($('rPhase'), chargePhase(c));
+  setText($('rPhase'), chargePhase(mode, num(c.chargeUserLimitMode, -1)));
   setText($('rTime'), add >= 0.5 ? '+' + Math.round(add) + '% in ' + fmtClock(sec) : fmtClock(sec) + ' charging');
   // Session: energy from the change in the pack's own count, range from the car's rated range; the charger's share
   // from the two integrated powers, so a page reload or a gap in frames does not skew it.

@@ -226,7 +226,7 @@ Upstream: softwiredtech/dashpilot `main` (7a3bf23, 2026-12-03; this fork is 237 
    - 2a. `BlinkerHold` 1000 → about 500 ms, and/or Ambient (`dash-apps/web-ambient`) on the lamp phase (`=== 2`).
    - 2b. Add `VCLEFT_lightStatus` and `VCRIGHT_lightStatus` to `isBackgroundMessage`, and verify that the full filter is restored on foreground on both platforms.
    - Optional: a backgrounded Android while another phone is in the foreground keeps only the background filter.
-2. (raised ≈2026-12-07 02:41Z) **Charging follow-up:**
+2. (raised ≈2026-12-07 02:41Z) **Charging follow-up:** (2026-12-10, CANLens mapped the taper from two full Supercharger sessions, 2026-12-07 cold 39→98.6 % and 2026-12-09 warm 32→100 %; details in the CANLens HANDOFF "Charge taper map". `BMS_chargeCurrentLimitMode` (0x472, 35|5): 0 not charging, 13 ramp 10–30 s after plug-in, 6 cold pack (ends at minPack ≈35 °C, "Battery Temperature Low"), 1 warm pack ≈170–194 A flat (likely charger-limited), 7 taper from ≈74 % (≈190 A → 25 A at 99 %), 4 = 99.4–100 % 20 A hold ≈4.5 min. User mode (32|3): 2 with 6, 1 with 1, 0 after the switch to 7, **3 from ≈80 % to the end = "Battery Almost Full"**. Still unknown: the car's wording for 13, 1 and 4. Next for the app: labels from this map, owner OK first.)
    - Map the taper via `userChargeCurrentLimitMode` (3 = "Battery Almost Full"?). Needs a full-session recording from CANLens.
    - Then a PR for labels matching the car's wording, e.g. "Battery almost full".
    - Map other `chargeCurrentLimitMode` values (warm taper, station-limited session).

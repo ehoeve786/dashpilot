@@ -291,6 +291,9 @@ class DashKitLinkService : Service() {
         /** Whether a headless session holds the DashKit (the app connects straight to it, joining that link). */
         fun hasBackgroundSession(): Boolean = backgroundSession != null
 
+        /** Whether a headless session holds the DashKit link right now (its own GATT client connected). */
+        fun headlessLinkUp(): Boolean = backgroundSession?.isConnected == true
+
         /** The app's session is connected: the headless one, if any, can let go (the link stays up). */
         fun appSessionConnected() {
             if (appSessionActive && releaseBackgroundSession()) Log.w(TAG, "headless session released after app connect")

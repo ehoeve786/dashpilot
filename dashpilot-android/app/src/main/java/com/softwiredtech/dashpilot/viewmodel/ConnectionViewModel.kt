@@ -541,6 +541,11 @@ class ConnectionViewModel : ViewModel() {
                             if (st !is ConnectionStatus.Connected && _connectionStatus.value != st) {
                                 _connectionStatus.value = st
                             }
+                            // Gave up while a headless session already holds the link: no new Connected will come
+                            // from it, so rejoin now (once; see resumeAfterHeadless).
+                            if (st is ConnectionStatus.Error && DashKitLinkService.headlessLinkUp()) {
+                                viewModelScope.launch { resumeAfterHeadless() }
+                            }
                         }
                     }
                     val decoder = CanFrameDecoder(bridge, profile)
@@ -769,8 +774,9 @@ class ConnectionViewModel : ViewModel() {
                 }
             }
             // A dead DashKit session, or a source the user picked by hand:
-            // restore it directly instead of re-running discovery.
-            reconnect(context, type)
+            // restore it directly instead of re-running discovery. A headless session holding the DashKit keeps it
+            // until the app is connected (make before break), so the service is not stopped then.
+            reconnect(context, type, stopService = !(type == DataSourceType.DASHKIT && DashKitLinkService.headlessLinkUp()))
             return
         }
 
@@ -797,9 +803,16 @@ class ConnectionViewModel : ViewModel() {
         _bleManager.value?.onAppBackgrounded()
     }
 
+    // One rejoin per headless connect: if it fails, the Error stays (no retry loop) until the headless session
+    // connects again, Retry, or the next foreground.
+    private var headlessResumeTried = false
+
     init {
         viewModelScope.launch {
-            DashKitLinkService.headlessConnects.collect { resumeAfterHeadless() }
+            DashKitLinkService.headlessConnects.collect {
+                headlessResumeTried = false
+                resumeAfterHeadless()
+            }
         }
     }
 
@@ -807,7 +820,9 @@ class ConnectionViewModel : ViewModel() {
     // holds the link until this connect is up (make before break).
     private fun resumeAfterHeadless() {
         val ctx = appContext ?: return
+        if (headlessResumeTried) return
         if (!HeadlessResume.shouldResume(_connectionStatus.value, lastDataSourceType, _inForeground.value)) return
+        headlessResumeTried = true
         Log.w("ConnectionViewModel", "headless session reconnected: rejoining it")
         reconnect(ctx, DataSourceType.DASHKIT, stopService = false)
     }

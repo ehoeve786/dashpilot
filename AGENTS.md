@@ -40,8 +40,9 @@ Every path below exists in the tree (generated and vendored build outputs, `node
 │
 ├── .github/
 │   └── workflows/
-│       ├── android-build.yml          # Build Android App: push to main, comma-via-dashkit or test/**, and PRs; build + unit tests, then emulator-tests (API 34 x86_64, not blocking yet); Gradle cache is writable
-│       └── ios-build.yml              # Build iOS App: push to main and PRs from forks only (not daily or work branches); a newer push cancels a waiting build
+│       ├── android-build.yml          # Build Android App: push to main, comma-via-dashkit or test/**, and PRs; build + unit tests, then emulator-tests (API 34 x86_64, required, one retry on a fresh emulator); Gradle cache is writable
+│       ├── ios-build.yml              # Build iOS App: push to main and PRs from forks only (not daily or work branches); a newer push cancels a waiting build
+│       └── swift-check.yml            # Swift syntax check: same triggers as android-build; `swiftc -parse` over dashpilot-ios/**/*.swift in the swift:6.4.3-noble container (syntax only, no type check)
 │
 ├── bridge/                            # shared C++ CAN → CarState, compiled into both apps
 │   ├── README.md
@@ -270,7 +271,7 @@ A new `CarState` value touches all of these; miss one and the value silently rea
 - User-visible text goes in `res/values/strings.xml` **and** `values-de` and `values-hu`. Escape apostrophes as `\'`; an unescaped one failed the daily build.
 - New Kotlin logic that can be plain (no Android types) should be: then it can be unit-tested on the JVM (see `SportRecordsTracker`). Keep `org.json` and `android.*` out of that part.
 - Secrets (webhook URLs, tokens) are never logged, never shown after saving, and stored only sealed (see `HomeAssistantWebhooks`).
-- CI runs `./gradlew assembleDebug testDebugUnitTest`, then the `emulator-tests` job (`connectedEmulatorAndroidTest` on an API 34 emulator; build type `emulator` = debug unminified, because a test APK can't link against the R8-minified debug build, via `scripts/ci-emulator-tests.sh`). That job is `continue-on-error` for now, so check its result yourself. No lint. Real Bluetooth is not covered: HANDOFF.md "On-device tests (PocketPilot)".
+- CI runs `./gradlew assembleDebug testDebugUnitTest`, then the `emulator-tests` job (`connectedEmulatorAndroidTest` on an API 34 emulator; build type `emulator` = debug unminified, because a test APK can't link against the R8-minified debug build, via `scripts/ci-emulator-tests.sh`). That job is required (since 2026-12-10): a failure turns the run red. A failed first attempt is retried once on a fresh emulator (step `tests` is `continue-on-error`, the `(retry)` step runs only when it failed and decides the job), so one infrastructure flake does not turn daily red; the artifact then holds `logcat.txt` (first attempt) and `logcat-retry.txt`. The APK is uploaded by the `build` job before the emulator starts, so it is there either way. No lint. Real Bluetooth is not covered: HANDOFF.md "On-device tests (PocketPilot)".
 - Instrumented tests can't run in a cloud session (no KVM). Compile them with `./gradlew assembleEmulatorAndroidTest` and check page-side assertions with Playwright (step 6); the emulator run is in CI.
 
 ### 6. Test before you commit

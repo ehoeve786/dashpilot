@@ -51,6 +51,8 @@ Second run (48412135993): the app crashed at start under the test runner (`NoSuc
 
 Third run (48420415581, 44b53d6): green. 10/10 instrumented tests passed, 0 skipped (so `BootStartTest` did turn Bluetooth off), test step 75 s, whole job ≈5 min with the AVD cached. Still `continue-on-error`; make it required after a week of green runs.
 
+**Required since 2026-12-10 (branch `ci/emulator-required-swift-check`, not pushed yet):** `continue-on-error` removed from the job, so a failure turns the run red (branch protection can't be set from a cloud session; "required" means the run's status). One retry for infrastructure flakes (a run that day failed because the emulator's system_server restarted and killed every app): step `Instrumented tests` (id `tests`) is `continue-on-error` with a 15 min timeout; if it fails, `Stop leftover emulator` (`pkill -f qemu-system`) and `Instrumented tests (retry)` boot a fresh emulator from the cached snapshot and run the tests again, and that step decides the job. A real test failure fails twice and goes red. The upload runs whenever the first attempt failed; `ci-emulator-tests.sh retry` writes `logcat-retry.txt` so the first attempt's `logcat.txt` is kept (the Gradle reports are the retry's). The APK upload in the `build` job is unaffected. Unproven until a push: the retry path itself.
+
 Local checks (cloud, no KVM): `assembleDebugAndroidTest` and `testDebugUnitTest` pass (CanFilterSelectorTest 4/4). The emulator run itself is CI only; first run pending. Not covered: real BLE, Samsung boot, two phones (see "On-device tests (PocketPilot)").
 
 ## In-car check: comma badge (first installed 08ea47a + firmware 3da7b6c ≈2026-12-09 13:50Z)
@@ -89,7 +91,7 @@ Branch `dbc/bms-max-discharge-scale` (5748233, one commit on upstream main 7a3bf
 
 ## Branches
 
-- `comma-via-dashkit`: the daily branch. Each push builds the Android APK ("Build Android App"). Since 2026-12-10 (owner: skip iOS builds for the daily work) the iOS app builds only on pushes to `main` and on PRs from forks, not on the daily branch or `refactor/**`, `fix/**`, `feat/**`, `perf/**`; Swift changes there are not compiled in CI. Reason: macOS arm64 runners are scarce; on 2026-12-09 and 2026-12-10, 7 iOS jobs got no runner ("not acquired by Runner of type hosted"), were cancelled after 15 min and mailed the owner a failure. `workflow_dispatch` would have to be on `main` (the default branch, an upstream mirror), so it isn't used.
+- `comma-via-dashkit`: the daily branch. Each push builds the Android APK ("Build Android App"). Since 2026-12-10 (owner: skip iOS builds for the daily work) the iOS app builds only on pushes to `main` and on PRs from forks, not on the daily branch or `refactor/**`, `fix/**`, `feat/**`, `perf/**`; Swift changes there are not compiled in CI, only parsed (`swift-check.yml`, syntax only). Reason: macOS arm64 runners are scarce; on 2026-12-09 and 2026-12-10, 7 iOS jobs got no runner ("not acquired by Runner of type hosted"), were cancelled after 15 min and mailed the owner a failure. `workflow_dispatch` would have to be on `main` (the default branch, an upstream mirror), so it isn't used.
 - Work goes on `feat/…`, `fix/…` or `perf/…` from daily, opened as a PR against daily, and merged only with the owner's go-ahead in the session doing the work.
 - `ccr-42a70bfe-3hkk7o` is for work on the Sport page alone.
 - `main` mirrors upstream.
@@ -185,7 +187,7 @@ Covers what the emulator CI cannot: real BLE to the DashKit, boot autostart afte
 - The iOS app ships only `bus_1_tesla_vehicle.dbc` and `new_gen_juniper.dbc`, not the per-bus legacy DBCs. iOS therefore never gets `chargeStationLimited`, `chargeCurrentTarget`, `heatTargetT` or `chargeLimitMode`, and falls back to heating for Cold battery.
 - `BlinkerHold` (`bridge/car/cars/tesla.h`) holds "blinking" for 1000 ms after the last lamp-on frame. Dashes that test `leftBlinker > 0`, such as Ambient, show the indicator up to about 1 s after the stalk returns. Sport uses `=== 2`, the lamp phase.
 - The background CAN filter (`bridge/car/can_subscriptions.h` `isBackgroundMessage`) does not include `VCLEFT/VCRIGHT_lightStatus` (0x3E2/0x3E3, 10 Hz). Blinkers freeze while a phone is on the background filter.
-- CI runs `assembleDebug testDebugUnitTest` and the `emulator-tests` job, but **not the C++ bridge ctest**. Run the bridge tests yourself (AGENTS.md step 6).
+- CI runs `assembleDebug testDebugUnitTest`, the required `emulator-tests` job and the Swift syntax check, but **not the C++ bridge ctest**. Run the bridge tests yourself (AGENTS.md step 6).
 - A residual Activity leak remains: 2 Activities after recreation.
 
 ## Upstream-ready Bluetooth speedup (plan, 2026-12-07; awaiting owner OK, nothing created yet)
@@ -299,7 +301,7 @@ The six open upstream PRs (firmware #121 `ble-multi-device`, #111 `fix/ota-owner
   ```
   The SDK is at /opt/android-sdk. Only CI builds the APK.
 - Sport page: serve `dash-apps/web-sport/` and drive it with Playwright at 824×384 via `receiveMessage({...})`. A charging frame needs `chargeStatus: 3` and `fullPackEnergy` > 0.
-- iOS: no Swift toolchain in cloud sessions. CI builds iOS on PRs.
+- iOS: no Xcode in cloud sessions; CI builds iOS on `main` and fork PRs. Syntax check: `.github/workflows/swift-check.yml` ("Swift syntax check", since 2026-12-10) runs `swiftc -parse` over `dashpilot-ios/**/*.swift` in `swift:6.4.3-noble` (digest-pinned) on every daily/test/main push and PR. Syntax only: UIKit/SwiftUI can't be type-checked on Linux. Locally, if a Docker daemon can be started (`dockerd &`) and Docker Hub answers: `docker run --rm -v "$PWD":/src -w /src swift:6.4.3-noble bash -c 'find dashpilot-ios -name "*.swift" -print0 | xargs -0 swiftc -parse'` (passed on daily 36974f4, 49 files). download.swift.org is blocked by the proxy.
 - APK: **Always send the owner the APK file itself** after every green Android build (owner's standing instruction, 2026-12-07): download the CI artifact `dashpilot-debug-<sha>` (`gh api repos/ehoeve786/dashpilot/actions/artifacts/<id>/zip`), unzip, and send `app-debug.apk` renamed `DashPilot-daily-<shortsha>.apk`, plus the run and artifact links. The artifact zip is served from an Azure host (`productionresultsNN.blob.core.windows.net`); if the proxy blocks it, name the host so the owner can allow it in the environment settings.
 
 ## Related repos

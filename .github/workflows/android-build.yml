@@ -58,12 +58,12 @@ jobs:
 
   # Instrumented tests on an x86_64 emulator: the recorded drive through the JNI decoder into the Sport page,
   # the comma badge, boot start and the background CAN filter. Real Bluetooth stays on the phone (HANDOFF.md
-  # "On-device tests (PocketPilot)"). Not blocking yet: emulators on shared runners can be flaky.
+  # "On-device tests (PocketPilot)"). Required: a failure turns the run red. The APK is uploaded by the build job
+  # before this starts, so a red emulator run still leaves the artifact.
   emulator-tests:
     runs-on: ubuntu-24.04
     needs: build
     timeout-minutes: 45
-    continue-on-error: true
     concurrency:
       group: emulator-${{ github.ref }}
       cancel-in-progress: true
@@ -116,8 +116,12 @@ jobs:
           disable-animations: false
           script: echo "AVD snapshot created"
 
+      # One retry on a fresh emulator for infrastructure flakes (e.g. system_server restarting and killing the test
+      # app): this attempt may fail without failing the job; only the retry below decides.
       - name: Instrumented tests
-        timeout-minutes: 30
+        id: tests
+        continue-on-error: true
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ env.API_LEVEL }}
@@ -129,13 +133,32 @@ jobs:
           working-directory: dashpilot-android
           script: ../scripts/ci-emulator-tests.sh
 
+      # A first attempt killed by its timeout can leave the emulator running on the port the retry needs.
+      - name: Stop leftover emulator
+        if: steps.tests.outcome == 'failure'
+        run: pkill -f qemu-system || true
+
+      - name: Instrumented tests (retry)
+        if: steps.tests.outcome == 'failure'
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: true
+          working-directory: dashpilot-android
+          script: ../scripts/ci-emulator-tests.sh retry
+
       - name: Upload test reports and logcat
-        if: failure() || cancelled()
+        if: failure() || cancelled() || steps.tests.outcome == 'failure'
         uses: actions/upload-artifact@v6
         with:
           name: emulator-tests-${{ github.sha }}
           path: |
             dashpilot-android/app/build/reports/androidTests/
             dashpilot-android/app/build/outputs/androidTest-results/
-            dashpilot-android/app/build/emulator/logcat.txt
+            dashpilot-android/app/build/emulator/
           retention-days: 14

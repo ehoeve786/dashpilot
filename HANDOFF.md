@@ -217,6 +217,10 @@ Upstream: softwiredtech/dashpilot `main` (3ac7b4e, `#303`, the BMS_maxDischargeP
 
 **Next:** with the owner's OK, create the two branches on the fork only and run their CI. Upstream PRs need a separate explicit OK.
 
+## Upstream PR branches: rebased and reviewed, force push on hold (2026-12-10)
+
+The six open upstream PRs (firmware #121 `ble-multi-device`, #111 `fix/ota-owner-conn`, #103 `fix/ble-state-host-task`; app #302 `feat/home-assistant-webhooks`, #297 `dashkit-control-device`, #289 `fix/android-gatt-write-queue`) are rebased onto upstream `main` with review follow-ups, in local worktrees of the DashPilot session only (not on GitHub yet). **Owner (2026-12-10): force-push them only after a day of use on today's daily builds (app `39301da`, firmware `79567d3`) with the logs checked and verified clean.** Review fixes in them: #121 claim ranking, receivers race, msys guard on MSYS_1 (1 block per notify), OTA tied to its link with a 30 s idle abort; #111 OTA errors to the writing link; #103 stale pairing timeout; #297 0x4F write retried; #289 late GATT callback; #302 Android taps only from a DashKit, shorter comments. Daily got the matching fixes as `fix/gatt-late-callback` (app) and `fix/msys-guard-pool` (firmware).
+
 ## TODO (each needs the owner's go-ahead)
 
 0g. (2026-12-10; branch `fix/gatt-late-callback`, not pushed or merged) **A late GATT callback can't complete the next op.** A queued op given up after 8 s could get its callback later and complete the next op on the same characteristic with the wrong status; now ignored (`LateGattCallbacks`, JVM test `LateGattCallbacksTest`). Same fix for upstream PR #289 on `rb/fix/android-gatt-write-queue`. Acceptance: settings writes, pings and commands still complete at connect; no `Late … callback … ignored` line in normal use.

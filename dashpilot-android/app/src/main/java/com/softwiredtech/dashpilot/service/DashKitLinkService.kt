@@ -151,8 +151,15 @@ class DashKitLinkService : Service() {
             }
         }
 
+        private val _headlessConnects = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        /** Each time the headless session gets its DashKit link up (the app shows an Error it can now clear). */
+        val headlessConnects: kotlinx.coroutines.flow.SharedFlow<Unit> = _headlessConnects
+
         /** The headless session is connected: the app session it took over from, if any, can close. */
-        internal fun headlessConnected() = runPendingAppRelease("headless_connected")
+        internal fun headlessConnected() {
+            runPendingAppRelease("headless_connected")
+            _headlessConnects.tryEmit(Unit)
+        }
         @Volatile private var backgroundSession: DashKitBackgroundSession? = null
 
         @Volatile private var running = false

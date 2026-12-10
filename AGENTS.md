@@ -41,7 +41,8 @@ Every path below exists in the tree (generated and vendored build outputs, `node
 ├── .github/
 │   └── workflows/
 │       ├── android-build.yml          # Build Android App: push to main, comma-via-dashkit or test/**, and PRs; build + unit tests, then emulator-tests (API 34 x86_64, not blocking yet); Gradle cache is writable
-│       └── ios-build.yml              # Build iOS App: push to main and PRs from forks only (not daily or work branches); a newer push cancels a waiting build
+│       ├── ios-build.yml              # Build iOS App: push to main and PRs from forks only (not daily or work branches); a newer push cancels a waiting build
+│       └── swift-check.yml            # Swift syntax check (since 2026-12-10): same triggers as android-build; `swiftc -parse` over dashpilot-ios/**/*.swift in the swift:6.4.3-noble container, digest-pinned (syntax only, no type check)
 │
 ├── bridge/                            # shared C++ CAN → CarState, compiled into both apps
 │   ├── README.md

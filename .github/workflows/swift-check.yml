@@ -1,0 +1,23 @@
+name: Swift syntax check
+
+# iOS builds need a macOS runner and run only on main and fork PRs (ios-build.yml). This parses every Swift file on
+# Linux on the same pushes as the Android build, so a syntax error shows up on daily too. Syntax only: UIKit and
+# SwiftUI don't exist on Linux, so nothing is type-checked.
+on:
+  push:
+    branches: [main, comma-via-dashkit, 'test/**']
+  pull_request:
+
+jobs:
+  parse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Swift 6.4.3, pinned by digest (the tag is rebuilt in place).
+    container: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Parse dashpilot-ios Swift files
+        run: |
+          swiftc --version
+          find dashpilot-ios -name '*.swift' -print0 | xargs -0 swiftc -parse

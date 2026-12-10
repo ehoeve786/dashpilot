@@ -191,6 +191,7 @@ void background_filter_keeps_only_what_the_records_need() {
     }
     CHECK(names.count("UI_range") || names.count("UI_rangeSOC"));
     CHECK(names.count("DI_locStatus"));                             // the cruise stalk, with a comma connected
+    for (const char* m : {"VCLEFT_lightStatus", "VCRIGHT_lightStatus"}) CHECK(names.count(m) && names[m] == 1);  // blinkers
     CHECK(!names.count("VCLEFT_doorStatus") && !names.count("UI_hvacRequest") && !names.count("DAS_carLog"));
     CHECK(bg.size() * 2 < all.size());                              // well under half the ids
     CHECK(!encodeCanFilter(bg).empty());

@@ -246,14 +246,17 @@ static inline void updateVehicleBus(const CANParsers& cp, CarState& cs) {
 // Turns the lamp-only turn-signal status (0=OFF, 1=ON, 2=FAULT, 3=SNA) into
 // the party-bus tri-state (0=off, 1=blinking/lamp off, 2=blinking/lamp on).
 struct BlinkerHold {
-    static constexpr std::chrono::milliseconds HOLD{1000};
+    // Timed by decode, not by the car: the dark phase while blinking is ≈0.35 s (the lamp frames come on change), and
+    // 600 ms leaves ≈250 ms for BLE delay between the OFF and next ON frame, so the dash stops 0.6 s after the last flash.
+    static constexpr std::chrono::milliseconds HOLD{600};
 
     std::chrono::steady_clock::time_point lastOn{};
     bool seenOn = false;
 
-    double update(double rawStatus) {
+    double update(double rawStatus) { return update(rawStatus, std::chrono::steady_clock::now()); }
+
+    double update(double rawStatus, std::chrono::steady_clock::time_point now) {
         bool lampOn = static_cast<int>(rawStatus) == 1;  // 1=ON
-        auto now = std::chrono::steady_clock::now();
         if (lampOn) {
             lastOn = now;
             seenOn = true;

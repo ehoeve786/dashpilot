@@ -569,7 +569,10 @@ class ConnectionViewModel : ViewModel() {
 
             // Multi-finger taps bound to Home Assistant: the bridge counts each completed 3-5 finger tap
             // (gestureSeq); the DashKit's own slot for that count is cleared, so only the app acts on it.
-            launch { watchHomeAssistantTaps(context.applicationContext, messages, { _fingerActions.value[it] }) { _dataSource.value === ds } }
+            // Acted on only from a DashKit, as on iOS (upstream #302 review).
+            if (dataSourceType == DataSourceType.DASHKIT) {
+                launch { watchHomeAssistantTaps(context.applicationContext, messages, { _fingerActions.value[it] }) { _dataSource.value === ds } }
+            }
 
             // Sport trip / park / last-trip records, kept by the app so they stay right while the dash is not on
             // screen. Only a real car: the demo's odometer would start trips of its own.

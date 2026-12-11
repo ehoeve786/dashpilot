@@ -1409,12 +1409,22 @@ let StationFlag = stored('sportStationFlag') === '1';  // this car reports the s
 // down: only a current that stays under the target this long means the charger can't deliver it.
 const BEHIND_MS = 5000;
 const Behind = { since: 0, at: 0 };
+// The phase line follows the Limited-by row's Charger only after it held for 10 s either way: the station flag
+// toggles for a few seconds when the station's limit meets the battery's target (2026-12-10 19:31:16-19:31:28 MST),
+// and the plug-in ramp is behind the target for a few seconds.
+const PHASE_HOLD_MS = 10000;
+const PhaseStation = { raw: false, at: 0, on: false };
 // The battery's charge phase in the car's words (mode values: chargeLimitMode in bridge/car/car_state_fields.h).
 // '' when not reported (other cars, iOS) or not mapped.
-function chargePhase(mode, user) {
+// stationLimits: the Limited-by row has said Charger for PHASE_HOLD_MS (same rule, so the two lines agree); the
+// battery may still report its own reason (6 while the station held the current at its limit, 2026-12-10). finished:
+// mode 4 was seen this session and the pack is at 99 % or more, so the 7 / user 3 the car goes back to at 100 % stays
+// Finishing. Starting wins over the station: the current trails the target during the plug-in ramp.
+function chargePhase(mode, user, stationLimits, finished) {
+  if (mode === 4 || (finished && mode === 7)) return 'Finishing';
   if (mode === 13) return 'Starting';
+  if (stationLimits) return 'Limited by charger';
   if (mode === 6) return 'Battery Temperature Low';
-  if (mode === 4) return 'Finishing';
   if (mode === 7 && user === 3) return 'Battery Almost Full';
   if (mode === 1 || mode === 7) return 'Charging';
   return '';
@@ -1470,7 +1480,9 @@ function renderCharge(c, soc, rangeKm, imperial) {
     : StationFlag ? !c.chargeStationLimited : (lim > 0 && b >= lim - 2) || soc >= 80;
   const coldReason = mode >= 0 ? mode === 6 : heatT && pMin ? pMin < heatT - dT : heat >= 0.5;
   const cold = !station && coldReason && (target > 0 ? battSets : true);
-  setText($('gLim'), station ? 'Charger' : cold ? 'Cold battery' : ch <= 0 ? '--' : battSets ? 'Battery' : 'Charger');
+  const limBy = station ? 'Charger' : cold ? 'Cold battery' : ch <= 0 ? '--' : battSets ? 'Battery' : 'Charger';
+  setText($('gLim'), limBy);
+  if (mode === 4) S2.fin = true;
   // What the battery takes, and the pack temperature against what the battery heats it to.
   const pT0 = num(c.packTMin, 0), pT1 = num(c.packTMax, 0), deg = imperial ? '°F' : '°C';
   const upTo = target > 0 ? target * num(c.packVoltage, 0) / 1000 : lim;
@@ -1487,7 +1499,10 @@ function renderCharge(c, soc, rangeKm, imperial) {
   setText($('rKw'), String(Math.round(b)));
   setText($('rCh'), ch > 0 ? Math.round(ch) + ' kW from the charger' : '');
   setText($('rSoc'), Math.round(soc) + '%');
-  setText($('rPhase'), chargePhase(mode, num(c.chargeUserLimitMode, -1)));
+  const raw = limBy === 'Charger';
+  if (raw !== PhaseStation.raw) { PhaseStation.raw = raw; PhaseStation.at = now; }
+  if (now - PhaseStation.at >= PHASE_HOLD_MS) PhaseStation.on = raw;
+  setText($('rPhase'), mode < 0 ? '' : chargePhase(mode, num(c.chargeUserLimitMode, -1), PhaseStation.on, !!S2.fin && soc >= 99));
   setText($('rTime'), add >= 0.5 ? '+' + Math.round(add) + '% in ' + fmtClock(sec) : fmtClock(sec) + ' charging');
   // Session: energy from the change in the pack's own count, range from the car's rated range; the charger's share
   // from the two integrated powers, so a page reload or a gap in frames does not skew it.

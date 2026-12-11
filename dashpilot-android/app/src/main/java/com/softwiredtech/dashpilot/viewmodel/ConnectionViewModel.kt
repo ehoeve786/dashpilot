@@ -20,6 +20,7 @@ import com.softwiredtech.dashpilot.datamodel.dash.getAutoStartDrive
 import com.softwiredtech.dashpilot.datamodel.dash.setAutoStartDrive
 import com.softwiredtech.dashpilot.navigation.AutoStartDriveGate
 import com.softwiredtech.dashpilot.datamodel.dash.DashState
+import com.softwiredtech.dashpilot.datamodel.dash.KickdownSettings
 import com.softwiredtech.dashpilot.datamodel.dash.DisplaySettings
 import com.softwiredtech.dashpilot.datamodel.dash.PREF_ALWAYS_ON_BLIND_SPOT_MONITOR
 import com.softwiredtech.dashpilot.datamodel.dash.PREF_DARK_MODE
@@ -45,6 +46,9 @@ import com.softwiredtech.dashpilot.datamodel.dash.setPinnedControl
 import com.softwiredtech.dashpilot.datamodel.dash.getFingerActions
 import com.softwiredtech.dashpilot.datamodel.dash.setFingerActions
 import com.softwiredtech.dashpilot.ui.controls.controlById
+import com.softwiredtech.dashpilot.api.HomeAssistantWebhooks
+import com.softwiredtech.dashpilot.ui.homeAssistantResultText
+import android.widget.Toast
 import com.softwiredtech.dashpilot.datasource.DataSourceType
 import com.softwiredtech.dashpilot.datasource.cacheForConnection
 import com.softwiredtech.dashpilot.datasource.ConnectionStatus
@@ -133,6 +137,9 @@ class ConnectionViewModel : ViewModel() {
     private val _fingerActions = MutableStateFlow<Map<Int, String>>(emptyMap())
     val fingerActions = _fingerActions.asStateFlow()
 
+    private val _haWebhooks = MutableStateFlow<List<HomeAssistantWebhooks.Hook>>(emptyList())
+    val haWebhooks = _haWebhooks.asStateFlow()
+
     private val _carModel = MutableStateFlow(CarModel.TESLA_LEGACY)
     val carModel = _carModel.asStateFlow()
 
@@ -144,6 +151,27 @@ class ConnectionViewModel : ViewModel() {
             DashKitFeatures.automations.associate { it.id to prefs.getBoolean(it.prefKey, false) }
         _featureSettings.value = DashKitFeatures.automations.flatMap { it.settings }
             .associate { it.id to prefs.getInt(it.id, it.default) }
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+    }
+
+    fun addHaWebhook(context: Context, label: String, url: String): Boolean {
+        val ok = HomeAssistantWebhooks.add(context, label, url) != null
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+        return ok
+    }
+
+    fun updateHaWebhook(context: Context, hookId: String, label: String, url: String): Boolean {
+        val ok = HomeAssistantWebhooks.update(context, hookId, label, url)
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+        return ok
+    }
+
+    /** Deletes a webhook and every tap bound to it. */
+    fun deleteHaWebhook(context: Context, hookId: String) {
+        HomeAssistantWebhooks.delete(context, hookId)
+        _haWebhooks.value = HomeAssistantWebhooks.list(context)
+        val controlId = HomeAssistantWebhooks.controlId(hookId)
+        _fingerActions.value.filterValues { it == controlId }.keys.forEach { setFingerAction(context, it, null) }
     }
 
     fun updateFeatureSwitch(context: Context, feature: FeatureAutomation, value: Boolean) {
@@ -160,6 +188,10 @@ class ConnectionViewModel : ViewModel() {
         _featureSettings.value += (setting.id to value)
         _bleManager.value?.let { VehicleControl.send(it, setting.opcode, value) }
     }
+
+    // Rive dashboards show the kick-down automation's switch and threshold.
+    private fun kickdownSettings(switches: Map<String, Boolean>, settings: Map<String, Int>) =
+        KickdownSettings(switches["sport_kickdown"] == true, settings["sport_kickdown_percent"] ?: 80)
 
     /** Switch cars. The DBC/mapper is picked in connect(), so a live session is restarted. */
     fun updateCarModel(context: Context, model: CarModel) {
@@ -193,6 +225,28 @@ class ConnectionViewModel : ViewModel() {
 
     fun removeFingerAction(context: Context, fingers: Int) {
         setFingerAction(context, fingers, null)
+    }
+
+    private suspend fun watchHomeAssistantTaps(appContext: Context, ds: IDataSource) {
+        var lastSeq: Int? = null
+        var lastFiredAt = 0L
+        ds.incomingMessages.collect { state ->
+            if (_dataSource.value !== ds) return@collect
+            val seq = state.gestureSeq
+            val previous = lastSeq
+            lastSeq = seq
+            if (previous == null || seq == previous) return@collect  // first value is not a tap
+            val fingers = state.gestureFingers
+            val hookId = HomeAssistantWebhooks.hookIdOf(_fingerActions.value[fingers]) ?: return@collect
+            // Same 1.5 s lockout as the firmware.
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastFiredAt < 1500L) return@collect
+            lastFiredAt = now
+            viewModelScope.launch {
+                val result = HomeAssistantWebhooks.fire(appContext, hookId, fingers)
+                Toast.makeText(appContext, homeAssistantResultText(appContext, result), Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun pushFingerAction(fingers: Int, id: String?) {
@@ -387,6 +441,11 @@ class ConnectionViewModel : ViewModel() {
                     .collect { if (_dataSource.value === ds) _vehicleVin.value = it }
             }
 
+            // Taps are acted on only from a DashKit, as on iOS.
+            if (dataSourceType == DataSourceType.DASHKIT) {
+                launch { watchHomeAssistantTaps(context.applicationContext, ds) }
+            }
+
             _displaySettings.value = DisplaySettings(
                 showPhoneBattery = prefs.getBoolean(PREF_SHOW_PHONE_BATTERY, DEFAULT_SHOW_PHONE_BATTERY),
                 showCarBattery = prefs.getBoolean(PREF_SHOW_CAR_BATTERY, DEFAULT_SHOW_CAR_BATTERY),
@@ -398,12 +457,14 @@ class ConnectionViewModel : ViewModel() {
                 darkModeBackgroundGray = prefs.getInt(PREF_DARK_MODE_BACKGROUND_GRAY, DEFAULT_DARK_MODE_BACKGROUND_GRAY),
             )
 
+            val kickdown = combine(_featureSwitches, _featureSettings, ::kickdownSettings)
             val combined = combine(
                 ds.incomingMessages,
                 phoneBatteryFlow(context),
                 _displaySettings,
-                _speedCameraDistance
-            ) { carState, battery, settings, camDist ->
+                _speedCameraDistance,
+                kickdown
+            ) { carState, battery, settings, camDist, kickdownSettings ->
                 val converted = if (settings.useImperial) carState.toImperial() else carState
                 DashState(
                     carState = converted,
@@ -411,12 +472,14 @@ class ConnectionViewModel : ViewModel() {
                     currentTime = System.currentTimeMillis(),
                     displaySettings = settings,
                     speedCameraDistance = camDist,
-                    dataSourceType = dataSourceType
+                    dataSourceType = dataSourceType,
+                    kickdownSettings = kickdownSettings
                 )
             }
             _dashState.value = combined.cacheForConnection(
                 scope = this,
-                initial = DashState(displaySettings = _displaySettings.value, dataSourceType = dataSourceType)
+                initial = DashState(displaySettings = _displaySettings.value, dataSourceType = dataSourceType,
+                    kickdownSettings = kickdownSettings(_featureSwitches.value, _featureSettings.value))
             )
 
             launch(Dispatchers.IO) { ds.connect(manualServerAddress) }

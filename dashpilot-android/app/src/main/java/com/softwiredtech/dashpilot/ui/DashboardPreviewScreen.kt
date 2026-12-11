@@ -47,6 +47,9 @@ fun DashboardPreviewScreen(type: String, url: String, onClose: () -> Unit) {
                 displaySettings = settings,
                 currentTime = System.currentTimeMillis(),
                 phoneBattery = 85,
+                kickdownSettings = context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE).let {
+                    KickdownSettings(it.getBoolean("sport_kickdown_automation", false), it.getInt("sport_kickdown_percent", 80))
+                },
                 dataSourceType = DataSourceType.DEMO
             )
         }

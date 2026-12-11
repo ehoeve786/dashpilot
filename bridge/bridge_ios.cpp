@@ -63,6 +63,10 @@ static void carStateToBridge(const CarState& cs, BridgeCarState* out) {
     out->ambientLightingAvailable = cs.ambientLightingAvailable;
     out->ambientLightingColor = static_cast<uint32_t>(cs.ambientLightingColor);
     out->ambientLightingBrightness = cs.ambientLightingBrightness;
+    out->accelPedalPos = cs.accelPedalPos;
+    out->accelPedalAvailable = cs.accelPedalAvailable;
+    out->gestureFingers = cs.gestureFingers;
+    out->gestureSeq = cs.gestureSeq;
 }
 
 extern "C" {

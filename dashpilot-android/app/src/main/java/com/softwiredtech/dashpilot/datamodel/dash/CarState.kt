@@ -72,6 +72,11 @@ data class CarState(
     val ambientLightingAvailable: Boolean = false,
     val ambientLightingColor: Int = 0, // Packed RGB (0xRRGGBB).
     val ambientLightingBrightness: Float = 0f,
+    val accelPedalPos: Float = 0f, // Accelerator pedal travel, 0..100 percent.
+    val accelPedalAvailable: Boolean = false,
+    // Last 3-5 finger tap; a change of gestureSeq is a new tap.
+    val gestureFingers: Int = 0,
+    val gestureSeq: Int = 0,
 ) {
     fun toImperial(): CarState = copy(
         odometer = odometer * KM_TO_MILES,
@@ -83,7 +88,7 @@ data class CarState(
     )
 
     companion object {
-        const val FIELD_COUNT = 61
+        const val FIELD_COUNT = 65
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

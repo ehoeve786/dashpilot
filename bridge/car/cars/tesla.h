@@ -65,6 +65,14 @@ private:
     char pending_[CarState::VIN_LENGTH] = {};
 };
 
+static inline void updateAccelPedal(const CANParsers& cp, CarState& cs, int bus) {
+    uint64_t raw = 0;
+    // DI_systemStatus (0x118), byte 4, 0.4% per bit. 251..255 are outside the valid range.
+    const bool valid = cp.getRaw(bus, "DI_systemStatus", "DI_accelPedalPos", &raw, 8) && raw <= 250;
+    cs.accelPedalAvailable = valid ? 1 : 0;
+    cs.accelPedalPos = valid ? raw * 0.4 : 0;
+}
+
 static inline double powerLevel(const CarState& cs) {
     if (cs.packVoltage <= 0 || cs.maxDischargePower <= 0 || cs.maxRegenPower <= 0) return 0;
     double kw = cs.packVoltage * cs.packCurrent / 1000.0;
@@ -156,9 +164,32 @@ struct BlinkerHold {
     }
 };
 
+// 3-5 finger taps on the car's screen (UI_status2): a tap ends when the finger count drops to 0.
+class TapGesture {
+public:
+    void update(const CANParsers& cp, int bus, CarState& cs) {
+        double points = cp.get(bus, "UI_status2", "UI_activeTouchPoints");
+        if (points >= 1.0 && points <= 10.0) {
+            if (points > peak_) peak_ = points;
+            return;
+        }
+        if (points == 0.0 && peak_ > 0.0) {
+            if (peak_ >= 3.0 && peak_ <= 5.0) {
+                cs.gestureFingers = peak_;
+                cs.gestureSeq += 1.0;
+            }
+            peak_ = 0.0;
+        }
+    }
+
+private:
+    double peak_ = 0.0;
+};
+
 class TeslaDashKitMapper : public CarStateMapper {
 public:
     void update(const CANParsers &cp, CarState &cs) override {
+        updateAccelPedal(cp, cs, 0);
         cs.egoSteeringAngle = cp.get(0, "SCCM_steeringAngleSensor", "SCCM_steeringAngle");
         cs.gear = cp.get(0, "DI_systemStatus", "DI_gear");
         cs.egoSpeed = cp.get(0, "DI_speed", "DI_uiSpeed");
@@ -226,9 +257,11 @@ public:
                 if (v < 4.045) *battOfMux[tpmsIndex] = v;  // raw 0xFF (4.05 V) = not available
             }
         }
+        tap_.update(cp, 0, cs);
     }
 
 private:
+    TapGesture tap_;
     BlinkerHold leftBlinkerHold_;
     BlinkerHold rightBlinkerHold_;
     TeslaVinUpdater vin_;
@@ -239,6 +272,7 @@ private:
 class TeslaJuniperMapper : public CarStateMapper {
 public:
     void update(const CANParsers &cp, CarState &cs) override {
+        updateAccelPedal(cp, cs, 0);
         cs.egoSteeringAngle = cp.get(1, "SCCM_steeringAngleSensor", "SCCM_steeringAngle");
         cs.gear = cp.get(0, "DI_systemStatus", "DI_gear");
         cs.egoSpeed = cp.get(0, "DI_speed", "DI_uiSpeed");
@@ -272,9 +306,11 @@ public:
 
         updateVehicleBus(cp, cs);
         vin_.update(cp, cs);
+        tap_.update(cp, 0, cs);
     }
 
 private:
+    TapGesture tap_;
     BlinkerHold leftBlinkerHold_;
     BlinkerHold rightBlinkerHold_;
     TeslaVinUpdater vin_;

@@ -225,9 +225,9 @@ Upstream: softwiredtech/dashpilot `main` (df4639a, `#304` accelerator pedal and 
 
 **Next:** with the owner's OK, create the two branches on the fork only and run their CI. Upstream PRs need a separate explicit OK.
 
-## Upstream PRs: rebased, reviewed and squashed (2026-12-10)
+## Upstream PRs: rebased, reviewed and squashed (2026-12-10; dashpilot ones rebased again 2026-12-11)
 
-All six open upstream PRs were rebased onto upstream `main`, reviewed (/simplify, /code-review, comments trimmed), force-pushed with `--force-with-lease` after the owner's day of use on firmware `79567d3` / app `39301da` (logs clean), and squashed to **one commit each** (same tree as before the squash). CI green on every one (2026-12-10 ≈20:30Z); waiting for the maintainer's review. The `hold/` backups of these branches are deleted.
+All six open upstream PRs were rebased onto upstream `main`, reviewed (/simplify, /code-review, comments trimmed), force-pushed with `--force-with-lease` after the owner's day of use on firmware `79567d3` / app `39301da` (logs clean), and squashed to **one commit each** (same tree as before the squash). CI green on every one (2026-12-10 ≈20:30Z); waiting for the maintainer's review. The `hold/` backups of these branches are deleted. On 2026-12-11 (owner's OK) the three open dashpilot PR branches were rebased onto fork `main` `0519aba` (upstream #302 merged) and force-pushed with `--force-with-lease`; range-diff shows identical patches. The firmware PR branches were already on upstream `main` `09ab59a` and are unchanged.
 
 | PR | Branch | Commit | What |
 |---|---|---|---|
@@ -235,8 +235,9 @@ All six open upstream PRs were rebased onto upstream `main`, reviewed (/simplify
 | dashkit-firmware #111 | `fix/ota-owner-conn` | `7033b5b` | OTA tied to the link that sent BEGIN; errors to the writer; failed BEGIN cleans up |
 | dashkit-firmware #103 | `fix/ble-state-host-task` | `a7af2ee` | conn checks and pairing-mode changes on the NimBLE host task; stale pairing timeout ignored |
 | dashpilot #302 (**merged upstream 2026-12-11 as `0519aba`**; fork `main` synced; branch deleted) | `feat/home-assistant-webhooks` | `219cc61` | Home Assistant webhooks on 3–5 finger taps, DashKit source only on both platforms; rebased on #304 (gesture slots 63/64) |
-| dashpilot #297 | `dashkit-control-device` | `3c2d5a8` | which device sends commands (0x4F role); Android role write retried |
-| dashpilot #289 | `fix/android-gatt-write-queue` | `f7737bb` | one GATT op at a time; late callbacks after a give-up ignored |
+| dashpilot #297 | `dashkit-control-device` | `6dada48` (was `3c2d5a8`) | which device sends commands (0x4F role); Android role write retried |
+| dashpilot #289 | `fix/android-gatt-write-queue` | `bd80d2e` (was `f7737bb`) | one GATT op at a time; late callbacks after a give-up ignored |
+| dashpilot #306 | `upstream/bluetooth-speedup` | `84a701e` (was `8e12f7b`) | faster connect/reconnect: first attempt goes straight to the bonded DashKit; MTU, cached discovery, then the build id (CADA0401); GATT cache cleared only when the id changed or is missing |
 
 Reviewer feedback still to answer: #121/#297 two-phone report (Android dropped after ≈5 min, unclear who controls; the msys reserve and claim ranking address it), #289 retest (done: CI green, daily runs the same queue). Open points on #302: `UI_status2` bus (app reads bus 0; firmware `used_messages.txt` lists bus 1; daily matched real taps on bus 0) and one webhook per connected phone. No PR comments posted.
 

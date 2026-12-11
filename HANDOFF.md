@@ -233,7 +233,7 @@ All six open upstream PRs were rebased onto upstream `main`, reviewed (/simplify
 | dashkit-firmware #121 | `ble-multi-device` | `e9f043b` | two devices at once: per-device stream, filter, MTU and pool; 0x4F claim, latest claim wins (`claim_seq`); msys reserve on MSYS_1 (12, 4 idle; 1 block per notify; MSYS_1 24 × 256 B); OTA tied to its link, 30 s idle abort (0x15); receivers copied under a spinlock |
 | dashkit-firmware #111 | `fix/ota-owner-conn` | `7033b5b` | OTA tied to the link that sent BEGIN; errors to the writer; failed BEGIN cleans up |
 | dashkit-firmware #103 | `fix/ble-state-host-task` | `a7af2ee` | conn checks and pairing-mode changes on the NimBLE host task; stale pairing timeout ignored |
-| dashpilot #302 | `feat/home-assistant-webhooks` | `219cc61` | Home Assistant webhooks on 3–5 finger taps, DashKit source only on both platforms; rebased on #304 (gesture slots 63/64) |
+| dashpilot #302 (**merged upstream 2026-12-11 as `0519aba`**; fork `main` synced; branch deleted) | `feat/home-assistant-webhooks` | `219cc61` | Home Assistant webhooks on 3–5 finger taps, DashKit source only on both platforms; rebased on #304 (gesture slots 63/64) |
 | dashpilot #297 | `dashkit-control-device` | `3c2d5a8` | which device sends commands (0x4F role); Android role write retried |
 | dashpilot #289 | `fix/android-gatt-write-queue` | `f7737bb` | one GATT op at a time; late callbacks after a give-up ignored |
 

@@ -2,9 +2,13 @@
 
 For the next agent or model picking this up with no history.
 
-Last updated: 2026-12-11 04:15Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
+Last updated: 2026-12-11 21:10Z. Times are UTC (YYYY-MM-DD HH:MMZ), taken from GitHub; "≈" marks times taken from session logs or relayed by the Dispatcher.
 
 Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table and the "adding a car signal" checklist. This file covers what happened and what is left.
+
+## Autosteer re-engage (open, not on daily)
+
+App control for firmware opcode `0x54` (`VC_CMD_AP_REENGAGE`): Automations → Driving, Off / Single Pull / Double Pull, default Off. Branch `cursor/autosteer-reengage-db50`, PR into `comma-via-dashkit`. Not merged. Needs dashkit-firmware PR #15 (`cursor/ap-reengage-bb27`, also not merged). The phone stores `ap_reengage_mode` and sends `[0x54][mode][0x00]` on change and on each DashKit connect. No `DASHKIT_status` bit. Not checked on the car. Leave the mode Off until a Drive pull is confirmed not to shift (firmware PR note).
 
 ## Current state (2026-12-11 04:15Z)
 - **Upstream main merged into daily (2026-12-11, owner):** #302 (Home Assistant taps: daily's newer version kept), #303 (BMS scale: already on daily), #304 (Rive pedal and kick-down: ported). #304's `accelPedalPos` / `accelPedalAvailable` are the last two fields of `car_state_fields.h` (107/108 of 109; the fork's own `accelPedal` stays for the Sport page), `updateAccelPedal` in both Tesla mappers, `kickdownEnabled` / `kickdownThreshold` in both apps' dash values from `DashState.kickdownSettings`. Upstream's new tests are adapted to the fork's field layout (bridge `tesla_accel_pedal`, `tesla_tap_gesture`; JVM `AccelPedalBindingTest`, `TapGestureBindingTest`, `KickdownSettingsBindingTest`).
@@ -276,6 +280,7 @@ Reviewer feedback still to answer: #121/#297 two-phone report (Android dropped a
    - It has only the single and Juniper DBCs, so none of #34's battery signals or the station flag reach it.
    - Adding the legacy per-bus DBCs to the iOS bundle would close that gap.
    - Do the same check for any new signal.
+8. **Autosteer re-engage** (2026-12-11, not started on the car): merge the app PR and dashkit-firmware PR #15 only with the owner's OK. Acceptance: Off sends mode 0, Single Pull sends 1, Double Pull sends 2, and a reconnect sends the saved mode. Leave it Off until a Drive pull is confirmed not to shift.
 
 ## Done, moved from TODO (2026-12-09 tidy; text as it was)
 

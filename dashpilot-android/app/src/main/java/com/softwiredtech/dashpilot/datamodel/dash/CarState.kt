@@ -163,6 +163,11 @@ data class CarState(
     // BMS_userChargeCurrentLimitMode, same frame: 2 with mode 6, 1 with mode 1, 0 after the switch to 7, 3 from ~80
     // % to the end ("Battery Almost Full"). -1 = not reported.
     val chargeUserLimitMode: Float = -1f,
+    // Upstream #304 (Rive dashboards): accelerator pedal travel 0-100 % from DI_systemStatus (0x118) byte 4, raw
+    // 251-255 invalid (then 0 and accelPedalAvailable 0). The fork's own accelPedal above reads the same signal
+    // without the validity check; the Sport page keeps using it.
+    val accelPedalPos: Float = 0f,
+    val accelPedalAvailable: Boolean = false,
     // END GENERATED car_state_fields: kotlin-fields
     // Empty until fully assembled from the CAN stream by the native mapper.
     val vin: String = "",
@@ -182,7 +187,7 @@ data class CarState(
 
     companion object {
         // BEGIN GENERATED car_state_fields: kotlin-field-count
-        const val FIELD_COUNT = 107
+        const val FIELD_COUNT = 109
         // END GENERATED car_state_fields: kotlin-field-count
         private const val KM_TO_MILES = 0.621371f
 

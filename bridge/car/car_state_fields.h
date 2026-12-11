@@ -171,6 +171,11 @@
     X(chargeLimitMode, -1, double, NUM) \
     /* BMS_userChargeCurrentLimitMode, same frame: 2 with mode 6, 1 with mode 1, 0 after the switch to 7, \
      * 3 from ~80 % to the end ("Battery Almost Full"). -1 = not reported. */ \
-    X(chargeUserLimitMode, -1, double, NUM)
+    X(chargeUserLimitMode, -1, double, NUM) \
+    /* Upstream #304 (Rive dashboards): accelerator pedal travel 0-100 % from DI_systemStatus (0x118) byte 4, raw \
+     * 251-255 invalid (then 0 and accelPedalAvailable 0). The fork's own accelPedal above reads the same signal \
+     * without the validity check; the Sport page keeps using it. */ \
+    X(accelPedalPos, 0, double, NUM) \
+    X(accelPedalAvailable, 0, double, FLAG)
 
 #define CAR_STATE_FIELDS(X) CAR_STATE_FIELDS_BEFORE_VIN(X) CAR_STATE_FIELDS_AFTER_VIN(X)

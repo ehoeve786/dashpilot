@@ -161,6 +161,11 @@ struct CarState: Codable {
     // BMS_userChargeCurrentLimitMode, same frame: 2 with mode 6, 1 with mode 1, 0 after the switch to 7, 3 from ~80
     // % to the end ("Battery Almost Full"). -1 = not reported.
     var chargeUserLimitMode: Float = -1
+    // Upstream #304 (Rive dashboards): accelerator pedal travel 0-100 % from DI_systemStatus (0x118) byte 4, raw
+    // 251-255 invalid (then 0 and accelPedalAvailable 0). The fork's own accelPedal above reads the same signal
+    // without the validity check; the Sport page keeps using it.
+    var accelPedalPos: Float = 0
+    var accelPedalAvailable: Bool = false
     // END GENERATED car_state_fields: swift-fields
 
     init() {}
@@ -271,6 +276,8 @@ struct CarState: Codable {
         heatTargetT = Float(bridge.heatTargetT)
         chargeLimitMode = Float(bridge.chargeLimitMode)
         chargeUserLimitMode = Float(bridge.chargeUserLimitMode)
+        accelPedalPos = Float(bridge.accelPedalPos)
+        accelPedalAvailable = bridge.accelPedalAvailable > 0
         // END GENERATED car_state_fields: swift-from-bridge
     }
 
@@ -409,6 +416,8 @@ struct CarState: Codable {
         heatTargetT = try c.decodeIfPresent(Float.self, forKey: .heatTargetT) ?? 0
         chargeLimitMode = try c.decodeIfPresent(Float.self, forKey: .chargeLimitMode) ?? -1
         chargeUserLimitMode = try c.decodeIfPresent(Float.self, forKey: .chargeUserLimitMode) ?? -1
+        accelPedalPos = try c.decodeIfPresent(Float.self, forKey: .accelPedalPos) ?? 0
+        accelPedalAvailable = try c.decodeIfPresent(Bool.self, forKey: .accelPedalAvailable) ?? false
         // END GENERATED car_state_fields: swift-decode
     }
 }

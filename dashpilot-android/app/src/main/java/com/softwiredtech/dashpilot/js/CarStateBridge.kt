@@ -141,6 +141,8 @@ class CarStateBridge(
     @JavascriptInterface fun getHeatTargetT(): Float = car.heatTargetT
     @JavascriptInterface fun getChargeLimitMode(): Float = car.chargeLimitMode
     @JavascriptInterface fun getChargeUserLimitMode(): Float = car.chargeUserLimitMode
+    @JavascriptInterface fun getAccelPedalPos(): Float = car.accelPedalPos
+    @JavascriptInterface fun isAccelPedalAvailable(): Boolean = car.accelPedalAvailable
     // END GENERATED car_state_fields: kotlin-js-getters
 
     @JavascriptInterface fun getPhoneBattery(): Int = phoneBattery

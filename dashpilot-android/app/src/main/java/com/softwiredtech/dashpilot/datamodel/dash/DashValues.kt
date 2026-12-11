@@ -110,7 +110,12 @@ fun DashState.dashValues(systemDarkMode: Boolean? = null): Map<String, Any> {
         "heatTargetT" to c.heatTargetT,
         "chargeLimitMode" to c.chargeLimitMode,
         "chargeUserLimitMode" to c.chargeUserLimitMode,
+        "accelPedalPos" to c.accelPedalPos,
+        "accelPedalAvailable" to c.accelPedalAvailable,
         // END GENERATED car_state_fields: kotlin-dash-values
+        // Upstream #304: the Sport kick-down settings for Rive dashboards.
+        "kickdownEnabled" to kickdownSettings.enabled,
+        "kickdownThreshold" to kickdownSettings.thresholdPercent.coerceIn(10, 95).toFloat(),
         // Rive numbers are 32-bit floats, too coarse for epoch milliseconds.
         "currentTime" to secondsSinceLocalMidnight(currentTime),
         "phoneBattery" to phoneBattery.toFloat(),

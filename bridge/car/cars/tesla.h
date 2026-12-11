@@ -148,6 +148,15 @@ constexpr std::chrono::milliseconds kChargeInfoMaxAge{5000};
 // Driving data for the Sport dashboard. Each message is read on the bus where it is cheapest (checked against
 // full-bus captures of a legacy Model Y): 0x108 runs at 10/s on the vehicle bus but 100/s on the chassis bus.
 // Not used, because this DBC does not match the car: DI_temperature, DI_estimatedBrakeTemp, DI_limits.
+// Upstream #304: pedal travel for Rive dashboards, with validity (raw 251..255 is outside the valid range).
+static inline void updateAccelPedal(const CANParsers& cp, CarState& cs, int bus) {
+    uint64_t raw = 0;
+    // DI_systemStatus (0x118), byte 4, 0.4% per bit.
+    const bool valid = cp.getRaw(bus, "DI_systemStatus", "DI_accelPedalPos", &raw, 8) && raw <= 250;
+    cs.accelPedalAvailable = valid ? 1 : 0;
+    cs.accelPedalPos = valid ? raw * 0.4 : 0;
+}
+
 static inline void updateDrive(const CANParsers& cp, CarState& cs) {
     if (static_cast<int>(cp.get(1, "BMS_bmbMinMax", "BMS_bmbMinMaxMultiplexer")) == 1) {
         cs.cellVoltMin = cp.get(1, "BMS_bmbMinMax", "BMS_brickVoltageMin");
@@ -324,6 +333,7 @@ private:
 class TeslaDashKitMapper : public CarStateMapper {
 public:
     void update(const CANParsers &cp, CarState &cs) override {
+        updateAccelPedal(cp, cs, 0);
         cs.egoSteeringAngle = cp.get(0, "SCCM_steeringAngleSensor", "SCCM_steeringAngle");
         cs.gear = cp.get(0, "DI_systemStatus", "DI_gear");
         cs.egoSpeed = cp.get(0, "DI_speed", "DI_uiSpeed");
@@ -483,6 +493,7 @@ private:
 class TeslaJuniperMapper : public CarStateMapper {
 public:
     void update(const CANParsers &cp, CarState &cs) override {
+        updateAccelPedal(cp, cs, 0);
         cs.egoSteeringAngle = cp.get(1, "SCCM_steeringAngleSensor", "SCCM_steeringAngle");
         cs.gear = cp.get(0, "DI_systemStatus", "DI_gear");
         cs.egoSpeed = cp.get(0, "DI_speed", "DI_uiSpeed");

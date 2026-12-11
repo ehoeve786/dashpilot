@@ -92,4 +92,23 @@ target_include_directories(tesla_adas_mapper_test PRIVATE ${BRIDGE_ROOT})
 target_compile_options(tesla_adas_mapper_test PRIVATE -Wall -Wextra)
 add_test(NAME tesla_adas_mapper COMMAND tesla_adas_mapper_test
         "${TESLA_DBC_DIR}/bus_1_tesla_vehicle.dbc")
+add_executable(tesla_tap_gesture_test
+        tests/tesla_tap_gesture_test.cpp
+        ${BRIDGE_ROOT}/dbc/dbc.cc
+        ${BRIDGE_ROOT}/dbc/dbcfile.cc
+)
+target_include_directories(tesla_tap_gesture_test PRIVATE ${BRIDGE_ROOT})
+target_compile_options(tesla_tap_gesture_test PRIVATE -Wall -Wextra)
+add_test(NAME tesla_tap_gesture COMMAND tesla_tap_gesture_test
+        "${TESLA_DBC_DIR}/bus_1_tesla_vehicle.dbc"
+        "${TESLA_DBC_DIR}/new_gen_juniper.dbc")
+add_executable(tesla_accel_pedal_test
+        tests/tesla_accel_pedal_test.cpp
+        ${BRIDGE_ROOT}/dbc/dbc.cc
+        ${BRIDGE_ROOT}/dbc/dbcfile.cc)
+target_include_directories(tesla_accel_pedal_test PRIVATE ${BRIDGE_ROOT})
+target_compile_options(tesla_accel_pedal_test PRIVATE -Wall -Wextra)
+add_test(NAME tesla_accel_pedal COMMAND tesla_accel_pedal_test
+        "${TESLA_DBC_DIR}/bus_1_tesla_vehicle.dbc"
+        "${TESLA_DBC_DIR}/new_gen_juniper.dbc")
 endif()

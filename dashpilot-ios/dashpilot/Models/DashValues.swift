@@ -8,7 +8,7 @@ enum DashValue {
 }
 
 extension DashState {
-    func dashValues(systemDarkMode: Bool? = nil) -> [(String, DashValue)] {
+    func dashValues(systemDarkMode: Bool? = nil, kickdownSettings: KickdownSettings = KickdownSettings()) -> [(String, DashValue)] {
         let c = carState
         let d = displaySettings
         var values: [(String, DashValue)] = [
@@ -114,7 +114,12 @@ extension DashState {
             ("heatTargetT", .number(c.heatTargetT)),
             ("chargeLimitMode", .number(c.chargeLimitMode)),
             ("chargeUserLimitMode", .number(c.chargeUserLimitMode)),
+            ("accelPedalPos", .number(c.accelPedalPos)),
+            ("accelPedalAvailable", .bool(c.accelPedalAvailable)),
             // END GENERATED car_state_fields: swift-dash-values
+            // Upstream #304: the Sport kick-down settings for Rive dashboards.
+            ("kickdownEnabled", .bool(kickdownSettings.enabled)),
+            ("kickdownThreshold", .number(Float(min(95, max(10, kickdownSettings.thresholdPercent))))),
             // Rive numbers are 32-bit floats, too coarse for epoch milliseconds.
             ("currentTime", .number(Self.secondsSinceLocalMidnight(currentTime))),
             ("phoneBattery", .number(Float(phoneBattery))),

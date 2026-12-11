@@ -23,6 +23,7 @@ import com.softwiredtech.dashpilot.datamodel.dash.setAutoStartDrive
 import com.softwiredtech.dashpilot.navigation.AutoStartDriveGate
 import com.softwiredtech.dashpilot.datamodel.dash.CarState
 import com.softwiredtech.dashpilot.datamodel.dash.DashState
+import com.softwiredtech.dashpilot.datamodel.dash.KickdownSettings
 import com.softwiredtech.dashpilot.datamodel.dash.DisplaySettings
 import com.softwiredtech.dashpilot.datamodel.dash.PREF_ALWAYS_ON_BLIND_SPOT_MONITOR
 import com.softwiredtech.dashpilot.datamodel.dash.PREF_DARK_MODE
@@ -596,12 +597,16 @@ class ConnectionViewModel : ViewModel() {
             // (the records, Home Assistant taps and connection status read messages directly).
             @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
             val onScreen = _inForeground.flatMapLatest { if (it) messages else emptyFlow() }
+            val kickdown = combine(_sportKickdownAutomation, _sportKickdownPercent) { enabled, percent ->
+                KickdownSettings(enabled, percent)
+            }
             val combined = combine(
                 onScreen,
                 phoneBatteryFlow(context),
                 _displaySettings,
-                _speedCameraDistance
-            ) { carState, battery, settings, camDist ->
+                _speedCameraDistance,
+                kickdown
+            ) { carState, battery, settings, camDist, kickdownSettings ->
                 // The Preheat button follows the DashKit when it reports its state (reconnect, app restart, gesture).
                 if (carState.dashkitPreheat >= 0f) ControlsState.preheatOn = carState.dashkitPreheat > 0f
                 val converted = if (settings.useImperial) carState.toImperial() else carState
@@ -611,12 +616,14 @@ class ConnectionViewModel : ViewModel() {
                     currentTime = System.currentTimeMillis(),
                     displaySettings = settings,
                     speedCameraDistance = camDist,
-                    dataSourceType = dataSourceType
+                    dataSourceType = dataSourceType,
+                    kickdownSettings = kickdownSettings
                 )
             }
             _dashState.value = combined.cacheForConnection(
                 scope = this,
-                initial = DashState(displaySettings = _displaySettings.value, dataSourceType = dataSourceType)
+                initial = DashState(displaySettings = _displaySettings.value, dataSourceType = dataSourceType,
+                    kickdownSettings = KickdownSettings(_sportKickdownAutomation.value, _sportKickdownPercent.value))
             )
 
             launch(Dispatchers.IO) { ds.connect(manualServerAddress) }

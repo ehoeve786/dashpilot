@@ -153,6 +153,8 @@ class CanFrameDecoder(
                 heatTargetT = values[104].toFloat(),
                 chargeLimitMode = values[105].toFloat(),
                 chargeUserLimitMode = values[106].toFloat(),
+                accelPedalPos = values[107].toFloat(),
+                accelPedalAvailable = values[108] > 0,
                 // END GENERATED car_state_fields: kotlin-from-array
             )
         }

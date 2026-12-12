@@ -80,6 +80,12 @@ class CarStateBridge(
     @Volatile private var batteryHeatPower: Float = 0f
     @Volatile private var heatTargetT: Float = 0f
     @Volatile private var ratedRange: Float = 0f
+    @Volatile private var cellVoltMin: Float = 0f
+    @Volatile private var cellVoltMax: Float = 0f
+    @Volatile private var coolantBatIn: Float = 0f
+    @Volatile private var lvVoltage: Float = 0f
+    @Volatile private var lvPower: Float = 0f
+    @Volatile private var wheelTorque: Float = 0f
     @Volatile private var speedCameraDistance: Int = -1
     @Volatile private var dataSourceType: String = ""
 
@@ -142,6 +148,12 @@ class CarStateBridge(
         batteryHeatPower = state.batteryHeatPower
         heatTargetT = state.heatTargetT
         ratedRange = state.ratedRange
+        cellVoltMin = state.cellVoltMin
+        cellVoltMax = state.cellVoltMax
+        coolantBatIn = state.coolantBatIn
+        lvVoltage = state.lvVoltage
+        lvPower = state.lvPower
+        wheelTorque = state.wheelTorque
     }
 
     @JavascriptInterface fun getEgoSteeringAngle(): Float = egoSteeringAngle
@@ -212,6 +224,12 @@ class CarStateBridge(
     @JavascriptInterface fun getBatteryHeatPower(): Float = batteryHeatPower
     @JavascriptInterface fun getHeatTargetT(): Float = heatTargetT
     @JavascriptInterface fun getRatedRange(): Float = ratedRange
+    @JavascriptInterface fun getCellVoltMin(): Float = cellVoltMin
+    @JavascriptInterface fun getCellVoltMax(): Float = cellVoltMax
+    @JavascriptInterface fun getCoolantBatIn(): Float = coolantBatIn
+    @JavascriptInterface fun getLvVoltage(): Float = lvVoltage
+    @JavascriptInterface fun getLvPower(): Float = lvPower
+    @JavascriptInterface fun getWheelTorque(): Float = wheelTorque
     @JavascriptInterface fun getSpeedCameraDistance(): Int = speedCameraDistance
 
     fun updateSpeedCameraDistance(distanceMeters: Int) {

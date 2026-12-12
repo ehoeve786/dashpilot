@@ -87,6 +87,12 @@ data class CarState(
     val batteryHeatPower: Float = 0f,
     val heatTargetT: Float = 0f,
     val ratedRange: Float = 0f,
+    val cellVoltMin: Float = 0f,
+    val cellVoltMax: Float = 0f,
+    val coolantBatIn: Float = 0f,
+    val lvVoltage: Float = 0f,
+    val lvPower: Float = 0f,
+    val wheelTorque: Float = 0f,
 ) {
     fun toImperial(): CarState = copy(
         odometer = odometer * KM_TO_MILES,
@@ -95,11 +101,12 @@ data class CarState(
         acTemp = if (acTemp != 0f) acTemp * 1.8f + 32f else 0f,
         acTempRight = if (acTempRight != 0f) acTempRight * 1.8f + 32f else 0f,
         heatTargetT = if (heatTargetT != 0f) heatTargetT * 1.8f + 32f else 0f,
+        coolantBatIn = coolantBatIn * 1.8f + 32f,
         fusedSpeedLimit = if (speedLimitSignsInKm()) fusedSpeedLimit * KM_TO_MILES else fusedSpeedLimit,
     )
 
     companion object {
-        const val FIELD_COUNT = 74
+        const val FIELD_COUNT = 80
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

@@ -114,6 +114,12 @@ class CanFrameDecoder(
                 batteryHeatPower = values[71].toFloat(),
                 heatTargetT = values[72].toFloat(),
                 ratedRange = values[73].toFloat(),
+                cellVoltMin = values[74].toFloat(),
+                cellVoltMax = values[75].toFloat(),
+                coolantBatIn = values[76].toFloat(),
+                lvVoltage = values[77].toFloat(),
+                lvPower = values[78].toFloat(),
+                wheelTorque = values[79].toFloat(),
             )
         }
 

@@ -108,7 +108,15 @@ struct CarState {
     double heatTargetT = 0;
     double ratedRange = 0;
     static constexpr size_t CHARGE_OFFSET = GESTURE_OFFSET + 2;
-    static constexpr size_t FIELD_COUNT = CHARGE_OFFSET + 9;
+    // Battery and power; 0 = not reported.
+    double cellVoltMin = 0;
+    double cellVoltMax = 0;
+    double coolantBatIn = 0;
+    double lvVoltage = 0;
+    double lvPower = 0;
+    double wheelTorque = 0;
+    static constexpr size_t BATTERY_OFFSET = CHARGE_OFFSET + 9;
+    static constexpr size_t FIELD_COUNT = BATTERY_OFFSET + 6;
 
     void toArray(double* out) const {
         // Party bus
@@ -201,5 +209,12 @@ struct CarState {
         out[CHARGE_OFFSET + 6] = batteryHeatPower;
         out[CHARGE_OFFSET + 7] = heatTargetT;
         out[CHARGE_OFFSET + 8] = ratedRange;
+
+        out[BATTERY_OFFSET + 0] = cellVoltMin;
+        out[BATTERY_OFFSET + 1] = cellVoltMax;
+        out[BATTERY_OFFSET + 2] = coolantBatIn;
+        out[BATTERY_OFFSET + 3] = lvVoltage;
+        out[BATTERY_OFFSET + 4] = lvPower;
+        out[BATTERY_OFFSET + 5] = wheelTorque;
     }
 };

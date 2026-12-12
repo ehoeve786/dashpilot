@@ -98,6 +98,14 @@ static void carStateToBridge(const CarState& cs, BridgeCarState* out) {
     out->seatBeltRC = cs.seatBeltRC;
     out->seatBeltRR = cs.seatBeltRR;
     out->userPresent = cs.userPresent;
+    out->leadDist = cs.leadDist;
+    out->leadRelSpeed = cs.leadRelSpeed;
+    out->leadLeftDist = cs.leadLeftDist;
+    out->leadRightDist = cs.leadRightDist;
+    out->trafficControlType = cs.trafficControlType;
+    out->accelLong = cs.accelLong;
+    out->accelLat = cs.accelLat;
+    out->autosteerActive = cs.autosteerActive;
 }
 
 extern "C" {

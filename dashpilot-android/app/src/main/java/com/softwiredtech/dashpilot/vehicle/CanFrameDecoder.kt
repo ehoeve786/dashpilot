@@ -136,6 +136,14 @@ class CanFrameDecoder(
                 seatBeltRC = values[93].toFloat(),
                 seatBeltRR = values[94].toFloat(),
                 userPresent = values[95].toFloat(),
+                leadDist = values[96].toFloat(),
+                leadRelSpeed = values[97].toFloat(),
+                leadLeftDist = values[98].toFloat(),
+                leadRightDist = values[99].toFloat(),
+                trafficControlType = values[100].toFloat(),
+                accelLong = values[101].toFloat(),
+                accelLat = values[102].toFloat(),
+                autosteerActive = values[103] > 0,
             )
         }
 

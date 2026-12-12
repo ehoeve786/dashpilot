@@ -268,6 +268,21 @@ static inline void updateCabin(const CANParsers& cp, CarState& cs) {
     }
 }
 
+static inline void updateDriving(const CANParsers& cp, CarState& cs) {
+    // DAS_carLog mux 4 comes about once a second; other muxes leave the last values.
+    if (static_cast<int>(cp.get(0, "DAS_carLog", "DAS_carLogMultiplexer")) == 4) {
+        cs.leadDist = cp.get(0, "DAS_carLog", "DAS_closestInLaneTargetDx");
+        cs.leadRelSpeed = cs.leadDist > 0 ? cp.get(0, "DAS_carLog", "DAS_closestInLaneTargetVxRel") : 0;
+        cs.leadLeftDist = cp.get(0, "DAS_carLog", "DAS_closestLeftLaneTargetDx");
+        cs.leadRightDist = cp.get(0, "DAS_carLog", "DAS_closestRightLaneTargetDx");
+    }
+    cs.trafficControlType = cp.get(0, "DAS_road", "DAS_controlType");
+    cs.accelLong = cp.get(0, "RCM_inertial2", "RCM_longitudinalAccel");
+    cs.accelLat = cp.get(0, "RCM_inertial2", "RCM_lateralAccel");
+    const double ap = cp.get(0, "DAS_status", "DAS_autopilotState");
+    cs.autosteerActive = ap >= 3.0 && ap <= 5.0 ? 1.0 : 0.0;  // ACTIVE_NOMINAL, ACTIVE_RESTRICTED, ACTIVE_NAV
+}
+
 class TeslaDashKitMapper : public CarStateMapper {
 public:
     void update(const CANParsers &cp, CarState &cs) override {
@@ -317,6 +332,7 @@ public:
         updateCharging(cp, cs);
         updateBatteryPower(cp, cs);
         updateCabin(cp, cs);
+        updateDriving(cp, cs);
         vin_.update(cp, cs);
         // TPMS: pressures come from mux 5 (all four wheels, 0.025 bar resolution);
         // temperatures and sensor battery voltages from muxes 0-3 (one sensor each). Their per-sensor pressure is

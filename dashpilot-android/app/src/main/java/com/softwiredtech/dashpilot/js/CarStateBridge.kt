@@ -3,6 +3,8 @@ package com.softwiredtech.dashpilot.js
 import android.webkit.JavascriptInterface
 import com.softwiredtech.dashpilot.datamodel.dash.CarState
 import com.softwiredtech.dashpilot.datamodel.dash.DisplaySettings
+import com.softwiredtech.dashpilot.datamodel.dash.secondsSinceLocalMidnight
+import java.util.Locale
 
 class CarStateBridge(
     private val loadAppData: () -> String = { "" },
@@ -48,6 +50,7 @@ class CarStateBridge(
     @Volatile private var odometer: Float = 0f
     @Volatile private var experimentalMode: Boolean = false
     @Volatile private var madsActive: Boolean = false
+    @Volatile private var selfdriveActive: Boolean = false
     @Volatile private var phoneBattery: Int = -1
     @Volatile private var currentTime: Long = 0L
     @Volatile private var showPhoneBattery: Boolean = true
@@ -109,6 +112,14 @@ class CarStateBridge(
     @Volatile private var hvacAcMode: Float = 0f
     @Volatile private var hvacRecirc: Float = 0f
     @Volatile private var hvacKeepClimateOn: Float = 0f
+    @Volatile private var leadDist: Float = 0f
+    @Volatile private var leadRelSpeed: Float = 0f
+    @Volatile private var leadLeftDist: Float = 0f
+    @Volatile private var leadRightDist: Float = 0f
+    @Volatile private var trafficControlType: Float = 0f
+    @Volatile private var accelLong: Float = 0f
+    @Volatile private var accelLat: Float = 0f
+    @Volatile private var autosteerActive: Boolean = false
     @Volatile private var speedCameraDistance: Int = -1
     @Volatile private var dataSourceType: String = ""
 
@@ -149,6 +160,7 @@ class CarStateBridge(
         odometer = state.odometer
         experimentalMode = state.experimentalMode
         madsActive = state.madsActive
+        selfdriveActive = state.selfdriveActive
         changingLane = state.changingLane
         tpmsPressureFL = state.tpmsPressureFL
         tpmsPressureFR = state.tpmsPressureFR
@@ -200,6 +212,14 @@ class CarStateBridge(
         hvacAcMode = state.hvacAcMode
         hvacRecirc = state.hvacRecirc
         hvacKeepClimateOn = state.hvacKeepClimateOn
+        leadDist = state.leadDist
+        leadRelSpeed = state.leadRelSpeed
+        leadLeftDist = state.leadLeftDist
+        leadRightDist = state.leadRightDist
+        trafficControlType = state.trafficControlType
+        accelLong = state.accelLong
+        accelLat = state.accelLat
+        autosteerActive = state.autosteerActive
     }
 
     @JavascriptInterface fun getEgoSteeringAngle(): Float = egoSteeringAngle
@@ -238,8 +258,16 @@ class CarStateBridge(
     @JavascriptInterface fun getOdometer(): Float = odometer
     @JavascriptInterface fun isExperimentalMode(): Boolean = experimentalMode
     @JavascriptInterface fun isMadsActive(): Boolean = madsActive
+    @JavascriptInterface fun isSelfdriveActive(): Boolean = selfdriveActive
     @JavascriptInterface fun getPhoneBattery(): Int = phoneBattery
     @JavascriptInterface fun getCurrentTime(): Long = currentTime
+    // On the phone's own clock and zone, which the WebView's may not match; -1 until the first time arrives.
+    @JavascriptInterface fun getLocalSeconds(): Float = if (currentTime > 0) secondsSinceLocalMidnight(currentTime) else -1f
+    @JavascriptInterface fun getSpeedLimitSignType(): Int = when (Locale.getDefault().country) {
+        "US" -> 1
+        "CA" -> 2
+        else -> 0
+    }
     @JavascriptInterface fun getShowPhoneBattery(): Boolean = showPhoneBattery
     @JavascriptInterface fun getShowCarBattery(): Boolean = showCarBattery
     @JavascriptInterface fun getShowOdometer(): Boolean = showOdometer
@@ -299,6 +327,14 @@ class CarStateBridge(
     @JavascriptInterface fun getHvacAcMode(): Float = hvacAcMode
     @JavascriptInterface fun getHvacRecirc(): Float = hvacRecirc
     @JavascriptInterface fun getHvacKeepClimateOn(): Float = hvacKeepClimateOn
+    @JavascriptInterface fun getLeadDist(): Float = leadDist
+    @JavascriptInterface fun getLeadRelSpeed(): Float = leadRelSpeed
+    @JavascriptInterface fun getLeadLeftDist(): Float = leadLeftDist
+    @JavascriptInterface fun getLeadRightDist(): Float = leadRightDist
+    @JavascriptInterface fun getTrafficControlType(): Float = trafficControlType
+    @JavascriptInterface fun getAccelLong(): Float = accelLong
+    @JavascriptInterface fun getAccelLat(): Float = accelLat
+    @JavascriptInterface fun isAutosteerActive(): Boolean = autosteerActive
     @JavascriptInterface fun getSpeedCameraDistance(): Int = speedCameraDistance
 
     fun updateSpeedCameraDistance(distanceMeters: Int) {

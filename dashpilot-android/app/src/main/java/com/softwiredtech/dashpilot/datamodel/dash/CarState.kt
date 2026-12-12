@@ -109,6 +109,14 @@ data class CarState(
     val seatBeltRC: Float = 0f,
     val seatBeltRR: Float = 0f,
     val userPresent: Float = -1f,
+    val leadDist: Float = 0f,
+    val leadRelSpeed: Float = 0f,
+    val leadLeftDist: Float = 0f,
+    val leadRightDist: Float = 0f,
+    val trafficControlType: Float = 0f,
+    val accelLong: Float = 0f,
+    val accelLat: Float = 0f,
+    val autosteerActive: Boolean = false,
 ) {
     fun toImperial(): CarState = copy(
         odometer = odometer * KM_TO_MILES,
@@ -124,7 +132,7 @@ data class CarState(
     )
 
     companion object {
-        const val FIELD_COUNT = 96
+        const val FIELD_COUNT = 104
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

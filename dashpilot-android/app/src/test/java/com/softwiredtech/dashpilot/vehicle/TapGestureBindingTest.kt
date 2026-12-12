@@ -12,7 +12,7 @@ class TapGestureBindingTest {
         values[63] = 4.0
         values[64] = 7.0
         val car = CanFrameDecoder.arrayToCarState(values)
-        assertEquals(96, CarState.FIELD_COUNT)
+        assertEquals(104, CarState.FIELD_COUNT)
         assertEquals(true, car.accelPedalAvailable)
         assertEquals(4, car.gestureFingers)
         assertEquals(7, car.gestureSeq)

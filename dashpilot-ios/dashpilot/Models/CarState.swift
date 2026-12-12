@@ -108,6 +108,14 @@ struct CarState: Codable {
     var seatBeltRC: Float = 0
     var seatBeltRR: Float = 0
     var userPresent: Float = -1
+    var leadDist: Float = 0
+    var leadRelSpeed: Float = 0
+    var leadLeftDist: Float = 0
+    var leadRightDist: Float = 0
+    var trafficControlType: Float = 0
+    var accelLong: Float = 0
+    var accelLat: Float = 0
+    var autosteerActive: Bool = false
 
     init() {}
 
@@ -205,6 +213,14 @@ struct CarState: Codable {
         seatBeltRC = Float(bridge.seatBeltRC)
         seatBeltRR = Float(bridge.seatBeltRR)
         userPresent = Float(bridge.userPresent)
+        leadDist = Float(bridge.leadDist)
+        leadRelSpeed = Float(bridge.leadRelSpeed)
+        leadLeftDist = Float(bridge.leadLeftDist)
+        leadRightDist = Float(bridge.leadRightDist)
+        trafficControlType = Float(bridge.trafficControlType)
+        accelLong = Float(bridge.accelLong)
+        accelLat = Float(bridge.accelLat)
+        autosteerActive = bridge.autosteerActive > 0
     }
 
     private static let kmToMiles: Float = 0.621371
@@ -326,5 +342,13 @@ struct CarState: Codable {
         seatBeltRC = try c.decodeIfPresent(Float.self, forKey: .seatBeltRC) ?? 0
         seatBeltRR = try c.decodeIfPresent(Float.self, forKey: .seatBeltRR) ?? 0
         userPresent = try c.decodeIfPresent(Float.self, forKey: .userPresent) ?? -1
+        leadDist = try c.decodeIfPresent(Float.self, forKey: .leadDist) ?? 0
+        leadRelSpeed = try c.decodeIfPresent(Float.self, forKey: .leadRelSpeed) ?? 0
+        leadLeftDist = try c.decodeIfPresent(Float.self, forKey: .leadLeftDist) ?? 0
+        leadRightDist = try c.decodeIfPresent(Float.self, forKey: .leadRightDist) ?? 0
+        trafficControlType = try c.decodeIfPresent(Float.self, forKey: .trafficControlType) ?? 0
+        accelLong = try c.decodeIfPresent(Float.self, forKey: .accelLong) ?? 0
+        accelLat = try c.decodeIfPresent(Float.self, forKey: .accelLat) ?? 0
+        autosteerActive = try c.decodeIfPresent(Bool.self, forKey: .autosteerActive) ?? false
     }
 }

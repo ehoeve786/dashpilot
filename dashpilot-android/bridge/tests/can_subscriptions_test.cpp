@@ -83,12 +83,14 @@ void dashkit_mapper_subscribes_to_what_it_reads() {
                           "BMS_powerAvailable", "BMS_hvBusStatus", "BMS_bmbMinMax", "DI_odometerStatus",
                           "VIN_info", "VCSEC_TPMSData", "VCLEFT_doorStatus", "VCRIGHT_doorStatus",
                           "VCLEFT_liftgateStatus", "UI_ambientLightingCtrls", "BMS_status",
-                          "CP_dcChargeStatus", "DI_torque"}) {
+                          "CP_dcChargeStatus", "DI_torque",
+                          "VCRIGHT_thsStatus", "VCRIGHT_logging1Hz", "UI_vehicleControl", "UI_vehicleControl2",
+                          "VCRIGHT_restraintStatus"}) {
         CHECK(rig.has(subs, 1, m));
     }
     CHECK(rig.has(subs, 0, "UI_status2"));               // multi-finger taps
     // Nothing else: a message the mapper stops reading leaves the list too.
-    CHECK(subs.size() == 27);
+    CHECK(subs.size() == 32);
     // Messages only read once a frame has arrived are still found on an empty
     // parser (muxed TPMS and liftgate, the VIN, ambient lighting).
     CHECK(rig.has(subs, 1, "VCSEC_TPMSData") && rig.has(subs, 1, "VIN_info"));

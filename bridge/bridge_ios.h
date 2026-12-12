@@ -97,6 +97,22 @@ typedef struct {
     double lvVoltage;
     double lvPower;
     double wheelTorque;
+    double cabinTemp;
+    double outsideTemp;
+    double cabinHumidity;
+    double mirrorFoldedL;
+    double mirrorFoldedR;
+    double seatHeatFL;
+    double seatHeatFR;
+    double seatHeatRL;
+    double seatHeatRC;
+    double seatHeatRR;
+    double seatBeltFL;
+    double seatBeltFR;
+    double seatBeltRL;
+    double seatBeltRC;
+    double seatBeltRR;
+    double userPresent;
 } BridgeCarState;
 
 // Vehicle decoder

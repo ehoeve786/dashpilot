@@ -54,7 +54,7 @@ static void check(const char* dbcPath, const char* profile) {
     double out[CarState::FIELD_COUNT];
     cs.toArray(out);
     CHECK(out[CarState::GESTURE_OFFSET] == 4 && out[CarState::GESTURE_OFFSET + 1] == 2);
-    CHECK(CarState::GESTURE_OFFSET == 63 && CarState::FIELD_COUNT == 80);
+    CHECK(CarState::GESTURE_OFFSET == 63 && CarState::FIELD_COUNT == 96);
 }
 
 int main(int argc, char** argv) {

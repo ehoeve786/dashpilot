@@ -231,6 +231,43 @@ static inline void updateBatteryPower(const CANParsers& cp, CarState& cs) {
     cs.wheelTorque = cp.get(1, "DI_torque", "DI_torqueActual");
 }
 
+static inline void updateCabin(const CANParsers& cp, CarState& cs) {
+    const double outside = cp.get(0, "VCFRONT_sensors", "VCFRONT_tempAmbientFiltered");
+    if (outside < 80.0) cs.outsideTemp = outside;  // raw 0xFF (87.5 degC) = not available
+    cs.cabinHumidity = cp.get(1, "VCRIGHT_thsStatus", "VCRIGHT_thsHumidity");
+    if (static_cast<int>(cp.get(1, "VCRIGHT_logging1Hz", "VCRIGHT_logging1HzIndex")) == 1) {
+        const double t = cp.get(1, "VCRIGHT_logging1Hz", "VCRIGHT_cabinTempInterior");
+        if (t < 80.0) cs.cabinTemp = t;  // raw 0xFF (87.5 degC) = not available
+    }
+    uint64_t present = 0;
+    if (cp.getRaw(1, "UI_vehicleControl2", "UI_userPresent", &present)) cs.userPresent = static_cast<double>(present);
+
+    // mirrorFoldState: 0 unknown, 1 folded, 2 unfolded, 3 folding, 4 unfolding.
+    const auto folded = [](double state) { return state == 1.0 || state == 3.0 ? 1.0 : 0.0; };
+    cs.mirrorFoldedL = folded(cp.get(1, "VCLEFT_doorStatus", "VCLEFT_mirrorFoldState"));
+    cs.mirrorFoldedR = folded(cp.get(1, "VCRIGHT_doorStatus", "VCRIGHT_mirrorFoldState"));
+
+    cs.seatHeatFL = cp.get(1, "UI_vehicleControl", "UI_frontLeftSeatHeatReq");
+    cs.seatHeatFR = cp.get(1, "UI_vehicleControl", "UI_frontRightSeatHeatReq");
+    cs.seatHeatRL = cp.get(1, "UI_vehicleControl", "UI_rearLeftSeatHeatReq");
+    cs.seatHeatRC = cp.get(1, "UI_vehicleControl", "UI_rearCenterSeatHeatReq");
+    cs.seatHeatRR = cp.get(1, "UI_vehicleControl", "UI_rearRightSeatHeatReq");
+
+    // The left body controller's switches read 1 off / 2 on (VCLEFT_switchStatus mux 0); the right one
+    // reports the passenger's occupancy (1 occupied) and its buckles (1 latched).
+    const auto belt = [](bool occupied, bool buckled) { return buckled ? 2.0 : occupied ? 1.0 : 0.0; };
+    const auto right = [&](const char* sig) { return cp.get(1, "VCRIGHT_restraintStatus", sig) == 1.0; };
+    cs.seatBeltFR = belt(right("VCRIGHT_frontOccupancyStatus"), right("VCRIGHT_frontBuckleStatus"));
+    if (static_cast<int>(cp.get(1, "VCLEFT_switchStatus", "VCLEFT_switchStatusIndex")) == 0) {
+        const auto left = [&](const char* sig) { return cp.get(1, "VCLEFT_switchStatus", sig) == 2.0; };
+        cs.seatBeltFL = belt(left("VCLEFT_frontOccupancySwitch"), left("VCLEFT_frontBuckleSwitch"));
+        cs.seatBeltRL = belt(left("VCLEFT_rearLeftOccupancySwitch"), left("VCLEFT_rearLeftBuckleSwitch"));
+        cs.seatBeltRC = belt(left("VCLEFT_rearCenterOccupancySwitch"), left("VCLEFT_rearCenterBuckleSwitch"));
+        // Rear right: occupancy from the left controller, buckle from the right one.
+        cs.seatBeltRR = belt(left("VCLEFT_rearRightOccupancySwitch"), right("VCRIGHT_rearRightBuckleStatus"));
+    }
+}
+
 class TeslaDashKitMapper : public CarStateMapper {
 public:
     void update(const CANParsers &cp, CarState &cs) override {
@@ -279,6 +316,7 @@ public:
         updateVehicleBus(cp, cs);
         updateCharging(cp, cs);
         updateBatteryPower(cp, cs);
+        updateCabin(cp, cs);
         vin_.update(cp, cs);
         // TPMS: pressures come from mux 5 (all four wheels, 0.025 bar resolution);
         // temperatures and sensor battery voltages from muxes 0-3 (one sensor each). Their per-sensor pressure is

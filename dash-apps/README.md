@@ -102,6 +102,20 @@ Values not received yet are `0` / `false`. For speed limit, stop line and energy
 | `maxRegenPower`, `maxDischargePower` | kW | current limits |
 | `packTMin`, `packTMax` | °C, or °F when `isImperial` | |
 
+**Charging** (Tesla via DashKit)
+
+| key | type | meaning |
+|---|---|---|
+| `chargeStatus` | 0–5 | 0 disconnected, 1 no power, 2 about to charge, 3 charging, 4 complete, 5 stopped |
+| `chargeLimit` | kW | charge power the battery can take, 0 = not available |
+| `chargerPower` | kW | DC charger output, 0 when not DC charging |
+| `chargeStationLimited` | bool | the DC current is at the charging station's own limit |
+| `chargeCurrentTarget` | A | the battery's DC charge current target, 0 = not reported |
+| `chargeLimitMode` | number | why the battery limits the DC current: 13 ramp after plug-in, 6 cold pack, 1 warm pack at full rate, 7 taper, 4 hold near 100%; -1 when not charging or not reported |
+| `batteryHeatPower` | kW | battery heating target, above 0 while preconditioning |
+| `heatTargetT` | °C, or °F when `isImperial` | cell temperature the battery is heated towards for charging, 0 = not reported |
+| `ratedRange` | km | the car's rated range, 0 = not reported |
+
 **Tyres** (Tesla via DashKit)
 
 | key | type | meaning |

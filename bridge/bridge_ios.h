@@ -82,6 +82,15 @@ typedef struct {
     // Last 3-5 finger tap; gestureSeq counts taps.
     double gestureFingers;
     double gestureSeq;
+    double chargeStatus;
+    double chargeLimit;
+    double chargerPower;
+    double chargeStationLimited;
+    double chargeCurrentTarget;
+    double chargeLimitMode;
+    double batteryHeatPower;
+    double heatTargetT;
+    double ratedRange;
 } BridgeCarState;
 
 // Vehicle decoder

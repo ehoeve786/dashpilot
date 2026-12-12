@@ -96,7 +96,19 @@ struct CarState {
     double gestureFingers = 0;
     double gestureSeq = 0;
     static constexpr size_t GESTURE_OFFSET = PEDAL_OFFSET + 2;
-    static constexpr size_t FIELD_COUNT = GESTURE_OFFSET + 2;
+    // Charging, vehicle bus; 0 = not reported. chargeStatus is BMS_uiChargeStatus, chargeLimitMode
+    // BMS_chargeCurrentLimitMode (-1 = not reported). Units and values: dash-apps/README.md.
+    double chargeStatus = 0;
+    double chargeLimit = 0;
+    double chargerPower = 0;
+    double chargeStationLimited = 0;
+    double chargeCurrentTarget = 0;
+    double chargeLimitMode = -1;
+    double batteryHeatPower = 0;
+    double heatTargetT = 0;
+    double ratedRange = 0;
+    static constexpr size_t CHARGE_OFFSET = GESTURE_OFFSET + 2;
+    static constexpr size_t FIELD_COUNT = CHARGE_OFFSET + 9;
 
     void toArray(double* out) const {
         // Party bus
@@ -179,5 +191,15 @@ struct CarState {
 
         out[GESTURE_OFFSET + 0] = gestureFingers;
         out[GESTURE_OFFSET + 1] = gestureSeq;
+
+        out[CHARGE_OFFSET + 0] = chargeStatus;
+        out[CHARGE_OFFSET + 1] = chargeLimit;
+        out[CHARGE_OFFSET + 2] = chargerPower;
+        out[CHARGE_OFFSET + 3] = chargeStationLimited;
+        out[CHARGE_OFFSET + 4] = chargeCurrentTarget;
+        out[CHARGE_OFFSET + 5] = chargeLimitMode;
+        out[CHARGE_OFFSET + 6] = batteryHeatPower;
+        out[CHARGE_OFFSET + 7] = heatTargetT;
+        out[CHARGE_OFFSET + 8] = ratedRange;
     }
 };

@@ -105,6 +105,15 @@ class CanFrameDecoder(
                 accelPedalAvailable = values[62] > 0,
                 gestureFingers = values[63].toInt(),
                 gestureSeq = values[64].toInt(),
+                chargeStatus = values[65].toFloat(),
+                chargeLimit = values[66].toFloat(),
+                chargerPower = values[67].toFloat(),
+                chargeStationLimited = values[68] > 0,
+                chargeCurrentTarget = values[69].toFloat(),
+                chargeLimitMode = values[70].toFloat(),
+                batteryHeatPower = values[71].toFloat(),
+                heatTargetT = values[72].toFloat(),
+                ratedRange = values[73].toFloat(),
             )
         }
 

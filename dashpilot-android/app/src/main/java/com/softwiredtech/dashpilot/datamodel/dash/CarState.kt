@@ -77,6 +77,16 @@ data class CarState(
     // Last 3-5 finger tap; a change of gestureSeq is a new tap.
     val gestureFingers: Int = 0,
     val gestureSeq: Int = 0,
+    // Charging and the groups below; units and values: dash-apps/README.md.
+    val chargeStatus: Float = 0f,
+    val chargeLimit: Float = 0f,
+    val chargerPower: Float = 0f,
+    val chargeStationLimited: Boolean = false,
+    val chargeCurrentTarget: Float = 0f,
+    val chargeLimitMode: Float = -1f,
+    val batteryHeatPower: Float = 0f,
+    val heatTargetT: Float = 0f,
+    val ratedRange: Float = 0f,
 ) {
     fun toImperial(): CarState = copy(
         odometer = odometer * KM_TO_MILES,
@@ -84,11 +94,12 @@ data class CarState(
         packTMax = if (packTMax != 0f) packTMax * 1.8f + 32f else 0f,
         acTemp = if (acTemp != 0f) acTemp * 1.8f + 32f else 0f,
         acTempRight = if (acTempRight != 0f) acTempRight * 1.8f + 32f else 0f,
+        heatTargetT = if (heatTargetT != 0f) heatTargetT * 1.8f + 32f else 0f,
         fusedSpeedLimit = if (speedLimitSignsInKm()) fusedSpeedLimit * KM_TO_MILES else fusedSpeedLimit,
     )
 
     companion object {
-        const val FIELD_COUNT = 65
+        const val FIELD_COUNT = 74
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

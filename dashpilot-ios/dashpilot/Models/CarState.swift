@@ -76,6 +76,16 @@ struct CarState: Codable {
     // Last 3-5 finger tap; a change of gestureSeq is a new tap.
     var gestureFingers: Int = 0
     var gestureSeq: Int = 0
+    // Charging and the groups below; units and values: dash-apps/README.md.
+    var chargeStatus: Float = 0
+    var chargeLimit: Float = 0
+    var chargerPower: Float = 0
+    var chargeStationLimited: Bool = false
+    var chargeCurrentTarget: Float = 0
+    var chargeLimitMode: Float = -1
+    var batteryHeatPower: Float = 0
+    var heatTargetT: Float = 0
+    var ratedRange: Float = 0
 
     init() {}
 
@@ -142,6 +152,15 @@ struct CarState: Codable {
         frunkOpen = Float(bridge.frunkOpen)
         gestureFingers = Int(bridge.gestureFingers)
         gestureSeq = Int(bridge.gestureSeq)
+        chargeStatus = Float(bridge.chargeStatus)
+        chargeLimit = Float(bridge.chargeLimit)
+        chargerPower = Float(bridge.chargerPower)
+        chargeStationLimited = bridge.chargeStationLimited > 0
+        chargeCurrentTarget = Float(bridge.chargeCurrentTarget)
+        chargeLimitMode = Float(bridge.chargeLimitMode)
+        batteryHeatPower = Float(bridge.batteryHeatPower)
+        heatTargetT = Float(bridge.heatTargetT)
+        ratedRange = Float(bridge.ratedRange)
     }
 
     private static let kmToMiles: Float = 0.621371
@@ -160,6 +179,7 @@ struct CarState: Codable {
         c.packTMax = packTMax != 0 ? packTMax * 1.8 + 32 : 0
         c.acTemp = acTemp != 0 ? acTemp * 1.8 + 32 : 0
         c.acTempRight = acTempRight != 0 ? acTempRight * 1.8 + 32 : 0
+        c.heatTargetT = heatTargetT != 0 ? heatTargetT * 1.8 + 32 : 0
         if Self.speedLimitSignsInKm() {
             c.fusedSpeedLimit = fusedSpeedLimit * Self.kmToMiles
         }
@@ -228,5 +248,14 @@ struct CarState: Codable {
         trunkOpen            = try c.decodeIfPresent(Float.self, forKey: .trunkOpen)            ?? 0
         trunkPosition        = try c.decodeIfPresent(Float.self, forKey: .trunkPosition)        ?? 0
         frunkOpen            = try c.decodeIfPresent(Float.self, forKey: .frunkOpen)            ?? 0
+        chargeStatus = try c.decodeIfPresent(Float.self, forKey: .chargeStatus) ?? 0
+        chargeLimit = try c.decodeIfPresent(Float.self, forKey: .chargeLimit) ?? 0
+        chargerPower = try c.decodeIfPresent(Float.self, forKey: .chargerPower) ?? 0
+        chargeStationLimited = try c.decodeIfPresent(Bool.self, forKey: .chargeStationLimited) ?? false
+        chargeCurrentTarget = try c.decodeIfPresent(Float.self, forKey: .chargeCurrentTarget) ?? 0
+        chargeLimitMode = try c.decodeIfPresent(Float.self, forKey: .chargeLimitMode) ?? -1
+        batteryHeatPower = try c.decodeIfPresent(Float.self, forKey: .batteryHeatPower) ?? 0
+        heatTargetT = try c.decodeIfPresent(Float.self, forKey: .heatTargetT) ?? 0
+        ratedRange = try c.decodeIfPresent(Float.self, forKey: .ratedRange) ?? 0
     }
 }

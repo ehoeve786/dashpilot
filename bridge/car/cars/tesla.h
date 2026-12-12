@@ -186,6 +186,39 @@ private:
     double peak_ = 0.0;
 };
 
+static inline void updateCharging(const CANParsers& cp, CarState& cs) {
+    cs.chargeStatus = cp.get(1, "BMS_status", "BMS_uiChargeStatus");
+    const double limit = cp.get(1, "BMS_status", "BMS_chgPowerAvailable");
+    cs.chargeLimit = limit < 511.0 ? limit : 0.0;  // raw 4095 (511.875 kW) = not available
+
+    if (static_cast<int>(cp.get(1, "VCFRONT_vehicleStatus", "VCFRONT_vehicleStatusMuxIndex")) == 1) {
+        cs.batteryHeatPower = cp.get(1, "VCFRONT_vehicleStatus", "VCFRONT_hpBattHeatingPowerTrgt") / 1000.0;
+    }
+
+    const double outAmps = cp.get(1, "CP_dcChargeStatus", "CP_evseOutputDcCurrent");
+    cs.chargerPower = cp.fresh(1, "CP_dcChargeStatus", "CP_evseOutputDcCurrent", std::chrono::milliseconds{2500})
+                          ? cp.get(1, "CP_dcChargeStatus", "CP_evseOutputDcVoltage") * outAmps / 1000.0 : 0.0;
+    // At the station's limit: within 1.5 % (at least 2 A) of it; 2047 A = not available.
+    const double limAmps = cp.get(1, "CP_dcChargeLimits", "CP_evseInstantDcCurrentLimit");
+    cs.chargeStationLimited = limAmps > 0.0 && limAmps < 2047.0 && outAmps > 20.0 &&
+                              outAmps >= limAmps - std::max(2.0, 0.015 * limAmps) &&
+                              cp.fresh(1, "CP_dcChargeLimits", "CP_evseInstantDcCurrentLimit", std::chrono::milliseconds{2500})
+                                  ? 1.0 : 0.0;
+
+    const double target = cp.get(1, "BMS_chargeInfo", "BMS_voltageRegCurrentTarget");
+    cs.chargeCurrentTarget = target > 0.0 && target < 2047.0 &&
+                             cp.fresh(1, "BMS_chargeInfo", "BMS_voltageRegCurrentTarget", std::chrono::milliseconds{5000})
+                                 ? target : 0.0;
+    cs.chargeLimitMode = cs.chargeCurrentTarget > 0.0 ? cp.get(1, "BMS_chargeInfo", "BMS_chargeCurrentLimitMode") : -1.0;
+
+    if (static_cast<int>(cp.get(1, "BMS_thermalStatus", "BMS_thermalStatusMultiplexer")) == 1) {
+        const double t = cp.get(1, "BMS_thermalStatus", "BMS_activeHeatCellTargetT");
+        cs.heatTargetT = t > 0.0 && t < 100.0 ? t : 0.0;
+    }
+
+    cs.ratedRange = cp.get(1, "UI_range", "UI_ratedRange") * 1.609344;  // miles
+}
+
 class TeslaDashKitMapper : public CarStateMapper {
 public:
     void update(const CANParsers &cp, CarState &cs) override {
@@ -232,6 +265,7 @@ public:
         cs.hvacKeepClimateOn = cp.get(1, "UI_hvacRequest", "UI_hvacReqKeepClimateOn");
 
         updateVehicleBus(cp, cs);
+        updateCharging(cp, cs);
         vin_.update(cp, cs);
         // TPMS: pressures come from mux 5 (all four wheels, 0.025 bar resolution);
         // temperatures and sensor battery voltages from muxes 0-3 (one sensor each). Their per-sensor pressure is

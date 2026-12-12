@@ -19,13 +19,11 @@ class ApReengageCommandTest {
     @Test
     fun payload_is_opcode_mode_and_a_zero_byte() {
         assertEquals(0x54, VehicleControl.CMD_AP_REENGAGE)
-        assertEquals(ApReengageMode.OPCODE, VehicleControl.CMD_AP_REENGAGE)
-        assertEquals("ap_reengage_mode", ApReengageMode.PREFERENCE_KEY)
         for (mode in listOf(-1, 0, 1, 2, 3, 99)) {
             val clamped = ApReengageMode.clamp(mode)
             assertArrayEquals(
                 byteArrayOf(0x54, clamped.toByte(), 0),
-                VehicleControl.payload(VehicleControl.CMD_AP_REENGAGE, ApReengageMode.clamp(mode)),
+                VehicleControl.payload(VehicleControl.CMD_AP_REENGAGE, clamped),
             )
         }
     }

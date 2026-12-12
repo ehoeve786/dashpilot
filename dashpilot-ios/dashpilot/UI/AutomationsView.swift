@@ -18,7 +18,7 @@ struct AutomationsView: View {
     @AppStorage("climate_keep_minutes") private var climateKeepMinutes: Int = 5
     @AppStorage("sport_kickdown_automation") private var sportKickdown: Bool = false
     @AppStorage("sport_kickdown_percent") private var sportKickdownPercent: Int = 80
-    @AppStorage(ApReengageMode.preferenceKey) private var apReengageMode: Int = 0
+    @AppStorage("ap_reengage_mode") private var apReengageMode: Int = 0
     @State private var minutesPushTask: Task<Void, Never>?
     @State private var minutesWheelExpanded = false
     @State private var percentPushTask: Task<Void, Never>?

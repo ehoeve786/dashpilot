@@ -71,6 +71,15 @@ class CarStateBridge(
     @Volatile private var tpmsBattFR: Float = -1f
     @Volatile private var tpmsBattRL: Float = -1f
     @Volatile private var tpmsBattRR: Float = -1f
+    @Volatile private var chargeStatus: Float = 0f
+    @Volatile private var chargeLimit: Float = 0f
+    @Volatile private var chargerPower: Float = 0f
+    @Volatile private var chargeStationLimited: Boolean = false
+    @Volatile private var chargeCurrentTarget: Float = 0f
+    @Volatile private var chargeLimitMode: Float = -1f
+    @Volatile private var batteryHeatPower: Float = 0f
+    @Volatile private var heatTargetT: Float = 0f
+    @Volatile private var ratedRange: Float = 0f
     @Volatile private var speedCameraDistance: Int = -1
     @Volatile private var dataSourceType: String = ""
 
@@ -124,6 +133,15 @@ class CarStateBridge(
         tpmsBattFR = state.tpmsBattFR
         tpmsBattRL = state.tpmsBattRL
         tpmsBattRR = state.tpmsBattRR
+        chargeStatus = state.chargeStatus
+        chargeLimit = state.chargeLimit
+        chargerPower = state.chargerPower
+        chargeStationLimited = state.chargeStationLimited
+        chargeCurrentTarget = state.chargeCurrentTarget
+        chargeLimitMode = state.chargeLimitMode
+        batteryHeatPower = state.batteryHeatPower
+        heatTargetT = state.heatTargetT
+        ratedRange = state.ratedRange
     }
 
     @JavascriptInterface fun getEgoSteeringAngle(): Float = egoSteeringAngle
@@ -185,6 +203,15 @@ class CarStateBridge(
     @JavascriptInterface fun getTpmsBattFR(): Float = tpmsBattFR
     @JavascriptInterface fun getTpmsBattRL(): Float = tpmsBattRL
     @JavascriptInterface fun getTpmsBattRR(): Float = tpmsBattRR
+    @JavascriptInterface fun getChargeStatus(): Float = chargeStatus
+    @JavascriptInterface fun getChargeLimit(): Float = chargeLimit
+    @JavascriptInterface fun getChargerPower(): Float = chargerPower
+    @JavascriptInterface fun isChargeStationLimited(): Boolean = chargeStationLimited
+    @JavascriptInterface fun getChargeCurrentTarget(): Float = chargeCurrentTarget
+    @JavascriptInterface fun getChargeLimitMode(): Float = chargeLimitMode
+    @JavascriptInterface fun getBatteryHeatPower(): Float = batteryHeatPower
+    @JavascriptInterface fun getHeatTargetT(): Float = heatTargetT
+    @JavascriptInterface fun getRatedRange(): Float = ratedRange
     @JavascriptInterface fun getSpeedCameraDistance(): Int = speedCameraDistance
 
     fun updateSpeedCameraDistance(distanceMeters: Int) {

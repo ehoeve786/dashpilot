@@ -67,6 +67,15 @@ static void carStateToBridge(const CarState& cs, BridgeCarState* out) {
     out->accelPedalAvailable = cs.accelPedalAvailable;
     out->gestureFingers = cs.gestureFingers;
     out->gestureSeq = cs.gestureSeq;
+    out->chargeStatus = cs.chargeStatus;
+    out->chargeLimit = cs.chargeLimit;
+    out->chargerPower = cs.chargerPower;
+    out->chargeStationLimited = cs.chargeStationLimited;
+    out->chargeCurrentTarget = cs.chargeCurrentTarget;
+    out->chargeLimitMode = cs.chargeLimitMode;
+    out->batteryHeatPower = cs.batteryHeatPower;
+    out->heatTargetT = cs.heatTargetT;
+    out->ratedRange = cs.ratedRange;
 }
 
 extern "C" {

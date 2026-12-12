@@ -219,6 +219,18 @@ static inline void updateCharging(const CANParsers& cp, CarState& cs) {
     cs.ratedRange = cp.get(1, "UI_range", "UI_ratedRange") * 1.609344;  // miles
 }
 
+static inline void updateBatteryPower(const CANParsers& cp, CarState& cs) {
+    if (static_cast<int>(cp.get(1, "BMS_bmbMinMax", "BMS_bmbMinMaxMultiplexer")) == 1) {
+        cs.cellVoltMin = cp.get(1, "BMS_bmbMinMax", "BMS_brickVoltageMin");
+        cs.cellVoltMax = cp.get(1, "BMS_bmbMinMax", "BMS_brickVoltageMax");
+    }
+    // VCFRONT_sensors (0x321) is on the chassis bus only.
+    cs.coolantBatIn = cp.get(0, "VCFRONT_sensors", "VCFRONT_tempCoolantBatInlet");
+    cs.lvVoltage = cp.get(1, "PCS_dcdcRailStatus", "PCS_dcdcLvBusVolt");
+    cs.lvPower = cs.lvVoltage * cp.get(1, "PCS_dcdcRailStatus", "PCS_dcdcLvOutputCurrent") / 1000.0;
+    cs.wheelTorque = cp.get(1, "DI_torque", "DI_torqueActual");
+}
+
 class TeslaDashKitMapper : public CarStateMapper {
 public:
     void update(const CANParsers &cp, CarState &cs) override {
@@ -266,6 +278,7 @@ public:
 
         updateVehicleBus(cp, cs);
         updateCharging(cp, cs);
+        updateBatteryPower(cp, cs);
         vin_.update(cp, cs);
         // TPMS: pressures come from mux 5 (all four wheels, 0.025 bar resolution);
         // temperatures and sensor battery voltages from muxes 0-3 (one sensor each). Their per-sensor pressure is

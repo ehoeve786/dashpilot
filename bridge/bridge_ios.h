@@ -91,6 +91,12 @@ typedef struct {
     double batteryHeatPower;
     double heatTargetT;
     double ratedRange;
+    double cellVoltMin;
+    double cellVoltMax;
+    double coolantBatIn;
+    double lvVoltage;
+    double lvPower;
+    double wheelTorque;
 } BridgeCarState;
 
 // Vehicle decoder

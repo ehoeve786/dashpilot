@@ -70,6 +70,12 @@ fun DashState.dashValues(systemDarkMode: Boolean? = null): Map<String, Any> {
         "batteryHeatPower" to c.batteryHeatPower,
         "heatTargetT" to c.heatTargetT,
         "ratedRange" to c.ratedRange,
+        "cellVoltMin" to c.cellVoltMin,
+        "cellVoltMax" to c.cellVoltMax,
+        "coolantBatIn" to c.coolantBatIn,
+        "lvVoltage" to c.lvVoltage,
+        "lvPower" to c.lvPower,
+        "wheelTorque" to c.wheelTorque,
         // Rive numbers are 32-bit floats, too coarse for epoch milliseconds.
         "currentTime" to secondsSinceLocalMidnight(currentTime),
         "phoneBattery" to phoneBattery.toFloat(),

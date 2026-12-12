@@ -101,6 +101,11 @@ Values not received yet are `0` / `false`. For speed limit, stop line and energy
 | `packCurrent` | A | positive = discharging |
 | `maxRegenPower`, `maxDischargePower` | kW | current limits |
 | `packTMin`, `packTMax` | °C, or °F when `isImperial` | |
+| `cellVoltMin`, `cellVoltMax` | V | lowest and highest cell voltage. **DashKit only** |
+| `coolantBatIn` | °C, or °F when `isImperial` | battery coolant inlet temperature. **DashKit only** |
+| `lvVoltage` | V | 12 V / 16 V battery. **DashKit only** |
+| `lvPower` | kW | DC-DC converter output to the low-voltage system. **DashKit only** |
+| `wheelTorque` | Nm | drive torque at the wheels, negative when regenerating. **DashKit only** |
 
 **Charging** (Tesla via DashKit)
 

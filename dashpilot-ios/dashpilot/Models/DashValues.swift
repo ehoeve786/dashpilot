@@ -75,6 +75,12 @@ extension DashState {
             ("batteryHeatPower", .number(c.batteryHeatPower)),
             ("heatTargetT", .number(c.heatTargetT)),
             ("ratedRange", .number(c.ratedRange)),
+            ("cellVoltMin", .number(c.cellVoltMin)),
+            ("cellVoltMax", .number(c.cellVoltMax)),
+            ("coolantBatIn", .number(c.coolantBatIn)),
+            ("lvVoltage", .number(c.lvVoltage)),
+            ("lvPower", .number(c.lvPower)),
+            ("wheelTorque", .number(c.wheelTorque)),
             // Rive numbers are 32-bit floats, too coarse for epoch milliseconds.
             ("currentTime", .number(Self.secondsSinceLocalMidnight(currentTime))),
             ("phoneBattery", .number(Float(phoneBattery))),

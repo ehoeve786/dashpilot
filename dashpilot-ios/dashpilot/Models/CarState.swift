@@ -86,6 +86,12 @@ struct CarState: Codable {
     var batteryHeatPower: Float = 0
     var heatTargetT: Float = 0
     var ratedRange: Float = 0
+    var cellVoltMin: Float = 0
+    var cellVoltMax: Float = 0
+    var coolantBatIn: Float = 0
+    var lvVoltage: Float = 0
+    var lvPower: Float = 0
+    var wheelTorque: Float = 0
 
     init() {}
 
@@ -161,6 +167,12 @@ struct CarState: Codable {
         batteryHeatPower = Float(bridge.batteryHeatPower)
         heatTargetT = Float(bridge.heatTargetT)
         ratedRange = Float(bridge.ratedRange)
+        cellVoltMin = Float(bridge.cellVoltMin)
+        cellVoltMax = Float(bridge.cellVoltMax)
+        coolantBatIn = Float(bridge.coolantBatIn)
+        lvVoltage = Float(bridge.lvVoltage)
+        lvPower = Float(bridge.lvPower)
+        wheelTorque = Float(bridge.wheelTorque)
     }
 
     private static let kmToMiles: Float = 0.621371
@@ -180,6 +192,7 @@ struct CarState: Codable {
         c.acTemp = acTemp != 0 ? acTemp * 1.8 + 32 : 0
         c.acTempRight = acTempRight != 0 ? acTempRight * 1.8 + 32 : 0
         c.heatTargetT = heatTargetT != 0 ? heatTargetT * 1.8 + 32 : 0
+        c.coolantBatIn = coolantBatIn * 1.8 + 32
         if Self.speedLimitSignsInKm() {
             c.fusedSpeedLimit = fusedSpeedLimit * Self.kmToMiles
         }
@@ -257,5 +270,11 @@ struct CarState: Codable {
         batteryHeatPower = try c.decodeIfPresent(Float.self, forKey: .batteryHeatPower) ?? 0
         heatTargetT = try c.decodeIfPresent(Float.self, forKey: .heatTargetT) ?? 0
         ratedRange = try c.decodeIfPresent(Float.self, forKey: .ratedRange) ?? 0
+        cellVoltMin = try c.decodeIfPresent(Float.self, forKey: .cellVoltMin) ?? 0
+        cellVoltMax = try c.decodeIfPresent(Float.self, forKey: .cellVoltMax) ?? 0
+        coolantBatIn = try c.decodeIfPresent(Float.self, forKey: .coolantBatIn) ?? 0
+        lvVoltage = try c.decodeIfPresent(Float.self, forKey: .lvVoltage) ?? 0
+        lvPower = try c.decodeIfPresent(Float.self, forKey: .lvPower) ?? 0
+        wheelTorque = try c.decodeIfPresent(Float.self, forKey: .wheelTorque) ?? 0
     }
 }

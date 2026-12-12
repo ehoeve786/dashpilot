@@ -76,6 +76,12 @@ static void carStateToBridge(const CarState& cs, BridgeCarState* out) {
     out->batteryHeatPower = cs.batteryHeatPower;
     out->heatTargetT = cs.heatTargetT;
     out->ratedRange = cs.ratedRange;
+    out->cellVoltMin = cs.cellVoltMin;
+    out->cellVoltMax = cs.cellVoltMax;
+    out->coolantBatIn = cs.coolantBatIn;
+    out->lvVoltage = cs.lvVoltage;
+    out->lvPower = cs.lvPower;
+    out->wheelTorque = cs.wheelTorque;
 }
 
 extern "C" {

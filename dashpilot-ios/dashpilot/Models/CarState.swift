@@ -92,6 +92,22 @@ struct CarState: Codable {
     var lvVoltage: Float = 0
     var lvPower: Float = 0
     var wheelTorque: Float = 0
+    var cabinTemp: Float = 0
+    var outsideTemp: Float = 0
+    var cabinHumidity: Float = 0
+    var mirrorFoldedL: Float = 0
+    var mirrorFoldedR: Float = 0
+    var seatHeatFL: Float = 0
+    var seatHeatFR: Float = 0
+    var seatHeatRL: Float = 0
+    var seatHeatRC: Float = 0
+    var seatHeatRR: Float = 0
+    var seatBeltFL: Float = 0
+    var seatBeltFR: Float = 0
+    var seatBeltRL: Float = 0
+    var seatBeltRC: Float = 0
+    var seatBeltRR: Float = 0
+    var userPresent: Float = -1
 
     init() {}
 
@@ -173,6 +189,22 @@ struct CarState: Codable {
         lvVoltage = Float(bridge.lvVoltage)
         lvPower = Float(bridge.lvPower)
         wheelTorque = Float(bridge.wheelTorque)
+        cabinTemp = Float(bridge.cabinTemp)
+        outsideTemp = Float(bridge.outsideTemp)
+        cabinHumidity = Float(bridge.cabinHumidity)
+        mirrorFoldedL = Float(bridge.mirrorFoldedL)
+        mirrorFoldedR = Float(bridge.mirrorFoldedR)
+        seatHeatFL = Float(bridge.seatHeatFL)
+        seatHeatFR = Float(bridge.seatHeatFR)
+        seatHeatRL = Float(bridge.seatHeatRL)
+        seatHeatRC = Float(bridge.seatHeatRC)
+        seatHeatRR = Float(bridge.seatHeatRR)
+        seatBeltFL = Float(bridge.seatBeltFL)
+        seatBeltFR = Float(bridge.seatBeltFR)
+        seatBeltRL = Float(bridge.seatBeltRL)
+        seatBeltRC = Float(bridge.seatBeltRC)
+        seatBeltRR = Float(bridge.seatBeltRR)
+        userPresent = Float(bridge.userPresent)
     }
 
     private static let kmToMiles: Float = 0.621371
@@ -193,6 +225,8 @@ struct CarState: Codable {
         c.acTempRight = acTempRight != 0 ? acTempRight * 1.8 + 32 : 0
         c.heatTargetT = heatTargetT != 0 ? heatTargetT * 1.8 + 32 : 0
         c.coolantBatIn = coolantBatIn * 1.8 + 32
+        c.cabinTemp = cabinTemp * 1.8 + 32
+        c.outsideTemp = outsideTemp * 1.8 + 32
         if Self.speedLimitSignsInKm() {
             c.fusedSpeedLimit = fusedSpeedLimit * Self.kmToMiles
         }
@@ -276,5 +310,21 @@ struct CarState: Codable {
         lvVoltage = try c.decodeIfPresent(Float.self, forKey: .lvVoltage) ?? 0
         lvPower = try c.decodeIfPresent(Float.self, forKey: .lvPower) ?? 0
         wheelTorque = try c.decodeIfPresent(Float.self, forKey: .wheelTorque) ?? 0
+        cabinTemp = try c.decodeIfPresent(Float.self, forKey: .cabinTemp) ?? 0
+        outsideTemp = try c.decodeIfPresent(Float.self, forKey: .outsideTemp) ?? 0
+        cabinHumidity = try c.decodeIfPresent(Float.self, forKey: .cabinHumidity) ?? 0
+        mirrorFoldedL = try c.decodeIfPresent(Float.self, forKey: .mirrorFoldedL) ?? 0
+        mirrorFoldedR = try c.decodeIfPresent(Float.self, forKey: .mirrorFoldedR) ?? 0
+        seatHeatFL = try c.decodeIfPresent(Float.self, forKey: .seatHeatFL) ?? 0
+        seatHeatFR = try c.decodeIfPresent(Float.self, forKey: .seatHeatFR) ?? 0
+        seatHeatRL = try c.decodeIfPresent(Float.self, forKey: .seatHeatRL) ?? 0
+        seatHeatRC = try c.decodeIfPresent(Float.self, forKey: .seatHeatRC) ?? 0
+        seatHeatRR = try c.decodeIfPresent(Float.self, forKey: .seatHeatRR) ?? 0
+        seatBeltFL = try c.decodeIfPresent(Float.self, forKey: .seatBeltFL) ?? 0
+        seatBeltFR = try c.decodeIfPresent(Float.self, forKey: .seatBeltFR) ?? 0
+        seatBeltRL = try c.decodeIfPresent(Float.self, forKey: .seatBeltRL) ?? 0
+        seatBeltRC = try c.decodeIfPresent(Float.self, forKey: .seatBeltRC) ?? 0
+        seatBeltRR = try c.decodeIfPresent(Float.self, forKey: .seatBeltRR) ?? 0
+        userPresent = try c.decodeIfPresent(Float.self, forKey: .userPresent) ?? -1
     }
 }

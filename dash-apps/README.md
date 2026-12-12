@@ -121,6 +121,23 @@ Values not received yet are `0` / `false`. For speed limit, stop line and energy
 | `heatTargetT` | °C, or °F when `isImperial` | cell temperature the battery is heated towards for charging, 0 = not reported |
 | `ratedRange` | km | the car's rated range, 0 = not reported |
 
+**Cabin and climate**
+
+| key | type | meaning |
+|---|---|---|
+| `acTemp`, `acTempRight` | °C, or °F when `isImperial` | climate setpoint, driver and passenger side |
+| `hvacFanLevel` | 0–11 | 0 off, 1–10, 11 auto |
+| `hvacPowerState` | 0–4 | 0 off, 1 on, 2 preconditioning, 3–4 cabin overheat protection |
+| `hvacAcMode` | 0–2 | 0 auto, 1 off, 2 on |
+| `hvacRecirc` | 0–2 | 0 auto, 1 recirculate, 2 fresh air |
+| `hvacKeepClimateOn` | 0–3 | 0 off, 1 Keep Climate On, 2 Dog Mode, 3 Camp Mode |
+| `cabinTemp`, `outsideTemp` | °C, or °F when `isImperial` | cabin and outside temperature. **DashKit only** |
+| `cabinHumidity` | % | **DashKit only** |
+| `seatHeatFL`, `seatHeatFR`, `seatHeatRL`, `seatHeatRC`, `seatHeatRR` | 0–3 | seat heater level. **DashKit only** |
+| `seatBeltFL`, `seatBeltFR`, `seatBeltRL`, `seatBeltRC`, `seatBeltRR` | 0–2 | 0 empty or unknown, 1 occupied but unbuckled, 2 buckled. **DashKit only** |
+| `mirrorFoldedL`, `mirrorFoldedR` | 0/1 | 1 while folded or folding. **DashKit only** |
+| `userPresent` | -1–1 | 1 someone in the car, 0 nobody, -1 not reported. **DashKit only** |
+
 **Tyres** (Tesla via DashKit)
 
 | key | type | meaning |
@@ -129,7 +146,7 @@ Values not received yet are `0` / `false`. For speed limit, stop line and energy
 | `tpmsTempFL`, `tpmsTempFR`, `tpmsTempRL`, `tpmsTempRR` | °C | -100 = no reading |
 | `tpmsBattFL`, `tpmsBattFR`, `tpmsBattRL`, `tpmsBattRR` | V | sensor battery, -1 = no reading |
 
-The app's CarState also has climate fields and the VIN; dash apps don't receive those yet.
+The app's CarState also has the VIN; dash apps don't receive it yet.
 
 ## Rive
 

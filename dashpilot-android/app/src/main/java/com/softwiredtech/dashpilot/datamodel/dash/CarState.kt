@@ -93,6 +93,22 @@ data class CarState(
     val lvVoltage: Float = 0f,
     val lvPower: Float = 0f,
     val wheelTorque: Float = 0f,
+    val cabinTemp: Float = 0f,
+    val outsideTemp: Float = 0f,
+    val cabinHumidity: Float = 0f,
+    val mirrorFoldedL: Float = 0f,
+    val mirrorFoldedR: Float = 0f,
+    val seatHeatFL: Float = 0f,
+    val seatHeatFR: Float = 0f,
+    val seatHeatRL: Float = 0f,
+    val seatHeatRC: Float = 0f,
+    val seatHeatRR: Float = 0f,
+    val seatBeltFL: Float = 0f,
+    val seatBeltFR: Float = 0f,
+    val seatBeltRL: Float = 0f,
+    val seatBeltRC: Float = 0f,
+    val seatBeltRR: Float = 0f,
+    val userPresent: Float = -1f,
 ) {
     fun toImperial(): CarState = copy(
         odometer = odometer * KM_TO_MILES,
@@ -102,11 +118,13 @@ data class CarState(
         acTempRight = if (acTempRight != 0f) acTempRight * 1.8f + 32f else 0f,
         heatTargetT = if (heatTargetT != 0f) heatTargetT * 1.8f + 32f else 0f,
         coolantBatIn = coolantBatIn * 1.8f + 32f,
+        cabinTemp = cabinTemp * 1.8f + 32f,
+        outsideTemp = outsideTemp * 1.8f + 32f,
         fusedSpeedLimit = if (speedLimitSignsInKm()) fusedSpeedLimit * KM_TO_MILES else fusedSpeedLimit,
     )
 
     companion object {
-        const val FIELD_COUNT = 80
+        const val FIELD_COUNT = 96
         private const val KM_TO_MILES = 0.621371f
 
         private val MILES_COUNTRIES = setOf("US", "GB", "MM", "LR")

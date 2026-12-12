@@ -120,6 +120,22 @@ class CanFrameDecoder(
                 lvVoltage = values[77].toFloat(),
                 lvPower = values[78].toFloat(),
                 wheelTorque = values[79].toFloat(),
+                cabinTemp = values[80].toFloat(),
+                outsideTemp = values[81].toFloat(),
+                cabinHumidity = values[82].toFloat(),
+                mirrorFoldedL = values[83].toFloat(),
+                mirrorFoldedR = values[84].toFloat(),
+                seatHeatFL = values[85].toFloat(),
+                seatHeatFR = values[86].toFloat(),
+                seatHeatRL = values[87].toFloat(),
+                seatHeatRC = values[88].toFloat(),
+                seatHeatRR = values[89].toFloat(),
+                seatBeltFL = values[90].toFloat(),
+                seatBeltFR = values[91].toFloat(),
+                seatBeltRL = values[92].toFloat(),
+                seatBeltRC = values[93].toFloat(),
+                seatBeltRR = values[94].toFloat(),
+                userPresent = values[95].toFloat(),
             )
         }
 

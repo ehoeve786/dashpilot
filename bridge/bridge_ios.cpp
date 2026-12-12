@@ -82,6 +82,22 @@ static void carStateToBridge(const CarState& cs, BridgeCarState* out) {
     out->lvVoltage = cs.lvVoltage;
     out->lvPower = cs.lvPower;
     out->wheelTorque = cs.wheelTorque;
+    out->cabinTemp = cs.cabinTemp;
+    out->outsideTemp = cs.outsideTemp;
+    out->cabinHumidity = cs.cabinHumidity;
+    out->mirrorFoldedL = cs.mirrorFoldedL;
+    out->mirrorFoldedR = cs.mirrorFoldedR;
+    out->seatHeatFL = cs.seatHeatFL;
+    out->seatHeatFR = cs.seatHeatFR;
+    out->seatHeatRL = cs.seatHeatRL;
+    out->seatHeatRC = cs.seatHeatRC;
+    out->seatHeatRR = cs.seatHeatRR;
+    out->seatBeltFL = cs.seatBeltFL;
+    out->seatBeltFR = cs.seatBeltFR;
+    out->seatBeltRL = cs.seatBeltRL;
+    out->seatBeltRC = cs.seatBeltRC;
+    out->seatBeltRR = cs.seatBeltRR;
+    out->userPresent = cs.userPresent;
 }
 
 extern "C" {

@@ -116,7 +116,25 @@ struct CarState {
     double lvPower = 0;
     double wheelTorque = 0;
     static constexpr size_t BATTERY_OFFSET = CHARGE_OFFSET + 9;
-    static constexpr size_t FIELD_COUNT = BATTERY_OFFSET + 6;
+    // Cabin and body, vehicle bus. userPresent -1 = not reported.
+    double cabinTemp = 0;
+    double outsideTemp = 0;
+    double cabinHumidity = 0;
+    double mirrorFoldedL = 0;
+    double mirrorFoldedR = 0;
+    double seatHeatFL = 0;
+    double seatHeatFR = 0;
+    double seatHeatRL = 0;
+    double seatHeatRC = 0;
+    double seatHeatRR = 0;
+    double seatBeltFL = 0;
+    double seatBeltFR = 0;
+    double seatBeltRL = 0;
+    double seatBeltRC = 0;
+    double seatBeltRR = 0;
+    double userPresent = -1;
+    static constexpr size_t CABIN_OFFSET = BATTERY_OFFSET + 6;
+    static constexpr size_t FIELD_COUNT = CABIN_OFFSET + 16;
 
     void toArray(double* out) const {
         // Party bus
@@ -216,5 +234,22 @@ struct CarState {
         out[BATTERY_OFFSET + 3] = lvVoltage;
         out[BATTERY_OFFSET + 4] = lvPower;
         out[BATTERY_OFFSET + 5] = wheelTorque;
+
+        out[CABIN_OFFSET + 0] = cabinTemp;
+        out[CABIN_OFFSET + 1] = outsideTemp;
+        out[CABIN_OFFSET + 2] = cabinHumidity;
+        out[CABIN_OFFSET + 3] = mirrorFoldedL;
+        out[CABIN_OFFSET + 4] = mirrorFoldedR;
+        out[CABIN_OFFSET + 5] = seatHeatFL;
+        out[CABIN_OFFSET + 6] = seatHeatFR;
+        out[CABIN_OFFSET + 7] = seatHeatRL;
+        out[CABIN_OFFSET + 8] = seatHeatRC;
+        out[CABIN_OFFSET + 9] = seatHeatRR;
+        out[CABIN_OFFSET + 10] = seatBeltFL;
+        out[CABIN_OFFSET + 11] = seatBeltFR;
+        out[CABIN_OFFSET + 12] = seatBeltRL;
+        out[CABIN_OFFSET + 13] = seatBeltRC;
+        out[CABIN_OFFSET + 14] = seatBeltRR;
+        out[CABIN_OFFSET + 15] = userPresent;
     }
 };

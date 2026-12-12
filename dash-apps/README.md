@@ -54,6 +54,8 @@ What a dash app receives: the [CarState](#carstate) fields plus these phone and 
 | `renderQuality` | 1–3 | hint for expensive effects |
 | `dataSourceType` | string | `"dashkit"`, `"websocket"`, `"demo"` |
 | `speedCameraDistance` | meters | -1 = none nearby. **Android only** |
+| `speedLimitSignType` | 0–2 | speed limit sign style for the phone's country: 1 US, 2 Canada, 0 elsewhere (round sign). Web apps only |
+| `localSeconds` | seconds | since midnight on the phone's clock and time zone, -1 until known. Web apps only |
 
 ## CarState
 
@@ -89,7 +91,13 @@ Values not received yet are `0` / `false`. For speed limit, stop line and energy
 | `stopLineDist` | meters | distance to the stop line |
 | `changingLane` | bool | lane change in progress |
 | `madsActive`, `experimentalMode` | bool | openpilot states. DashKit doesn't set them; they are `false` unless a WebSocket server or the demo sends them |
-| `selfdriveActive` | bool | openpilot engaged, same as above. **iOS only** for web apps |
+| `selfdriveActive` | bool | openpilot engaged, same as above |
+| `autosteerActive` | bool | Tesla Autosteer is steering; `adasOn` is also true for cruise alone. **DashKit only** |
+| `trafficControlType` | number | what the stop line belongs to: 0 none, 2 stop sign, 3 traffic light, 14 all-way stop. **DashKit only** |
+| `leadDist` | meters | closest car ahead in our lane, 0 = none. **DashKit only** |
+| `leadRelSpeed` | m/s | its speed relative to ours, negative = closing in. **DashKit only** |
+| `leadLeftDist`, `leadRightDist` | meters | closest car ahead in the lane to the left / right, 0 = none. **DashKit only** |
+| `accelLong`, `accelLat` | m/s² | longitudinal and lateral acceleration. **DashKit only** |
 
 **Battery**
 

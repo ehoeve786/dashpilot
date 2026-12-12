@@ -113,6 +113,14 @@ typedef struct {
     double seatBeltRC;
     double seatBeltRR;
     double userPresent;
+    double leadDist;
+    double leadRelSpeed;
+    double leadLeftDist;
+    double leadRightDist;
+    double trafficControlType;
+    double accelLong;
+    double accelLat;
+    double autosteerActive;
 } BridgeCarState;
 
 // Vehicle decoder

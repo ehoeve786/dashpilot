@@ -99,6 +99,14 @@ fun DashState.dashValues(systemDarkMode: Boolean? = null): Map<String, Any> {
         "hvacAcMode" to c.hvacAcMode,
         "hvacRecirc" to c.hvacRecirc,
         "hvacKeepClimateOn" to c.hvacKeepClimateOn,
+        "leadDist" to c.leadDist,
+        "leadRelSpeed" to c.leadRelSpeed,
+        "leadLeftDist" to c.leadLeftDist,
+        "leadRightDist" to c.leadRightDist,
+        "trafficControlType" to c.trafficControlType,
+        "accelLong" to c.accelLong,
+        "accelLat" to c.accelLat,
+        "autosteerActive" to c.autosteerActive,
         // Rive numbers are 32-bit floats, too coarse for epoch milliseconds.
         "currentTime" to secondsSinceLocalMidnight(currentTime),
         "phoneBattery" to phoneBattery.toFloat(),
@@ -119,5 +127,5 @@ fun DashState.dashValues(systemDarkMode: Boolean? = null): Map<String, Any> {
     return values
 }
 
-private fun secondsSinceLocalMidnight(epochMillis: Long): Float =
+internal fun secondsSinceLocalMidnight(epochMillis: Long): Float =
     Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalTime().toSecondOfDay().toFloat()

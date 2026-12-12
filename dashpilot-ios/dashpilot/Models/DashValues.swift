@@ -104,6 +104,14 @@ extension DashState {
             ("hvacAcMode", .number(c.hvacAcMode)),
             ("hvacRecirc", .number(c.hvacRecirc)),
             ("hvacKeepClimateOn", .number(c.hvacKeepClimateOn)),
+            ("leadDist", .number(c.leadDist)),
+            ("leadRelSpeed", .number(c.leadRelSpeed)),
+            ("leadLeftDist", .number(c.leadLeftDist)),
+            ("leadRightDist", .number(c.leadRightDist)),
+            ("trafficControlType", .number(c.trafficControlType)),
+            ("accelLong", .number(c.accelLong)),
+            ("accelLat", .number(c.accelLat)),
+            ("autosteerActive", .bool(c.autosteerActive)),
             // Rive numbers are 32-bit floats, too coarse for epoch milliseconds.
             ("currentTime", .number(Self.secondsSinceLocalMidnight(currentTime))),
             ("phoneBattery", .number(Float(phoneBattery))),
@@ -123,7 +131,7 @@ extension DashState {
         return values
     }
 
-    private static func secondsSinceLocalMidnight(_ epochMillis: Int64) -> Float {
+    static func secondsSinceLocalMidnight(_ epochMillis: Int64) -> Float {
         let date = Date(timeIntervalSince1970: Double(epochMillis) / 1000)
         return Float(date.timeIntervalSince(Calendar.current.startOfDay(for: date)))
     }

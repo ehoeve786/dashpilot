@@ -134,7 +134,18 @@ struct CarState {
     double seatBeltRR = 0;
     double userPresent = -1;
     static constexpr size_t CABIN_OFFSET = BATTERY_OFFSET + 6;
-    static constexpr size_t FIELD_COUNT = CABIN_OFFSET + 16;
+    // Driving, chassis bus. trafficControlType is DAS_controlType. adasOn is also 1 for TACC alone;
+    // autosteerActive only while Autosteer steers.
+    double leadDist = 0;
+    double leadRelSpeed = 0;
+    double leadLeftDist = 0;
+    double leadRightDist = 0;
+    double trafficControlType = 0;
+    double accelLong = 0;
+    double accelLat = 0;
+    double autosteerActive = 0;
+    static constexpr size_t DRIVING_OFFSET = CABIN_OFFSET + 16;
+    static constexpr size_t FIELD_COUNT = DRIVING_OFFSET + 8;
 
     void toArray(double* out) const {
         // Party bus
@@ -251,5 +262,14 @@ struct CarState {
         out[CABIN_OFFSET + 13] = seatBeltRC;
         out[CABIN_OFFSET + 14] = seatBeltRR;
         out[CABIN_OFFSET + 15] = userPresent;
+
+        out[DRIVING_OFFSET + 0] = leadDist;
+        out[DRIVING_OFFSET + 1] = leadRelSpeed;
+        out[DRIVING_OFFSET + 2] = leadLeftDist;
+        out[DRIVING_OFFSET + 3] = leadRightDist;
+        out[DRIVING_OFFSET + 4] = trafficControlType;
+        out[DRIVING_OFFSET + 5] = accelLong;
+        out[DRIVING_OFFSET + 6] = accelLat;
+        out[DRIVING_OFFSET + 7] = autosteerActive;
     }
 };

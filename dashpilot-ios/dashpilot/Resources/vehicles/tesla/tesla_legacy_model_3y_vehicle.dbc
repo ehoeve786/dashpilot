@@ -43,49 +43,58 @@ BO_ 1029 VIN_info: 8 VEH
  SG_ VIN_A405 m16 : 8|56@1+ (1,0) [0|7.2057594038E+016] "" X
 
 BO_ 259 VCRIGHT_doorStatus: 8 VEH
- SG_ VCRIGHT_frontHandlePWM: 14|7@1+ (1,0) [0|0] "%" X
- SG_ VCRIGHT_frontHandlePulled: 10|1@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_frontHandlePulledPersist: 30|1@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_frontIntSwitchPressed: 31|1@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_frontLatchStatus: 0|4@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_frontLatchSwitch: 8|1@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_frontRelActuatorSwitch: 12|1@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_mirrorDipped: 63|1@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_mirrorFoldState: 52|3@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_rearHandlePulledPersist: 63|1@1+ (1,0) [0|0] "" X
  SG_ VCRIGHT_mirrorRecallState: 60|3@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_mirrorState: 49|3@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_mirrorTiltXPosition: 33|8@1+ (0.02,0) [0|0] "V" X
- SG_ VCRIGHT_mirrorTiltYPosition: 41|8@1+ (0.02,0) [0|0] "V" X
- SG_ VCRIGHT_rearHandlePWM: 21|7@1+ (1,0) [0|0] "%" X
- SG_ VCRIGHT_rearHandlePulled: 11|1@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_rearIntSwitchPressed: 32|1@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_rearLatchStatus: 4|4@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_rearLatchSwitch: 9|1@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_rearRelActuatorSwitch: 13|1@1+ (1,0) [0|0] "" X
- SG_ VCRIGHT_reservedForBackCompat: 28|2@1+ (1,0) [0|0] "" X
  SG_ VCRIGHT_trunkLatchStatus: 56|4@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_mirrorDipped: 55|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_mirrorFoldState: 52|3@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_mirrorState: 49|3@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_mirrorTiltYPosition: 41|8@1+ (0.02,0) [0|0] "V" X
+ SG_ VCRIGHT_mirrorTiltXPosition: 33|8@1+ (0.02,0) [0|0] "V" X
+ SG_ VCRIGHT_rearIntSwitchPressed: 32|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_frontIntSwitchPressed: 31|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_frontHandlePulledPersist: 30|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_rearIntSwitchFaulted: 29|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_frontIntSwitchFaulted: 28|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_lastDoorReqSourceRear: 25|3@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_lastDoorReqSourceFront: 22|3@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_rearLatchStatus: 18|4@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_frontLatchStatus: 14|4@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_rearRelActuatorSwitch: 13|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_frontRelActuatorSwitch: 12|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_rearHandlePulled: 11|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_frontHandlePulled: 10|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_rearLatchSwitch: 9|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_frontLatchSwitch: 8|1@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_doorClosureStatusRear: 4|4@1+ (1,0) [0|0] "" X
+ SG_ VCRIGHT_doorClosureStatusFront: 0|4@1+ (1,0) [0|0] "" X
 
 BO_ 258 VCLEFT_doorStatus: 8 VEH
- SG_ VCLEFT_frontHandlePWM: 16|7@1+ (1,0) [0|0] "%" X
- SG_ VCLEFT_frontHandlePulled: 10|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_mirrorDipped: 63|1@1+ (1,0) [0|0] "" X
  SG_ VCLEFT_frontHandlePulledPersist: 62|1@1+ (1,0) [0|0] "" X
- SG_ VCLEFT_frontIntSwitchPressed: 31|1@1+ (1,0) [0|0] "" X
- SG_ VCLEFT_frontLatchStatus: 0|4@1+ (1,0) [0|0] "" X
- SG_ VCLEFT_frontLatchSwitch: 8|1@1+ (1,0) [0|0] "" X
- SG_ VCLEFT_frontRelActuatorSwitch: 12|1@1+ (1,0) [0|0] "" X
- SG_ VCLEFT_mirrorDipped: 61|1@1+ (1,0) [0|0] "" X
- SG_ VCLEFT_mirrorFoldState: 52|3@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_rearHandlePulledPersist: 61|1@1+ (1,0) [0|0] "" X
  SG_ VCLEFT_mirrorHeatState: 58|3@1+ (1,0) [0|0] "" X
  SG_ VCLEFT_mirrorRecallState: 55|3@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_mirrorFoldState: 52|3@1+ (1,0) [0|0] "" X
  SG_ VCLEFT_mirrorState: 49|3@1+ (1,0) [0|0] "" X
- SG_ VCLEFT_mirrorTiltXPosition: 33|8@1+ (0.02,0) [0|0] "V" X
  SG_ VCLEFT_mirrorTiltYPosition: 41|8@1+ (0.02,0) [0|0] "V" X
- SG_ VCLEFT_rearHandlePWM: 24|7@1+ (1,0) [0|0] "%" X
- SG_ VCLEFT_rearHandlePulled: 11|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_mirrorTiltXPosition: 33|8@1+ (0.02,0) [0|0] "V" X
  SG_ VCLEFT_rearIntSwitchPressed: 32|1@1+ (1,0) [0|0] "" X
- SG_ VCLEFT_rearLatchStatus: 4|4@1+ (1,0) [0|0] "" X
- SG_ VCLEFT_rearLatchSwitch: 9|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_frontIntSwitchPressed: 31|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_rearIntSwitchFaulted: 29|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_frontIntSwitchFaulted: 28|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_lastDoorReqSourceRear: 25|3@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_lastDoorReqSourceFront: 22|3@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_rearLatchStatus: 18|4@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_frontLatchStatus: 14|4@1+ (1,0) [0|0] "" X
  SG_ VCLEFT_rearRelActuatorSwitch: 13|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_frontRelActuatorSwitch: 12|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_rearHandlePulled: 11|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_frontHandlePulled: 10|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_rearLatchSwitch: 9|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_frontLatchSwitch: 8|1@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_doorClosureStatusRear: 4|4@1+ (1,0) [0|0] "" X
+ SG_ VCLEFT_doorClosureStatusFront: 0|4@1+ (1,0) [0|0] "" X
 
 BO_ 264 DI_torque: 8 VEH
  SG_ DI_slavePedalPos : 56|8@1+ (0.4,0) [0|100] "%"  X
@@ -1717,7 +1726,7 @@ BO_ 691 VCRIGHT_logging1Hz: 8 VEH
  SG_ VCRIGHT_hvacSetTempActualRight m3 : 16|8@1+ (0.1,15) [15|38] "C"  X
  SG_ VCRIGHT_tempIncarCabinDeep m0 : 16|8@1+ (0.5,-40) [-40|85] "C"  X
  SG_ VCRIGHT_wattsHeaterLeftTotal m2 : 16|10@1+ (5,0) [0|4000] "W"  X
- SG_ VCRIGHT_cabinTempFanCurrent m9 : 15|6@1- (0.001,0) [-0.032|0.05] "A"  X
+ SG_ VCRIGHT_cabinTempFanCurrent m9 : 15|6@1- (0.001,0) [-0.032|0.031] "A"  X
  SG_ VCRIGHT_cabinTempFanOutput m9 : 14|1@1+ (1,0) [0|1] ""  X
  SG_ VCRIGHT_tempDuctModeledRight m10 : 13|9@1+ (0.3,-40) [-40|105] "C"  X
  SG_ VCRIGHT_ptcHeaterReqAirpathBlock m5 : 12|1@1+ (1,0) [0|1] ""  X
@@ -1735,9 +1744,9 @@ BO_ 691 VCRIGHT_logging1Hz: 8 VEH
  SG_ VCRIGHT_ptcHeaterHvacActNotReady m5 : 7|1@1+ (1,0) [0|1] ""  X
  SG_ VCRIGHT_ptcHeaterNoAirflow m5 : 6|1@1+ (1,0) [0|1] ""  X
  SG_ VCRIGHT_ptcHeaterTempDuctFault m5 : 5|1@1+ (1,0) [0|1] ""  X
- SG_ VCRIGHT_filterLifeBlowerTorque m9 : 5|9@1+ (0.006,-1.5) [-1.5|4.632] "Nm"  X
- SG_ VCRIGHT_pcbaTemperature m2 : 5|10@1+ (0.125,-40) [-40|150] "C"  X
- SG_ VCRIGHT_tempDuctModeledLeft m10 : 5|8@1+ (0.3,-40) [-40|105] "C"  X
+ SG_ VCRIGHT_filterLifeBlowerTorque m9 : 5|9@1+ (0.006,-1.5) [-1.5|1.566] "Nm"  X
+ SG_ VCRIGHT_pcbaTemperature m2 : 5|10@1+ (0.125,-40) [-40|87.875] "C"  X
+ SG_ VCRIGHT_tempDuctModeledLeft m10 : 5|8@1+ (0.3,-40) [-40|36.5] "C"  X
  SG_ VCRIGHT_logging1HzIndex M : 0|5@1+ (1,0) [0|16] ""  X
 
 BO_ 692 PCS_dcdcRailStatus: 6 Vector__XXX
@@ -6878,7 +6887,6 @@ VAL_ 691 VCRIGHT_tempDuctModeledRight 511 "SNA" ;
 VAL_ 691 VCRIGHT_cabinTempGlassRoof 255 "SNA" ;
 VAL_ 691 VCRIGHT_convectionTargetLeft 255 "SNA" ;
 VAL_ 691 VCRIGHT_tempIncarCabinProbe 255 "SNA" ;
-VAL_ 691 VCRIGHT_tempDuctModeledLeft 255 "SNA" ;
 VAL_ 691 VCRIGHT_logging1HzIndex 0 "HVAC_TEMP_SENSORS_AND_ESTIMATES_1" 1 "HVAC_TEMP_SENSORS_AND_ESTIMATES_2" 2 "HVAC_HUMIDITY_HEATER" 3 "HVAC_STATUS_AIRFLOW" 4 "HVAC_COMFORT_SOLAR" 5 "HEATER_AND_DUCT_TARGETS" 6 "HVAC_ACTUATOR_VOLTAGES" 7 "HVAC_ACTUATOR_ENDSTOP" 8 "HVAC_ACTUATOR_ZEROSTOP" 9 "HVAC_MISCELLANEOUS_1" 10 "HVAC_MISCELLANEOUS_2" 11 "END" ;
 VAL_ 694 DI_vehicleHoldTelltaleOn 0 "OFF" 1 "ON" ;
 VAL_ 694 DI_btcStateUI 0 "OFF" 1 "ON" ;
@@ -7531,5 +7539,27 @@ VAL_ 537 VCSEC_TPMSBatVoltage3 255 "SNA" ;
 VAL_ 994 VCLEFT_dynamicBrakeLightStatus 3 "SNA" ;
 VAL_ 737 VCFRONT_hvacPerfTestCommand 3 "SNA" ;
 VAL_ 691 VCRIGHT_cabinTempFanCurrent -32 "SNA" ;
+VAL_ 258 VCLEFT_mirrorHeatState 0 "SNA" 1 "ON" 2 "OFF" 3 "OFF_UNAVAILABLE" 4 "FAULT" ;
+VAL_ 258 VCLEFT_mirrorRecallState 0 "INIT" 1 "RECALLING_AXIS_1" 2 "RECALLING_AXIS_2" 3 "RECALLING_COMPLETE" 4 "RECALLING_FAILED" 5 "RECALLING_STOPPED" ;
+VAL_ 258 VCLEFT_mirrorFoldState 0 "UNKNOWN" 1 "FOLDED" 2 "UNFOLDED" 3 "FOLDING" 4 "UNFOLDING" ;
+VAL_ 258 VCLEFT_mirrorState 0 "IDLE" 1 "TILT_X" 2 "TILT_Y" 3 "FOLD_UNFOLD" 4 "RECALL" ;
+VAL_ 258 VCLEFT_rearLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
+VAL_ 258 VCLEFT_frontLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
+VAL_ 258 VCLEFT_doorClosureStatusRear 0 "UNKNOWN" 1 "OPENED" 2 "CLOSED" ;
+VAL_ 258 VCLEFT_doorClosureStatusFront 0 "UNKNOWN" 1 "OPENED" 2 "CLOSED" ;
+VAL_ 259 VCRIGHT_mirrorRecallState 0 "INIT" 1 "RECALLING_AXIS_1" 2 "RECALLING_AXIS_2" 3 "RECALLING_COMPLETE" 4 "RECALLING_FAILED" 5 "RECALLING_STOPPED" ;
+VAL_ 259 VCRIGHT_trunkLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
+VAL_ 259 VCRIGHT_mirrorFoldState 0 "UNKNOWN" 1 "FOLDED" 2 "UNFOLDED" 3 "FOLDING" 4 "UNFOLDING" ;
+VAL_ 259 VCRIGHT_mirrorState 0 "IDLE" 1 "TILT_X" 2 "TILT_Y" 3 "FOLD_UNFOLD" 4 "RECALL" ;
+VAL_ 259 VCRIGHT_rearLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
+VAL_ 259 VCRIGHT_frontLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
+VAL_ 259 VCRIGHT_doorClosureStatusRear 0 "UNKNOWN" 1 "OPENED" 2 "CLOSED" ;
+VAL_ 259 VCRIGHT_doorClosureStatusFront 0 "UNKNOWN" 1 "OPENED" 2 "CLOSED" ;
 CM_ SG_ 737 VCFRONT_tempCompTargetVoltage "Observed raw 0..1016 (bits 3-5 always 0, bits 8-12 uniform 0..31); layout likely differs from 3|10. Bounds widened to full 10-bit scale, layout unverified.";
 CM_ SG_ 691 VCRIGHT_logging1HzIndex "Mux pages 12-16 are sent but have no signals defined here.";
+CM_ SG_ 258 VCLEFT_mirrorDipped "Bit 63, checked on the recordings: set in 77-79% of reverse frames, bit 61 never.";
+CM_ SG_ 259 VCRIGHT_mirrorDipped "Bit 55, checked on the recordings: set in 77-79% of reverse frames, bit 63 never.";
+CM_ SG_ 258 VCLEFT_frontLatchStatus "Latch state at 14|4 (rear 18|4) shows OPENING while a door opens; bits 0-7 only carry 0/1/2 (doorClosureStatus). HandlePWM is not in this frame.";
+CM_ SG_ 259 VCRIGHT_frontLatchStatus "Latch state at 14|4 (rear 18|4) shows OPENING while a door opens; bits 0-7 only carry 0/1/2 (doorClosureStatus). HandlePWM is not in this frame.";
+CM_ SG_ 737 VCFRONT_AS8510Voltage "Layout unverified: bits 28-31 are always 0 on page 5 and no candidate field tracks the 12V battery voltage on the recordings.";
+CM_ SG_ 691 VCRIGHT_tempDuctModeledLeft "Page-10 layout unverified: bits 5-8 are always 0 and this field barely tracks tempDuctModeledRight (r=0.10). 8 bits at 0.3 C only reach 36.5 C.";

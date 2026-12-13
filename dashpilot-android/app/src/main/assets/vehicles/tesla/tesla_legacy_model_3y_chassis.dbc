@@ -37,7 +37,7 @@ BU_:
 
 
 BO_ 605 DAS_road: 6 XXX
- SG_ DAS_stopLineDist : 16|8@1+ (0.5,0) [0|127.5] "m" XXX
+ SG_ DAS_stopLineDist : 16|8@1+ (1,0) [0|255] "m" XXX
  SG_ DAS_trafficLightColor : 26|3@0+ (1,0) [0|7] "" XXX
 
 BO_ 49 EPAS3P_status: 8 Vector__XXX
@@ -94,8 +94,9 @@ BO_ 257 RCM_inertial1: 8 Vector__XXX
  SG_ RCM_yawRate : 0|16@1- (0.0001,0) [0|0] "" Vector__XXX
 
 BO_ 258 VCLEFT_doorStatus: 8 VEH
+ SG_ VCLEFT_mirrorDipped : 63|1@1+ (1,0) [0|0] ""  X
  SG_ VCLEFT_frontHandlePulledPersist : 62|1@1+ (1,0) [0|0] ""  X
- SG_ VCLEFT_mirrorDipped : 61|1@1+ (1,0) [0|0] ""  X
+ SG_ VCLEFT_rearHandlePulledPersist : 61|1@1+ (1,0) [0|0] ""  X
  SG_ VCLEFT_mirrorHeatState : 58|3@1+ (1,0) [0|0] ""  X
  SG_ VCLEFT_mirrorRecallState : 55|3@1+ (1,0) [0|0] ""  X
  SG_ VCLEFT_mirrorFoldState : 52|3@1+ (1,0) [0|0] ""  X
@@ -104,21 +105,26 @@ BO_ 258 VCLEFT_doorStatus: 8 VEH
  SG_ VCLEFT_mirrorTiltXPosition : 33|8@1+ (0.02,0) [0|0] "V"  X
  SG_ VCLEFT_rearIntSwitchPressed : 32|1@1+ (1,0) [0|0] ""  X
  SG_ VCLEFT_frontIntSwitchPressed : 31|1@1+ (1,0) [0|0] ""  X
- SG_ VCLEFT_rearHandlePWM : 24|7@1+ (1,0) [0|0] "%"  X
- SG_ VCLEFT_frontHandlePWM : 16|7@1+ (1,0) [0|0] "%"  X
+ SG_ VCLEFT_rearIntSwitchFaulted : 29|1@1+ (1,0) [0|0] ""  X
+ SG_ VCLEFT_frontIntSwitchFaulted : 28|1@1+ (1,0) [0|0] ""  X
+ SG_ VCLEFT_lastDoorReqSourceRear : 25|3@1+ (1,0) [0|0] ""  X
+ SG_ VCLEFT_lastDoorReqSourceFront : 22|3@1+ (1,0) [0|0] ""  X
+ SG_ VCLEFT_rearLatchStatus : 18|4@1+ (1,0) [0|0] ""  X
+ SG_ VCLEFT_frontLatchStatus : 14|4@1+ (1,0) [0|0] ""  X
  SG_ VCLEFT_rearRelActuatorSwitch : 13|1@1+ (1,0) [0|0] ""  X
  SG_ VCLEFT_frontRelActuatorSwitch : 12|1@1+ (1,0) [0|0] ""  X
  SG_ VCLEFT_rearHandlePulled : 11|1@1+ (1,0) [0|0] ""  X
  SG_ VCLEFT_frontHandlePulled : 10|1@1+ (1,0) [0|0] ""  X
  SG_ VCLEFT_rearLatchSwitch : 9|1@1+ (1,0) [0|0] ""  X
  SG_ VCLEFT_frontLatchSwitch : 8|1@1+ (1,0) [0|0] ""  X
- SG_ VCLEFT_rearLatchStatus : 4|4@1+ (1,0) [0|0] ""  X
- SG_ VCLEFT_frontLatchStatus : 0|4@1+ (1,0) [0|0] ""  X
+ SG_ VCLEFT_doorClosureStatusRear : 4|4@1+ (1,0) [0|0] ""  X
+ SG_ VCLEFT_doorClosureStatusFront : 0|4@1+ (1,0) [0|0] ""  X
 
 BO_ 259 VCRIGHT_doorStatus: 8 VEH
- SG_ VCRIGHT_mirrorDipped : 63|1@1+ (1,0) [0|0] ""  X
+ SG_ VCRIGHT_rearHandlePulledPersist : 63|1@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_mirrorRecallState : 60|3@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_trunkLatchStatus : 56|4@1+ (1,0) [0|0] ""  X
+ SG_ VCRIGHT_mirrorDipped : 55|1@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_mirrorFoldState : 52|3@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_mirrorState : 49|3@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_mirrorTiltYPosition : 41|8@1+ (0.02,0) [0|0] "V"  X
@@ -126,17 +132,20 @@ BO_ 259 VCRIGHT_doorStatus: 8 VEH
  SG_ VCRIGHT_rearIntSwitchPressed : 32|1@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_frontIntSwitchPressed : 31|1@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_frontHandlePulledPersist : 30|1@1+ (1,0) [0|0] ""  X
- SG_ VCRIGHT_reservedForBackCompat : 28|2@1+ (1,0) [0|0] ""  X
- SG_ VCRIGHT_rearHandlePWM : 21|7@1+ (1,0) [0|0] "%"  X
- SG_ VCRIGHT_frontHandlePWM : 14|7@1+ (1,0) [0|0] "%"  X
+ SG_ VCRIGHT_rearIntSwitchFaulted : 29|1@1+ (1,0) [0|0] ""  X
+ SG_ VCRIGHT_frontIntSwitchFaulted : 28|1@1+ (1,0) [0|0] ""  X
+ SG_ VCRIGHT_lastDoorReqSourceRear : 25|3@1+ (1,0) [0|0] ""  X
+ SG_ VCRIGHT_lastDoorReqSourceFront : 22|3@1+ (1,0) [0|0] ""  X
+ SG_ VCRIGHT_rearLatchStatus : 18|4@1+ (1,0) [0|0] ""  X
+ SG_ VCRIGHT_frontLatchStatus : 14|4@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_rearRelActuatorSwitch : 13|1@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_frontRelActuatorSwitch : 12|1@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_rearHandlePulled : 11|1@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_frontHandlePulled : 10|1@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_rearLatchSwitch : 9|1@1+ (1,0) [0|0] ""  X
  SG_ VCRIGHT_frontLatchSwitch : 8|1@1+ (1,0) [0|0] ""  X
- SG_ VCRIGHT_rearLatchStatus : 4|4@1+ (1,0) [0|0] ""  X
- SG_ VCRIGHT_frontLatchStatus : 0|4@1+ (1,0) [0|0] ""  X
+ SG_ VCRIGHT_doorClosureStatusRear : 4|4@1+ (1,0) [0|0] ""  X
+ SG_ VCRIGHT_doorClosureStatusFront : 0|4@1+ (1,0) [0|0] ""  X
 
 BO_ 264 DIR_torque: 8 Vector__XXX
  SG_ DIR_gear : 59|3@1+ (1,0) [0|0] "" Vector__XXX
@@ -3060,18 +3069,6 @@ VAL_ 257 RCM_rollRateQF 0 "INIT" 1 "VALID" 2 "TEMP_INVALID" 3 "FAULTED" ;
 VAL_ 257 RCM_rollRate 4294950912 "SNA" ;
 VAL_ 257 RCM_pitchRate 4294950912 "SNA" ;
 VAL_ 257 RCM_yawRate 4294934528 "SNA" ;
-VAL_ 258 VCLEFT_mirrorHeatState 0 "SNA" 1 "ON" 2 "OFF" 3 "OFF_UNAVAILABLE" 4 "FAULT" ;
-VAL_ 258 VCLEFT_mirrorRecallState 0 "INIT" 1 "RECALLING_AXIS_1" 2 "RECALLING_AXIS_2" 3 "RECALLING_COMPLETE" 4 "RECALLING_FAILED" 5 "RECALLING_STOPPED" ;
-VAL_ 258 VCLEFT_mirrorFoldState 0 "UNKNOWN" 1 "FOLDED" 2 "UNFOLDED" 3 "FOLDING" 4 "UNFOLDING" ;
-VAL_ 258 VCLEFT_mirrorState 0 "IDLE" 1 "TILT_X" 2 "TILT_Y" 3 "FOLD_UNFOLD" 4 "RECALL" ;
-VAL_ 258 VCLEFT_rearLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
-VAL_ 258 VCLEFT_frontLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
-VAL_ 259 VCRIGHT_mirrorRecallState 0 "INIT" 1 "RECALLING_AXIS_1" 2 "RECALLING_AXIS_2" 3 "RECALLING_COMPLETE" 4 "RECALLING_FAILED" 5 "RECALLING_STOPPED" ;
-VAL_ 259 VCRIGHT_trunkLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
-VAL_ 259 VCRIGHT_mirrorFoldState 0 "UNKNOWN" 1 "FOLDED" 2 "UNFOLDED" 3 "FOLDING" 4 "UNFOLDING" ;
-VAL_ 259 VCRIGHT_mirrorState 0 "IDLE" 1 "TILT_X" 2 "TILT_Y" 3 "FOLD_UNFOLD" 4 "RECALL" ;
-VAL_ 259 VCRIGHT_rearLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
-VAL_ 259 VCRIGHT_frontLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
 VAL_ 264 DIR_gear 0 "INVALID" 1 "P" 2 "R" 3 "N" 4 "D" 7 "SNA" ;
 VAL_ 264 DIR_axlePowerCalcQF 0 "INVALID" 1 "VALID" ;
 VAL_ 264 DIR_axleTorqueQF 0 "INVALID" 1 "VALID" 2 "FAULTED" ;
@@ -3649,5 +3646,27 @@ VAL_ 1497 DAS_closestInLaneTargetDx 0 "NO_TARGET" ;
 VAL_ 1497 DAS_radarTarget5_dx 0 "NO_TARGET" ;
 VAL_ 1497 DAS_carLogMultiplexer 0 "FEATURE_STATE" 1 "RADAR" 2 "FCM" 3 "PROFILER" ;
 VAL_ 737 VCFRONT_hvacPerfTestCommand 3 "SNA" ;
+VAL_ 258 VCLEFT_mirrorHeatState 0 "SNA" 1 "ON" 2 "OFF" 3 "OFF_UNAVAILABLE" 4 "FAULT" ;
+VAL_ 258 VCLEFT_mirrorRecallState 0 "INIT" 1 "RECALLING_AXIS_1" 2 "RECALLING_AXIS_2" 3 "RECALLING_COMPLETE" 4 "RECALLING_FAILED" 5 "RECALLING_STOPPED" ;
+VAL_ 258 VCLEFT_mirrorFoldState 0 "UNKNOWN" 1 "FOLDED" 2 "UNFOLDED" 3 "FOLDING" 4 "UNFOLDING" ;
+VAL_ 258 VCLEFT_mirrorState 0 "IDLE" 1 "TILT_X" 2 "TILT_Y" 3 "FOLD_UNFOLD" 4 "RECALL" ;
+VAL_ 258 VCLEFT_rearLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
+VAL_ 258 VCLEFT_frontLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
+VAL_ 258 VCLEFT_doorClosureStatusRear 0 "UNKNOWN" 1 "OPENED" 2 "CLOSED" ;
+VAL_ 258 VCLEFT_doorClosureStatusFront 0 "UNKNOWN" 1 "OPENED" 2 "CLOSED" ;
+VAL_ 259 VCRIGHT_mirrorRecallState 0 "INIT" 1 "RECALLING_AXIS_1" 2 "RECALLING_AXIS_2" 3 "RECALLING_COMPLETE" 4 "RECALLING_FAILED" 5 "RECALLING_STOPPED" ;
+VAL_ 259 VCRIGHT_trunkLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
+VAL_ 259 VCRIGHT_mirrorFoldState 0 "UNKNOWN" 1 "FOLDED" 2 "UNFOLDED" 3 "FOLDING" 4 "UNFOLDING" ;
+VAL_ 259 VCRIGHT_mirrorState 0 "IDLE" 1 "TILT_X" 2 "TILT_Y" 3 "FOLD_UNFOLD" 4 "RECALL" ;
+VAL_ 259 VCRIGHT_rearLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
+VAL_ 259 VCRIGHT_frontLatchStatus 0 "SNA" 1 "OPENED" 2 "CLOSED" 3 "CLOSING" 4 "OPENING" 5 "AJAR" 6 "TIMEOUT" 7 "DEFAULT" 8 "FAULT" ;
+VAL_ 259 VCRIGHT_doorClosureStatusRear 0 "UNKNOWN" 1 "OPENED" 2 "CLOSED" ;
+VAL_ 259 VCRIGHT_doorClosureStatusFront 0 "UNKNOWN" 1 "OPENED" 2 "CLOSED" ;
 CM_ BO_ 552 "On the chassis bus 0x228 is a 2-byte frame unrelated to the 8-byte EPBR_internalStatus seen on the vehicle bus; layout unknown, signals removed.";
 CM_ SG_ 737 VCFRONT_tempCompTargetVoltage "Observed raw 0..1016 (bits 3-5 always 0, bits 8-12 uniform 0..31); layout likely differs from 3|10. Bounds widened to full 10-bit scale, layout unverified.";
+CM_ SG_ 258 VCLEFT_mirrorDipped "Bit 63, checked on the recordings: set in 77-79% of reverse frames, bit 61 never.";
+CM_ SG_ 259 VCRIGHT_mirrorDipped "Bit 55, checked on the recordings: set in 77-79% of reverse frames, bit 63 never.";
+CM_ SG_ 258 VCLEFT_frontLatchStatus "Latch state at 14|4 (rear 18|4) shows OPENING while a door opens; bits 0-7 only carry 0/1/2 (doorClosureStatus). HandlePWM is not in this frame.";
+CM_ SG_ 259 VCRIGHT_frontLatchStatus "Latch state at 14|4 (rear 18|4) shows OPENING while a door opens; bits 0-7 only carry 0/1/2 (doorClosureStatus). HandlePWM is not in this frame.";
+CM_ SG_ 737 VCFRONT_AS8510Voltage "Layout unverified: bits 28-31 are always 0 on page 5 and no candidate field tracks the 12V battery voltage on the recordings.";
+CM_ SG_ 605 DAS_stopLineDist "1 m per bit: over 225 approaches on the recordings the car covered 0.94 m per raw step (middle half 0.80-1.00).";

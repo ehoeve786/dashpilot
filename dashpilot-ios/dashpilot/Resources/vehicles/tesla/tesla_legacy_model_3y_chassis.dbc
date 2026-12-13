@@ -516,7 +516,7 @@ BO_ 583 DAS_autopilotDebug: 8 Vector__XXX
  SG_ DAS_arbiterBehavior : 2|3@1+ (1,0) [0|0] "" Vector__XXX
  SG_ DAS_roadEstimator : 0|2@1+ (1,0) [0|0] "" Vector__XXX
 
-BO_ 585 SCCM_leftStalk: 3 VEH
+BO_ 585 SCCM_leftStalk: 4 VEH
  SG_ SCCM_leftStalkReserved1 : 20|4@1+ (1,0) [0|0] ""  X
  SG_ SCCM_turnIndicatorStalkStatus : 16|4@1+ (1,0) [0|0] ""  X
  SG_ SCCM_washWipeButtonStatus : 14|2@1+ (1,0) [0|0] ""  X
@@ -1646,7 +1646,7 @@ BO_ 943 OCS1P_debugSeatbackSelfCNTComp: 8 Vector__XXX
  SG_ OCS1P_seatbackSelfCNTCap : 16|16@1+ (0.005,0) [0|0] "" Vector__XXX
  SG_ OCS1P_seatbackSelfCNTFreqComp : 0|16@1+ (1,0) [0|0] "" Vector__XXX
 
-BO_ 947 UI_vehicleControl2: 2 VEH
+BO_ 947 UI_vehicleControl2: 8 VEH
  SG_ UI_efuseMXResistanceEstArmed : 30|1@1+ (1,0) [0|1] ""  X
  SG_ UI_autoRollWindowsOnLockEnable : 29|1@1+ (1,0) [0|1] ""  X
  SG_ UI_shorted12VCellTestMode : 27|2@1+ (1,0) [0|2] ""  X
@@ -3326,7 +3326,7 @@ VAL_ 777 DAS_leadVeh2Type 0 "UNKNOWN" 1 "TRUCK" 2 "CAR" 3 "MOTORCYCLE" 4 "BICYCL
 VAL_ 777 DAS_leftVeh2Type 0 "UNKNOWN" 1 "TRUCK" 2 "CAR" 3 "MOTORCYCLE" 4 "BICYCLE" 5 "PEDESTRIAN" ;
 VAL_ 777 DAS_rightVeh2Type 0 "UNKNOWN" 1 "TRUCK" 2 "CAR" 3 "MOTORCYCLE" 4 "BICYCLE" 5 "PEDESTRIAN" ;
 VAL_ 777 DAS_leftVeh2Heading 255 "SNA" ;
-VAL_ 777 DAS_roadSignOrientation 0 "UNKNOWN" 1 "VERTICAL_3_LIGHT" 2 "HORIZONTAL_3_LIGHT" ;
+VAL_ 777 DAS_roadSignOrientation 0 "UNKNOWN" 1 "VERTICAL_3_LIGHT" 2 "HORIZONTAL_3_LIGHT" 3 "SNA" ;
 VAL_ 777 DAS_leadVehId 127 "SNA" ;
 VAL_ 777 DAS_leftVehId 127 "SNA" ;
 VAL_ 777 DAS_rightVehId 127 "SNA" ;
@@ -3346,7 +3346,7 @@ VAL_ 777 DAS_rightVehDx 255 "SNA" ;
 VAL_ 777 DAS_cutinVehDx 255 "SNA" ;
 VAL_ 777 DAS_leadVehHeading 255 "SNA" ;
 VAL_ 777 DAS_roadSignId 0 "STOP_SIGN" 1 "TRAFFIC_LIGHT" 255 "SNA" ;
-VAL_ 777 DAS_leadVehType 0 "UNKNOWN" 1 "TRUCK" 2 "CAR" 3 "MOTORCYCLE" 4 "BICYCLE" 5 "PEDESTRIAN" 6 "IPSO" ;
+VAL_ 777 DAS_leadVehType 0 "UNKNOWN" 1 "TRUCK" 2 "CAR" 3 "MOTORCYCLE" 4 "BICYCLE" 5 "PEDESTRIAN" 6 "IPSO" 7 "SNA" ;
 VAL_ 777 DAS_leftVehType 0 "UNKNOWN" 1 "TRUCK" 2 "CAR" 3 "MOTORCYCLE" 4 "BICYCLE" 5 "PEDESTRIAN" ;
 VAL_ 777 DAS_rightVehType 0 "UNKNOWN" 1 "TRUCK" 2 "CAR" 3 "MOTORCYCLE" 4 "BICYCLE" 5 "PEDESTRIAN" ;
 VAL_ 777 DAS_cutinVehType 0 "UNKNOWN" 1 "TRUCK" 2 "CAR" 3 "MOTORCYCLE" 4 "BICYCLE" 5 "PEDESTRIAN" ;

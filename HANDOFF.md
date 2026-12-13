@@ -238,6 +238,11 @@ All six open upstream PRs were rebased onto upstream `main`, reviewed (/simplify
 | dashpilot #297 | `dashkit-control-device` | `6dada48` (was `3c2d5a8`) | which device sends commands (0x4F role); Android role write retried |
 | dashpilot #289 | `fix/android-gatt-write-queue` | `bd80d2e` (was `f7737bb`) | one GATT op at a time; late callbacks after a give-up ignored |
 | dashpilot #306 | `upstream/bluetooth-speedup` | `84a701e` (was `8e12f7b`) | faster connect/reconnect: first attempt goes straight to the bonded DashKit; MTU, cached discovery, then the build id (CADA0401); GATT cache cleared only when the id changed or is missing |
+| dashpilot #310 (open 2026-12-12) | `perf/dash-updates-android` | | dashboards get only what changed, or all of it in one call |
+| dashpilot #315 (open 2026-12-12) | `fix/android-link-notification-status` | | keep the DashKit session running in the background |
+| dashpilot #316 (open 2026-12-12) | `feat/autosteer-reengage` | | Autosteer re-engage in Automations (Android + iOS) |
+
+**Merged upstream 2026-12-12** (their fork branches are already deleted): #307 mapper once per packet, #308 signal lookups without allocations, #309 packets straight into the decoder arrays, #311 speed-camera bind once, #312 WebView pause off screen, #313 Activity out of the connection session, #314 one shared CAN state stream. Upstream `main` = fork `main` = `96ec244` (checked 2026-12-13). No remaining fork branch is in upstream `main`.
 
 Reviewer feedback still to answer: #121/#297 two-phone report (Android dropped after ≈5 min, unclear who controls; the msys reserve and claim ranking address it), #289 retest (done: CI green, daily runs the same queue). Open points on #302: `UI_status2` bus (app reads bus 0; firmware `used_messages.txt` lists bus 1; daily matched real taps on bus 0) and one webhook per connected phone. No PR comments posted.
 

@@ -418,22 +418,7 @@ BO_ 551 OCS1P_debugCushionMutCNT: 8 Vector__XXX
  SG_ OCS1P_cushionMutCNTDuty : 32|16@1+ (1,0) [0|0] "" Vector__XXX
  SG_ OCS1P_cushionMutCNTFreq : 0|32@1+ (1,0) [0|0] "" Vector__XXX
 
-BO_ 552 EPBR_internalStatus: 8 VEH
- SG_ EPBR_internalStatusChecksum : 56|8@1+ (1,0) [0|0] ""  X
- SG_ EPBR_internalStatusCounter : 52|4@1+ (1,0) [0|0] ""  X
- SG_ EPBR_internalCDPRequest : 51|1@1+ (1,0) [0|0] ""  X
- SG_ EPBR_epbmCDPQualified : 49|2@1+ (1,0) [0|0] ""  X
- SG_ EPBR_12VFilt : 37|12@1+ (0.00544368,0) [0|0] "V"  X
- SG_ EPBR_localServiceModeActive : 36|1@1+ (1,0) [0|0] ""  X
- SG_ EPBR_summonFaultReason : 31|5@1+ (1,0) [0|0] ""  X
- SG_ EPBR_esmOperationTrigger : 26|5@1+ (1,0) [0|0] ""  X
- SG_ EPBR_csmFaultReason : 21|5@1+ (1,0) [0|0] ""  X
- SG_ EPBR_esmCaliperRequest : 18|3@1+ (1,0) [0|0] ""  X
- SG_ EPBR_lockoutUnlockCount : 11|7@1+ (1,0) [0|0] ""  X
- SG_ EPBR_disconnected : 10|1@1+ (1,0) [0|0] ""  X
- SG_ EPBR_summonState : 7|3@1+ (1,0) [0|0] ""  X
- SG_ EPBR_unitFaultStatus : 5|2@1+ (1,0) [0|0] ""  X
- SG_ EPBR_unitStatus : 0|5@1+ (1,0) [0|0] ""  X
+BO_ 552 EPBR_internalStatus: 2 VEH
 
 BO_ 553 OCS1P_debugCushionSelfCNT: 8 Vector__XXX
  SG_ OCS1P_cushionSelfCNTFreqMed : 48|16@1+ (10,0) [0|0] "" Vector__XXX
@@ -796,9 +781,9 @@ BO_ 737 VCFRONT_status: 8 VEH
  SG_ VCFRONT_crashDetectedType m0 : 20|2@1+ (1,0) [0|2] ""  X
  SG_ VCFRONT_wiperState m0 : 16|4@1+ (1,0) [0|12] ""  X
  SG_ VCFRONT_vbatMonitorVoltage m5 : 16|12@1+ (0.00544368,0) [0|22.2864] "V"  X
- SG_ VCFRONT_minEvapHeatRejection m3 : 16|8@1+ (10,0) [0|2500] "W"  X
+ SG_ VCFRONT_minEvapHeatRejection m3 : 16|8@1+ (10,0) [0|2530] "W"  X
  SG_ VCFRONT_homelinkV2Response1 m2 : 16|8@1+ (1,0) [0|255] ""  X
- SG_ VCFRONT_batterySMState m1 : 16|4@1+ (1,0) [0|8] ""  X
+ SG_ VCFRONT_batterySMState m1 : 16|4@1+ (1,0) [0|15] ""  X
  SG_ VCFRONT_12VOverchargeCounter m4 : 16|4@1+ (1,0) [0|15] ""  X
  SG_ VCFRONT_IBSFault m4 : 15|1@1+ (1,0) [0|1] ""  X
  SG_ VCFRONT_PCSMia m4 : 14|1@1+ (1,0) [0|1] ""  X
@@ -819,7 +804,7 @@ BO_ 737 VCFRONT_status: 8 VEH
  SG_ VCFRONT_12VARailStable m5 : 5|1@1+ (1,0) [0|1] ""  X
  SG_ VCFRONT_epasWakeLine m1 : 4|1@1+ (1,0) [0|1] ""  X
  SG_ VCFRONT_5VBRailStable m5 : 4|1@1+ (1,0) [0|1] ""  X
- SG_ VCFRONT_tempCompTargetVoltage m4 : 3|10@1+ (0.01,9) [9|16] "V"  X
+ SG_ VCFRONT_tempCompTargetVoltage m4 : 3|10@1+ (0.01,9) [9|19.23] "V"  X
  SG_ VCFRONT_iBoosterWakeLine m1 : 3|1@1+ (1,0) [0|1] ""  X
  SG_ VCFRONT_frunkLatchStatus m0 : 3|4@1+ (1,0) [0|8] ""  X
  SG_ VCFRONT_5VARailStable m5 : 3|1@1+ (1,0) [0|1] ""  X
@@ -3033,7 +3018,9 @@ CM_ BO_ 655 "Alive message: checksum + counter only; no data seen (route 494, 20
 CM_ BO_ 608 "Unknown 10 Hz: bit 0 flag, counter at 52; byte 7 = byte sum + 0x62.";
 CM_ BO_ 337 "Unknown 1 Hz status: only bits 48-49 change.";
 BA_DEF_ BO_  "GenMsgCycleTime" INT 0 65535;
+BA_DEF_ BO_  "GenMsgSendType" ENUM "Cyclic","IfActive";
 BA_DEF_DEF_  "GenMsgCycleTime" 0;
+BA_DEF_DEF_  "GenMsgSendType" "Cyclic";
 BA_ "GenMsgCycleTime" BO_ 258 100;
 BA_ "GenMsgCycleTime" BO_ 259 100;
 BA_ "GenMsgSendType" BO_ 280 0;
@@ -3171,15 +3158,6 @@ VAL_ 549 VCRIGHT_tunerLVState 0 "OFF" 1 "ON" 2 "GOING_DOWN" 3 "FAULT" ;
 VAL_ 549 VCRIGHT_premAudioLVState 0 "OFF" 1 "ON" 2 "GOING_DOWN" 3 "FAULT" ;
 VAL_ 549 VCRIGHT_ocsLVState 0 "OFF" 1 "ON" 2 "GOING_DOWN" 3 "FAULT" ;
 VAL_ 549 VCRIGHT_ptcLVState 0 "OFF" 1 "ON" 2 "GOING_DOWN" 3 "FAULT" ;
-VAL_ 552 EPBR_internalCDPRequest 0 "NOT_REQUESTED" 1 "REQUESTED" ;
-VAL_ 552 EPBR_epbmCDPQualified 0 "IDLE" 1 "VALID" 2 "INVALID" ;
-VAL_ 552 EPBR_summonFaultReason 0 "NONE" 1 "DI_MIA" 2 "DAS_MIA" 3 "ESP_MIA" 4 "EPBM_MIA" 5 "DI_FAULT" 6 "DI_APC_FAULT" 7 "DAS_FAULT" 8 "ESP_FAULT" 9 "VEH_CAN_FAULT" 10 "EAC_NOT_ALLOWED" 11 "EPBM_REQUEST" 12 "SPEED" 13 "EXTERNAL" 14 "PARK_MIA" 15 "PM_MIA" 16 "PM_REQUEST" 17 "OOC" 18 "MISMATCH" 19 "EPB_FAULT" 20 "DI_STATE_INVALID" 21 "PASSIVE_REQUEST" 22 "EPBREMOTE_MIA" 23 "REMOTE_SUMMON_FAULTED" 24 "LOCAL_UNIT_FAULTED" 25 "REMOTE_UNIT_FAULTED" 26 "START_IN_UNAVAILABLE" 27 "INVALID_REMOTE_STATE" 28 "REMOTE_DID_NOT_START" ;
-VAL_ 552 EPBR_esmOperationTrigger 0 "PBUTTON_PRESSED_STOPPED" 1 "PBUTTON_PRESSED_OKTOPARK" 2 "PBUTTON_PRESSED_FAST" 3 "PBUTTON_PRESSED_UNKNOWN" 4 "PBUTTON_RELEASED" 5 "ACTIVE_PARK_REQUEST" 6 "DI_UNPARK" 7 "TOUCHSCREEN" 8 "WINCHMODE_EXIT" 9 "WINCHMODE_ENTER" 10 "WINCHMODE_UNAVAILABLE" 11 "SERVICE" 12 "DIAG_CLOSE" 13 "DIAG_OPEN" 14 "DIAG_EXIT" 15 "USER_CONFIRMED" 16 "USER_CANCEL" 17 "SPEED_STOPPED" 18 "SPEED_OKAYTOPARK" 19 "SPEED_FAST" 20 "TIMEOUT" 21 "SAVESTATE_ON_BOOT" 22 "REAPPLY" 23 "SUMMON_COMPLETE" 24 "FAULT" 25 "SUMMON_FAULT" 26 "DISQUALIFIED" 27 "EPBM_DISQUALIFIED" 28 "ACCELERATION" 29 "SYSTEM_APPLY" 30 "DRIVER_IS_LEAVING" ;
-VAL_ 552 EPBR_csmFaultReason 0 "NONE" 1 "EPBM_DISABLED" 2 "EPBM_FAULTED" 3 "STATE_MISMATCH" 4 "TIMEOUT_CALIBRATE" 5 "APPLY_BLOCKED" 6 "RELEASE_BLOCKED" 7 "TIMEOUT_APPLY_COMPLETE" 8 "TIMEOUT_APPLY_INRUSH" 9 "TIMEOUT_WAIT_FOR_CLAMP" 10 "TIMEOUT_RELEASE_INRUSH" 11 "TIMEOUT_RELEASE_WAIT_FOR_ENDSTOP" 12 "TIMEOUT_RELEASE_COMPLETE" 13 "TIMEOUT_EPBM_CUTOFF" 14 "TIMEOUT_NO_RAMP" 15 "TIMEOUT_EPBM_START" 16 "MOTOR_IDLE_FAULT" 17 "MOTOR_ACTIVE_FAULT" 18 "MOTOR_NOT_READY" 19 "EPBM_MIA" 20 "NVM_MISMATCH" 21 "REMOTE_MIA" ;
-VAL_ 552 EPBR_esmCaliperRequest 0 "INVALID" 1 "NONE" 2 "APPLY" 3 "RELEASE" 4 "ENDSTOP" ;
-VAL_ 552 EPBR_summonState 0 "INIT" 1 "IDLE" 2 "ARMED" 3 "ACTIVE" 4 "COMPLETE" 5 "FAULT" 6 "UNAVAILABLE" ;
-VAL_ 552 EPBR_unitFaultStatus 0 "NOMINAL" 1 "RETRY" 2 "FAULT" 3 "FAULT_IDLE" ;
-VAL_ 552 EPBR_unitStatus 0 "UNKNOWN" 1 "OPEN" 2 "DYNAMIC" 3 "PARK" 4 "START" 5 "SERVICE" 6 "WINCHMODE" 7 "WINCHMODE_RELEASING" 8 "PARKING" 9 "DYNAMIC_APPLYING" 10 "RELEASING" 11 "SERVICE_RELEASING" 12 "PARK_PENDING" 13 "WINCHMODE_PENDING" 14 "SUMMON" 15 "SUMMON_RELEASING" 16 "SUMMON_PARKING" 17 "EXTERNAL_DYNAMIC" 18 "RELEASING_FOR_EXTERNAL_PARK" 19 "EXTERNAL_PARKING" 20 "DYNAMIC_PARKING" 21 "COUNT" ;
 VAL_ 568 UI_nextBranchDist 31 "SNA" ;
 VAL_ 568 UI_countryCode 0 "UNKNOWN" 1023 "SNA" ;
 VAL_ 568 UI_mapSpeedLimitType 1 "REGULAR" 2 "ADVISORY" 3 "DEPENDENT" 4 "BUMPS" 7 "UNKNOWN_SNA" ;
@@ -3670,6 +3648,6 @@ VAL_ 1497 DAS_secondInLaneTargetDx 0 "NO_TARGET" ;
 VAL_ 1497 DAS_closestInLaneTargetDx 0 "NO_TARGET" ;
 VAL_ 1497 DAS_radarTarget5_dx 0 "NO_TARGET" ;
 VAL_ 1497 DAS_carLogMultiplexer 0 "FEATURE_STATE" 1 "RADAR" 2 "FCM" 3 "PROFILER" ;
-
-
-
+VAL_ 737 VCFRONT_hvacPerfTestCommand 3 "SNA" ;
+CM_ BO_ 552 "On the chassis bus 0x228 is a 2-byte frame unrelated to the 8-byte EPBR_internalStatus seen on the vehicle bus; layout unknown, signals removed.";
+CM_ SG_ 737 VCFRONT_tempCompTargetVoltage "Observed raw 0..1016 (bits 3-5 always 0, bits 8-12 uniform 0..31); layout likely differs from 3|10. Bounds widened to full 10-bit scale, layout unverified.";

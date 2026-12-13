@@ -227,8 +227,7 @@ BO_ 297 SCCM_steeringAngleSensor: 8 VEH
  SG_ SCCM_steeringAngleCounter : 8|4@1+ (1,0) [0|0] ""  X
  SG_ SCCM_steeringAngleChecksum : 0|8@1+ (1,0) [0|0] ""  X
 
-BO_ 306 BMS_hvBusStatus: 8 VEH
- SG_ BMS_chgTimeToFull : 48|12@1+ (0.0166667,0) [0|0] "Hours"  X
+BO_ 306 BMS_hvBusStatus: 6 VEH
  SG_ BMS_currentUnfiltered : 32|16@1- (-0.05,822) [0|0] "A"  X
  SG_ BMS_packCurrent : 16|15@1- (-0.1,0) [0|0] "A"  X
  SG_ BMS_packVoltage : 0|16@1+ (0.01,0) [0|0] "V"  X
@@ -428,49 +427,7 @@ BO_ 507 VCLEFT_TLCStatus: 8 Vector__XXX
  SG_ VCLEFT_TLCTemperature m1 : 2|8@1- (1,68) [0|0] "" Vector__XXX
  SG_ VCLEFT_TLCStatusIndex M : 0|2@1+ (1,0) [0|0] "" Vector__XXX
 
-BO_ 513 VCFRONT_loggingAndVitals10Hz: 8 Vector__XXX
- SG_ VCFRONT_frunkSwitchGroupState m1 : 62|2@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_ccrExvState m3 : 59|4@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_recircExvState m2 : 59|4@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_frunkStateDBG m1 : 58|4@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_thermalHvPowerBudget m0 : 57|7@1+ (0.2,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_compSleepRequest m0 : 56|1@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_cclExvState m3 : 55|4@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_compLiqPumpOutState m1 : 55|3@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_evapExvState m2 : 55|4@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_hpReqTransScavenge m1 : 54|1@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_chillerExvState m2 : 51|4@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_hpReqCoolantMode m1 : 51|3@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_lccExvState m3 : 51|4@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_hpBatteryLoadType m1 : 49|2@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_hpCabinLoadType m1 : 47|2@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_pressureRefrigLiquid m0 : 47|9@1+ (0.08,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_hpQuietModeEnabled m1 : 46|1@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_hpBlendType m1 : 44|2@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_ccrExvFlow m2 : 43|8@1+ (0.5,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_ccrExvFlowTarget m3 : 43|8@1+ (0.5,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_hpDominantLoad m1 : 41|3@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_activeLouverOpenPosTarg m0 : 40|7@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_hpLowSideHX m1 : 39|2@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_hpHighSideHX m1 : 37|2@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_solenoidEngaged m1 : 36|1@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_cclExvFlow m2 : 35|8@1+ (0.5,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_cclExvFlowTarget m3 : 35|8@1+ (0.5,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_compFaultSeverity m1 : 34|2@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_coolantValveMode m1 : 32|2@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_exvFlowTarget m0 : 32|8@1+ (0.5,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_lccExvFlow m2 : 27|8@1+ (0.5,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_lccExvFlowTarget m3 : 27|8@1+ (0.5,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_compDemandChiller m1 : 25|7@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_radiatorFanRPMActual m0 : 24|8@1+ (40,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_solenoidEvapState m1 : 23|2@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_exvState m1 : 19|4@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_recircExvFlow m2 : 19|8@1+ (0.5,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_recircExvFlowTarget m3 : 19|8@1+ (0.5,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_pumpPowertrainRPMActual m0 : 16|8@1+ (30,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_compDemandEvap m1 : 12|7@1+ (1,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_evapExvFlow m2 : 11|8@1+ (0.5,0) [0|0] "" Vector__XXX
- SG_ VCFRONT_evapExvFlowTarget m3 : 11|8@1+ (0.5,0) [0|0] "" Vector__XXX
+BO_ 513 VCFRONT_loggingAndVitals10Hz: 2 Vector__XXX
  SG_ VCFRONT_compressorState m1 : 10|2@1+ (1,0) [0|0] "" Vector__XXX
  SG_ VCFRONT_pumpBatteryRPMActual m0 : 8|8@1+ (30,0) [0|0] "" Vector__XXX
  SG_ VCFRONT_chillerExvFlow m2 : 3|8@1+ (0.5,0) [0|0] "" Vector__XXX
@@ -1189,8 +1146,7 @@ BO_ 612 PCS_chgLineStatus: 6 Vector__XXX
  SG_ PCS_chgLineCurrent : 14|9@1+ (0.1,0) [0|0] "" Vector__XXX
  SG_ PCS_chgInputVoltage : 0|14@1+ (0.033,0) [0|0] "" Vector__XXX
 
-BO_ 614 DIR_power: 8 Vector__XXX
- SG_ DIR_drivePowerMax : 48|9@1+ (1,0) [0|0] "" Vector__XXX
+BO_ 614 DIR_power: 7 Vector__XXX
  SG_ DIR_excessHeatCommand : 40|8@1+ (0.08,0) [0|0] "" Vector__XXX
  SG_ DIR_heatPowerActual : 32|8@1+ (0.08,0) [0|0] "" Vector__XXX
  SG_ DIR_heatPowerMax : 24|8@1+ (0.08,0) [0|0] "" Vector__XXX
@@ -1294,8 +1250,7 @@ BO_ 630 DI_authenticityMsg: 8 Vector__XXX
  SG_ DI_salt1 : 8|8@1+ (1,0) [0|0] "" Vector__XXX
  SG_ DI_authenticityCommand : 0|8@1+ (1,0) [0|0] "" Vector__XXX
 
-BO_ 633 DIR_hvStatus: 8 Vector__XXX
- SG_ DIR_gateDriveSupplyState : 56|2@1+ (1,0) [0|0] "" Vector__XXX
+BO_ 633 DIR_hvStatus: 7 Vector__XXX
  SG_ DIR_gateDriveState : 53|3@1+ (1,0) [0|0] "" Vector__XXX
  SG_ DIR_vBusDiag : 52|1@1+ (1,0) [0|0] "" Vector__XXX
  SG_ DIR_fluxState : 48|4@1+ (1,0) [0|0] "" Vector__XXX
@@ -1697,7 +1652,7 @@ BO_ 691 VCRIGHT_logging1Hz: 8 VEH
  SG_ VCRIGHT_cabinTempTopPadAir m9 : 56|8@1+ (0.6,-40) [-40|100] "C"  X
  SG_ VCRIGHT_evapDryingRoutineRuntime m10 : 56|5@1+ (2,0) [0|60] ""  X
  SG_ VCRIGHT_floorAirflowBlocked m3 : 56|1@1+ (1,0) [0|1] ""  X
- SG_ VCRIGHT_hvacIntakeEndStop m7 : 56|8@1+ (0.02,0) [0|5] "V"  X
+ SG_ VCRIGHT_hvacIntakeEndStop m7 : 56|8@1+ (0.02,0) [0|5.1] "V"  X
  SG_ VCRIGHT_hvacIntakeVoltage m6 : 56|8@1+ (0.02,0) [0|5] "V"  X
  SG_ VCRIGHT_hvacIntakeZeroStop m8 : 56|8@1+ (0.02,0) [0|5] "V"  X
  SG_ VCRIGHT_solarLoadOnVehicle m4 : 56|8@1+ (4,0) [0|1020] "W/m2"  X
@@ -1708,31 +1663,31 @@ BO_ 691 VCRIGHT_logging1Hz: 8 VEH
  SG_ VCRIGHT_cabinTempInteriorSunnyL3 m9 : 48|8@1+ (0.6,-40) [-40|100] "C"  X
  SG_ VCRIGHT_cabinTempSideGlassRight m1 : 48|8@1+ (0.5,-40) [-40|80] "C"  X
  SG_ VCRIGHT_hvacAirflowReason m3 : 48|4@1+ (1,0) [0|14] ""  X
- SG_ VCRIGHT_hvacLowerModeEndStop m7 : 48|8@1+ (0.02,0) [0|5] "V"  X
- SG_ VCRIGHT_hvacLowerModeVoltage m6 : 48|8@1+ (0.02,0) [0|5] "V"  X
+ SG_ VCRIGHT_hvacLowerModeEndStop m7 : 48|8@1+ (0.02,0) [0|5.1] "V"  X
+ SG_ VCRIGHT_hvacLowerModeVoltage m6 : 48|8@1+ (0.02,0) [0|5.08] "V"  X
  SG_ VCRIGHT_hvacLowerModeZeroStop m8 : 48|8@1+ (0.02,0) [0|5] "V"  X
- SG_ VCRIGHT_ptcHeaterPwrDemandRight m2 : 48|8@1+ (20,0) [0|5000] "W"  X
+ SG_ VCRIGHT_ptcHeaterPwrDemandRight m2 : 48|8@1+ (20,0) [0|5100] "W"  X
  SG_ VCRIGHT_solarLoadLeftOccupant m4 : 48|7@1+ (2,0) [0|254] "W/m2"  X
  SG_ VCRIGHT_evapCondensationRate m10 : 47|9@1- (0.007,0) [-1|1] "g/s"  X
  SG_ VCRIGHT_cabinTempInteriorL3 m9 : 40|8@1+ (0.5,-40) [-40|80] "C"  X
  SG_ VCRIGHT_cabinTempInteriorSunnyL2 m0 : 40|8@1+ (0.6,-40) [-40|100] "C"  X
  SG_ VCRIGHT_cabinTempSideGlassLeft m1 : 40|8@1+ (0.5,-40) [-40|80] "C"  X
  SG_ VCRIGHT_evapLoadInRecirc m5 : 40|8@1+ (35,0) [0|8000] "W"  X
- SG_ VCRIGHT_evapWaterMass m10 : 40|7@1+ (6,0) [0|380] "Grams"  X
+ SG_ VCRIGHT_evapWaterMass m10 : 40|7@1+ (6,0) [0|732] "Grams"  X
  SG_ VCRIGHT_hvacMassflowTarget m3 : 40|8@1+ (1,0) [0|200] "g/s"  X
- SG_ VCRIGHT_hvacUpperModeEndStop m7 : 40|8@1+ (0.02,0) [0|5] "V"  X
+ SG_ VCRIGHT_hvacUpperModeEndStop m7 : 40|8@1+ (0.02,0) [0|5.1] "V"  X
  SG_ VCRIGHT_hvacUpperModeVoltage m6 : 40|8@1+ (0.02,0) [0|5] "V"  X
  SG_ VCRIGHT_hvacUpperModeZeroStop m8 : 40|8@1+ (0.02,0) [0|5] "V"  X
- SG_ VCRIGHT_ptcHeaterPwrDemandLeft m2 : 40|8@1+ (20,0) [0|5000] "W"  X
+ SG_ VCRIGHT_ptcHeaterPwrDemandLeft m2 : 40|8@1+ (20,0) [0|5100] "W"  X
  SG_ VCRIGHT_solarLoadRightOccupant m4 : 40|7@1+ (2,0) [0|254] "W/m2"  X
- SG_ VCRIGHT_cloudinessProbability m9 : 33|7@1+ (1,0) [0|100] "%"  X
+ SG_ VCRIGHT_cloudinessProbability m9 : 33|7@1+ (1,0) [0|114] "%"  X
  SG_ VCRIGHT_cabinTempInteriorSunny m1 : 32|8@1+ (0.6,-40) [-40|100] "C"  X
  SG_ VCRIGHT_convectionDeliveredRight m4 : 32|8@1+ (2,-254) [-254|256] "W/m2"  X
- SG_ VCRIGHT_evapLoadInFresh m5 : 32|8@1+ (35,0) [0|8000] "W"  X
+ SG_ VCRIGHT_evapLoadInFresh m5 : 32|8@1+ (35,0) [0|8925] "W"  X
  SG_ VCRIGHT_hvacAirFlowModeRow2 m3 : 32|3@1+ (1,0) [0|7] ""  X
  SG_ VCRIGHT_hvacCabOvrheatProtAllowe m9 : 32|1@1+ (1,0) [0|1] ""  X
- SG_ VCRIGHT_hvacRHVaneEndStop m7 : 32|8@1+ (0.02,0) [0|5] "V"  X
- SG_ VCRIGHT_hvacRHVaneVoltage m6 : 32|8@1+ (0.02,0) [0|5] "V"  X
+ SG_ VCRIGHT_hvacRHVaneEndStop m7 : 32|8@1+ (0.02,0) [0|5.1] "V"  X
+ SG_ VCRIGHT_hvacRHVaneVoltage m6 : 32|8@1+ (0.02,0) [0|5.06] "V"  X
  SG_ VCRIGHT_hvacRHVaneZeroStop m8 : 32|8@1+ (0.02,0) [0|5] "V"  X
  SG_ VCRIGHT_tempIncarCabinMid m0 : 32|8@1+ (0.5,-40) [-40|85] "C"  X
  SG_ VCRIGHT_hvacCabinPurgeAllowed m9 : 31|1@1+ (1,0) [0|1] ""  X
@@ -1744,9 +1699,9 @@ BO_ 691 VCRIGHT_logging1Hz: 8 VEH
  SG_ VCRIGHT_cabinTempInterior m1 : 24|8@1+ (0.5,-40) [-40|80] "C"  X
  SG_ VCRIGHT_cabinTempInteriorL2 m0 : 24|8@1+ (0.5,-40) [-40|80] "C"  X
  SG_ VCRIGHT_convectionDeliveredLeft m4 : 24|8@1+ (2,-254) [-254|256] "W/m2"  X
- SG_ VCRIGHT_hvacAutoTransitionReason m3 : 24|5@1+ (1,0) [0|19] ""  X
+ SG_ VCRIGHT_hvacAutoTransitionReason m3 : 24|5@1+ (1,0) [0|21] ""  X
  SG_ VCRIGHT_hvacLHVaneEndStop m7 : 24|8@1+ (0.02,0) [0|5] "V"  X
- SG_ VCRIGHT_hvacLHVaneVoltage m6 : 24|8@1+ (0.02,0) [0|5] "V"  X
+ SG_ VCRIGHT_hvacLHVaneVoltage m6 : 24|8@1+ (0.02,0) [0|5.02] "V"  X
  SG_ VCRIGHT_hvacLHVaneZeroStop m8 : 24|8@1+ (0.02,0) [0|5] "V"  X
  SG_ VCRIGHT_tempHtrSurfaceModeledL m10 : 22|9@1+ (0.3,-40) [-40|105] "C"  X
  SG_ VCRIGHT_solarLoadOnVehFiltered m9 : 21|8@1+ (4,0) [0|1020] "W/m2"  X
@@ -1754,12 +1709,12 @@ BO_ 691 VCRIGHT_logging1Hz: 8 VEH
  SG_ VCRIGHT_convectionTargetRight m4 : 16|8@1+ (2,-254) [-254|256] "W/m2"  X
  SG_ VCRIGHT_hvacQdotFeedforward m5 : 16|16@1+ (1,-32767) [-32767|32767] "W"  X
  SG_ VCRIGHT_hvacRHBleedEndStop m7 : 16|8@1+ (0.02,0) [0|5] "V"  X
- SG_ VCRIGHT_hvacRHBleedVoltage m6 : 16|8@1+ (0.02,0) [0|5] "V"  X
- SG_ VCRIGHT_hvacRHBleedZeroStop m8 : 16|8@1+ (0.02,0) [0|5] "V"  X
- SG_ VCRIGHT_hvacSetTempActualRight m3 : 16|8@1+ (0.1,15) [15|28] "C"  X
+ SG_ VCRIGHT_hvacRHBleedVoltage m6 : 16|8@1+ (0.02,0) [0|5.02] "V"  X
+ SG_ VCRIGHT_hvacRHBleedZeroStop m8 : 16|8@1+ (0.02,0) [0|5.04] "V"  X
+ SG_ VCRIGHT_hvacSetTempActualRight m3 : 16|8@1+ (0.1,15) [15|38] "C"  X
  SG_ VCRIGHT_tempIncarCabinDeep m0 : 16|8@1+ (0.5,-40) [-40|85] "C"  X
  SG_ VCRIGHT_wattsHeaterLeftTotal m2 : 16|10@1+ (5,0) [0|4000] "W"  X
- SG_ VCRIGHT_cabinTempFanCurrent m9 : 15|6@1- (0.001,0) [-0.01|0.05] "A"  X
+ SG_ VCRIGHT_cabinTempFanCurrent m9 : 15|6@1- (0.001,0) [-0.032|0.05] "A"  X
  SG_ VCRIGHT_cabinTempFanOutput m9 : 14|1@1+ (1,0) [0|1] ""  X
  SG_ VCRIGHT_tempDuctModeledRight m10 : 13|9@1+ (0.3,-40) [-40|105] "C"  X
  SG_ VCRIGHT_ptcHeaterReqAirpathBlock m5 : 12|1@1+ (1,0) [0|1] ""  X
@@ -1771,17 +1726,17 @@ BO_ 691 VCRIGHT_logging1Hz: 8 VEH
  SG_ VCRIGHT_hvacLHBleedEndStop m7 : 8|8@1+ (0.02,0) [0|5] "V"  X
  SG_ VCRIGHT_hvacLHBleedVoltage m6 : 8|8@1+ (0.02,0) [0|5] "V"  X
  SG_ VCRIGHT_hvacLHBleedZeroStop m8 : 8|8@1+ (0.02,0) [0|5] "V"  X
- SG_ VCRIGHT_hvacSetTempActualLeft m3 : 8|8@1+ (0.1,15) [15|28] "C"  X
+ SG_ VCRIGHT_hvacSetTempActualLeft m3 : 8|8@1+ (0.1,15) [15|38] "C"  X
  SG_ VCRIGHT_ptcHeaterNoUiRequest m5 : 8|1@1+ (1,0) [0|1] ""  X
  SG_ VCRIGHT_tempIncarCabinProbe m0 : 8|8@1+ (0.5,-40) [-40|85] "C"  X
  SG_ VCRIGHT_ptcHeaterHvacActNotReady m5 : 7|1@1+ (1,0) [0|1] ""  X
  SG_ VCRIGHT_ptcHeaterNoAirflow m5 : 6|1@1+ (1,0) [0|1] ""  X
  SG_ VCRIGHT_ptcHeaterTempDuctFault m5 : 5|1@1+ (1,0) [0|1] ""  X
- SG_ VCRIGHT_filterLifeBlowerTorque m9 : 4|10@1+ (0.006,-1.5) [-1.5|4.5] "Nm"  X
+ SG_ VCRIGHT_filterLifeBlowerTorque m9 : 4|10@1+ (0.006,-1.5) [-1.5|4.632] "Nm"  X
  SG_ VCRIGHT_pcbaTemperature m2 : 4|11@1+ (0.125,-40) [-40|150] "C"  X
  SG_ VCRIGHT_ptcHeaterTempDuctHigh m5 : 4|1@1+ (1,0) [0|1] ""  X
  SG_ VCRIGHT_tempDuctModeledLeft m10 : 4|9@1+ (0.3,-40) [-40|105] "C"  X
- SG_ VCRIGHT_logging1HzIndex M : 0|5@1+ (1,0) [0|11] ""  X
+ SG_ VCRIGHT_logging1HzIndex M : 0|5@1+ (1,0) [0|16] ""  X
 
 BO_ 692 PCS_dcdcRailStatus: 6 Vector__XXX
  SG_ PCS_dcdcLvOutputCurrent : 32|13@1- (0.1,0) [0|0] "" Vector__XXX
@@ -2011,9 +1966,9 @@ BO_ 737 VCFRONT_status: 8 VEH
  SG_ VCFRONT_crashDetectedType m0 : 20|2@1+ (1,0) [0|2] ""  X
  SG_ VCFRONT_wiperState m0 : 16|4@1+ (1,0) [0|12] ""  X
  SG_ VCFRONT_vbatMonitorVoltage m5 : 16|12@1+ (0.00544368,0) [0|22.2864] "V"  X
- SG_ VCFRONT_minEvapHeatRejection m3 : 16|8@1+ (10,0) [0|2500] "W"  X
+ SG_ VCFRONT_minEvapHeatRejection m3 : 16|8@1+ (10,0) [0|2530] "W"  X
  SG_ VCFRONT_homelinkV2Response1 m2 : 16|8@1+ (1,0) [0|255] ""  X
- SG_ VCFRONT_batterySMState m1 : 16|4@1+ (1,0) [0|8] ""  X
+ SG_ VCFRONT_batterySMState m1 : 16|4@1+ (1,0) [0|15] ""  X
  SG_ VCFRONT_12VOverchargeCounter m4 : 16|4@1+ (1,0) [0|15] ""  X
  SG_ VCFRONT_IBSFault m4 : 15|1@1+ (1,0) [0|1] ""  X
  SG_ VCFRONT_PCSMia m4 : 14|1@1+ (1,0) [0|1] ""  X
@@ -2034,7 +1989,7 @@ BO_ 737 VCFRONT_status: 8 VEH
  SG_ VCFRONT_12VARailStable m5 : 5|1@1+ (1,0) [0|1] ""  X
  SG_ VCFRONT_epasWakeLine m1 : 4|1@1+ (1,0) [0|1] ""  X
  SG_ VCFRONT_5VBRailStable m5 : 4|1@1+ (1,0) [0|1] ""  X
- SG_ VCFRONT_tempCompTargetVoltage m4 : 3|10@1+ (0.01,9) [9|16] "V"  X
+ SG_ VCFRONT_tempCompTargetVoltage m4 : 3|10@1+ (0.01,9) [9|19.23] "V"  X
  SG_ VCFRONT_iBoosterWakeLine m1 : 3|1@1+ (1,0) [0|1] ""  X
  SG_ VCFRONT_frunkLatchStatus m0 : 3|4@1+ (1,0) [0|8] ""  X
  SG_ VCFRONT_5VARailStable m5 : 3|1@1+ (1,0) [0|1] ""  X
@@ -2758,8 +2713,7 @@ BO_ 835 VCRIGHT_status: 8 Vector__XXX
  SG_ VCRIGHT_LVBatteryTypeDBG : 8|3@1+ (1,0) [0|0] "" Vector__XXX
  SG_ VCRIGHT_autonomyBehaviorStatus : 6|2@1+ (1,0) [0|0] "" Vector__XXX
 
-BO_ 836 PM_accelPedal: 8 Vector__XXX
- SG_ PM_accelPedalChecksum : 56|8@1+ (1,0) [0|0] "" Vector__XXX
+BO_ 836 PM_accelPedal: 7 Vector__XXX
  SG_ PM_accelPedalCounter : 53|2@1+ (1,0) [0|0] "" Vector__XXX
  SG_ PM_accelPedalPressed : 42|1@1+ (1,0) [0|0] "" Vector__XXX
  SG_ PM_pedalPosRateMax : 32|10@1+ (3,0) [0|0] "" Vector__XXX
@@ -4092,7 +4046,7 @@ BO_ 991 UI_status2: 8 Vector__XXX
  SG_ UI_userRequestSnapshot : 16|1@1+ (1,0) [0|0] "" Vector__XXX
  SG_ UI_mobileAppStepCount : 0|16@1+ (1,0) [0|0] "" Vector__XXX
 
-BO_ 994 VCLEFT_lightStatus: 7 VEH
+BO_ 994 VCLEFT_lightStatus: 8 VEH
  SG_ VCLEFT_reverseTrailerLightStatus : 49|2@1+ (1,0) [0|3] ""  X
  SG_ VCLEFT_rideHeightSensorFault : 48|1@1+ (1,0) [0|1] ""  X
  SG_ VCLEFT_trailerDetected : 46|2@1+ (1,0) [0|3] ""  X
@@ -4389,8 +4343,7 @@ BO_ 1059 VCRIGHT_vehNm: 7 Vector__XXX
  SG_ VCRIGHT_nmWakeUpBus : 1|1@1+ (1,0) [0|0] "" Vector__XXX
  SG_ VCRIGHT_nmGoingToSleep : 0|1@1+ (1,0) [0|0] "" Vector__XXX
 
-BO_ 1064 EPBL_vehNm: 7 Vector__XXX
- SG_ EPBL_nmKeepAwakeReasonsBitmaskOnWake : 48|8@1+ (1,0) [0|0] "" Vector__XXX
+BO_ 1064 EPBL_vehNm: 6 Vector__XXX
  SG_ EPBL_nmDebugWakeUp : 16|32@1+ (1,0) [0|0] "" Vector__XXX
  SG_ EPBL_nmWakeUpReason : 8|3@1+ (1,0) [0|0] "" Vector__XXX
  SG_ EPBL_nmKeepAwakeReason : 4|4@1+ (1,0) [0|0] "" Vector__XXX
@@ -4570,8 +4523,7 @@ BO_ 1091 VC_pcsManagement: 6 Vector__XXX
  SG_ VC_pcsManagementCounter : 8|4@1+ (1,0) [0|0] "" Vector__XXX
  SG_ VC_pcsManagementChecksum : 0|8@1+ (1,0) [0|0] "" Vector__XXX
 
-BO_ 1096 EPBR_vehNm: 7 Vector__XXX
- SG_ EPBR_nmKeepAwakeReasonsBitmaskOnWake : 48|8@1+ (1,0) [0|0] "" Vector__XXX
+BO_ 1096 EPBR_vehNm: 6 Vector__XXX
  SG_ EPBR_nmDebugWakeUp : 16|32@1+ (1,0) [0|0] "" Vector__XXX
  SG_ EPBR_nmWakeUpReason : 8|3@1+ (1,0) [0|0] "" Vector__XXX
  SG_ EPBR_nmKeepAwakeReason : 4|4@1+ (1,0) [0|0] "" Vector__XXX
@@ -5058,9 +5010,7 @@ BO_ 1364 PMR_mfgData: 7 Vector__XXX
  SG_ PMR_processorDieIdWafer : 24|8@1+ (1,0) [0|0] "" Vector__XXX
  SG_ PMR_processorDieIdLot : 0|24@1+ (1,0) [0|0] "" Vector__XXX
 
-BO_ 1495 DIR_thermalControl: 5 Vector__XXX
- SG_ DIR_burnInStatus : 33|3@1+ (1,0) [0|0] "" Vector__XXX
- SG_ DIR_criticalFlowReq : 32|1@1+ (1,0) [0|0] "" Vector__XXX
+BO_ 1495 DIR_thermalControl: 4 Vector__XXX
  SG_ DIR_oilFlowReq : 24|8@1+ (0.1,0) [0|0] "" Vector__XXX
  SG_ DIR_coolantFlowReq : 16|8@1+ (0.2,0) [0|0] "" Vector__XXX
  SG_ DIR_activeInletTempReq : 8|8@1+ (1,-40) [0|0] "" Vector__XXX
@@ -6449,7 +6399,9 @@ CM_ BO_ 2013 "ESP32-DualCAN Model3_VEH. Seen on this car: 5-byte frames; fit ok 
 CM_ BO_ 2024 "ESP32-DualCAN Model3_VEH. Seen on this car: 8-byte frames; fit good (bits covered 100%, mux 100%, ranges 100%).";
 CM_ BO_ 2036 "ESP32-DualCAN Model3_VEH. Seen on this car: 1-byte frames; fit poor (bits covered 0%, mux 100%, ranges 100%).";
 BA_DEF_ BO_  "GenMsgCycleTime" INT 0 65535;
+BA_DEF_ BO_  "GenMsgSendType" ENUM "Cyclic","IfActive";
 BA_DEF_DEF_  "GenMsgCycleTime" 0;
+BA_DEF_DEF_  "GenMsgSendType" "Cyclic";
 BA_ "GenMsgCycleTime" BO_ 264 10;
 BA_ "GenMsgSendType" BO_ 280 0;
 BA_ "GenMsgCycleTime" BO_ 280 10;
@@ -6516,7 +6468,6 @@ VAL_ 296 DI_vehicleSpeedLimit 511 "SNA" ;
 VAL_ 296 DI_vehicleSpeedLimitType 0 "NONE" 1 "USER" 2 "POWERTRAIN" ;
 VAL_ 297 SCCM_steeringAngleValidity 0 "INVALID" 1 "VALID" 2 "INIT" 3 "SNA" ;
 VAL_ 297 SCCM_steeringAngleSensorStatus 0 "OK" 1 "INIT" 2 "ERROR" 3 "ERROR_INIT" ;
-VAL_ 306 BMS_chgTimeToFull 4095 "BMS_chgTimeToFull_SNA" ;
 VAL_ 306 BMS_currentUnfiltered -16384 "SNA" ;
 VAL_ 306 BMS_packCurrent -16384 "SNA" ;
 VAL_ 317 CP_evseChargeType 2 "AC_CHARGER_PRESENT" 1 "DC_CHARGER_PRESENT" 0 "NO_CHARGER_PRESENT" ;
@@ -6576,26 +6527,6 @@ VAL_ 507 VCLEFT_TLCRightTurnVoltage 255 "SNA" ;
 VAL_ 507 VCLEFT_TLCLeftTurnVoltage 255 "SNA" ;
 VAL_ 507 VCLEFT_TLCTemperature 4294967168 "SNA" ;
 VAL_ 507 VCLEFT_TLCStatusIndex 0 "0" 1 "1" 2 "INVALID" ;
-VAL_ 513 VCFRONT_ccrExvState 0 "UNINIT" 1 "INIT_OPEN" 2 "INIT_CLOSE" 3 "READY" 4 "FAULTED" 5 "WAIT" 6 "OVERDRIVING_SHUT" 7 "READY_SHUT" 8 "CALIB_CLOSE" 9 "CALIB_CLOSE_OVERDRIVE" ;
-VAL_ 513 VCFRONT_recircExvState 0 "UNINIT" 1 "INIT_OPEN" 2 "INIT_CLOSE" 3 "READY" 4 "FAULTED" 5 "WAIT" 6 "OVERDRIVING_SHUT" 7 "READY_SHUT" 8 "CALIB_CLOSE" 9 "CALIB_CLOSE_OVERDRIVE" ;
-VAL_ 513 VCFRONT_cclExvState 0 "UNINIT" 1 "INIT_OPEN" 2 "INIT_CLOSE" 3 "READY" 4 "FAULTED" 5 "WAIT" 6 "OVERDRIVING_SHUT" 7 "READY_SHUT" 8 "CALIB_CLOSE" 9 "CALIB_CLOSE_OVERDRIVE" ;
-VAL_ 513 VCFRONT_evapExvState 0 "UNINIT" 1 "INIT_OPEN" 2 "INIT_CLOSE" 3 "READY" 4 "FAULTED" 5 "WAIT" 6 "OVERDRIVING_SHUT" 7 "READY_SHUT" 8 "CALIB_CLOSE" 9 "CALIB_CLOSE_OVERDRIVE" ;
-VAL_ 513 VCFRONT_chillerExvState 0 "UNINIT" 1 "INIT_OPEN" 2 "INIT_CLOSE" 3 "READY" 4 "FAULTED" 5 "WAIT" 6 "OVERDRIVING_SHUT" 7 "READY_SHUT" 8 "CALIB_CLOSE" 9 "CALIB_CLOSE_OVERDRIVE" ;
-VAL_ 513 VCFRONT_hpReqCoolantMode 0 "ANY" 1 "SERIES_NO_BYPASS" 2 "SERIES_BYPASS" 3 "PARALLEL" 4 "AMBIENT_SOURCE" ;
-VAL_ 513 VCFRONT_lccExvState 0 "UNINIT" 1 "INIT_OPEN" 2 "INIT_CLOSE" 3 "READY" 4 "FAULTED" 5 "WAIT" 6 "OVERDRIVING_SHUT" 7 "READY_SHUT" 8 "CALIB_CLOSE" 9 "CALIB_CLOSE_OVERDRIVE" ;
-VAL_ 513 VCFRONT_hpBatteryLoadType 0 "NONE" 1 "BATT_HEAT" 2 "BATT_COOL" ;
-VAL_ 513 VCFRONT_hpCabinLoadType 0 "NONE" 1 "CC" 2 "REHEAT" 3 "EVAP" ;
-VAL_ 513 VCFRONT_pressureRefrigLiquid 511 "SNA" ;
-VAL_ 513 VCFRONT_hpBlendType 0 "NONE" 1 "PARTIAL" 2 "FULL" ;
-VAL_ 513 VCFRONT_hpDominantLoad 0 "NONE" 1 "EVAP" 2 "CHILLER" 3 "LOW_BOTH" 4 "LCC" 5 "CC" 6 "HIGH_BOTH" ;
-VAL_ 513 VCFRONT_hpLowSideHX 0 "NONE" 1 "CHILLER" 2 "EVAP" 3 "BOTH" ;
-VAL_ 513 VCFRONT_hpHighSideHX 0 "NONE" 1 "LCC" 2 "CC" 3 "BOTH" ;
-VAL_ 513 VCFRONT_compFaultSeverity 0 "NONE" 1 "LOW" 2 "MEDIUM" 3 "HIGH" ;
-VAL_ 513 VCFRONT_coolantValveMode 0 "SERIES" 1 "PARALLEL" 2 "BLEND" 3 "AMBIENT_SOURCE" ;
-VAL_ 513 VCFRONT_radiatorFanRPMActual 1023 "SNA" ;
-VAL_ 513 VCFRONT_solenoidEvapState 0 "UNDEFINED" 1 "OPENED" 2 "CLOSED" 3 "FAULTED" ;
-VAL_ 513 VCFRONT_exvState 0 "UNINIT" 1 "INIT_OPEN" 2 "INIT_CLOSE" 3 "READY" 4 "FAULTED" 5 "WAIT" 6 "OVERDRIVING_SHUT" 7 "READY_SHUT" 8 "CALIB_CLOSE" 9 "CALIB_CLOSE_OVERDRIVE" ;
-VAL_ 513 VCFRONT_pumpPowertrainRPMActual 1023 "SNA" ;
 VAL_ 513 VCFRONT_compressorState 0 "STANDBY" 1 "READY" 2 "RUNNING" 3 "FAULT" ;
 VAL_ 513 VCFRONT_pumpBatteryRPMActual 1023 "SNA" ;
 VAL_ 513 VCFRONT_loggingAndVitals10HzIndex 0 "TARGETS_AND_ACTUALS_0" 1 "TARGETS_SENSORS_AND_ACTUALS_1" 2 "STATES_AND_SENSORS" 3 "EXV_FLOW" 4 "HP_AND_EXV_STATE" 5 "EXV_FLOW_TARGET" 6 "END" ;
@@ -6810,7 +6741,6 @@ VAL_ 611 VCRIGHT_hvacLHVaneActuatorState 0 "BRAKING" 1 "RUNNING" 2 "COASTING" ;
 VAL_ 611 VCRIGHT_hvacRHBleedActuatorState 0 "BRAKING" 1 "RUNNING" 2 "COASTING" ;
 VAL_ 611 VCRIGHT_hvacLHBleedActuatorState 0 "BRAKING" 1 "RUNNING" 2 "COASTING" ;
 VAL_ 611 VCRIGHT_logging10HzIndex 0 "HVAC_ACTUATOR_TARGETS_1" 1 "HVAC_ACTUATOR_TARGETS_2" 2 "HVAC_ACTUATOR_POSITIONS_1" 3 "HVAC_ACTUATOR_POSITIONS_2" 4 "END" ;
-VAL_ 614 DIR_drivePowerMax 511 "SNA" ;
 VAL_ 614 DIR_elecPower 4294966272 "SNA" ;
 VAL_ 616 DI_sysRegenPowerMax 255 "SNA" ;
 VAL_ 616 DI_primaryUnitSiliconType 0 "MOSFET" 1 "IGBT" ;
@@ -6841,7 +6771,6 @@ VAL_ 627 UI_steeringButtonMode 0 "OFF" 1 "STEERING_COLUMN_ADJ" 2 "MIRROR_LEFT" 3
 VAL_ 627 UI_steeringBacklightEnabled 0 "DISABLED" 1 "ENABLED" ;
 VAL_ 627 UI_wiperMode 0 "SNA" 1 "SERVICE" 2 "NORMAL" 3 "PARK" ;
 VAL_ 627 UI_lightSwitch 0 "AUTO_SNA" 1 "ON" 2 "PARKING" 3 "OFF" ;
-VAL_ 633 DIR_gateDriveSupplyState 0 "DOWN" 1 "RISING" 2 "UP" 3 "FALLING" ;
 VAL_ 633 DIR_gateDriveState 0 "INIT" 1 "SELFTEST" 2 "CONFIGURING" 3 "CONFIGURED" 4 "NOT_CONFIGURED" ;
 VAL_ 633 DIR_powerStageSafeState 0 "NONE" 1 "ALL_OFF" 2 "3PS_HIGH" 3 "3PS_LOW" ;
 VAL_ 633 DIR_vBatQF 0 "NOT_QUALIFIED" 1 "QUALIFIED" ;
@@ -7593,6 +7522,12 @@ VAL_ 2004 PMR_debugSelector 64 "Mux64" 128 "Mux128" 66 "Mux66" 67 "Mux67" 131 "M
 VAL_ 2024 EPBR_infoAssemblyId 1 "ASSEMBLY1" 255 "ASSEMBLY_SNA" ;
 VAL_ 2024 EPBR_infoBuildType 0 "UNKNOWN_BUILD" 1 "PLATFORM_BUILD" 2 "LOCAL_BUILD" 3 "TRACEABLE_CI_BUILD" 4 "MFG_BUILD" ;
 VAL_ 2024 EPBR_infoIndex 0 "DEPRECATED_0" 1 "DEPRECATED_1" 2 "DEPRECATED_2" 3 "DEPRECATED_3" 4 "DEPRECATED_4" 5 "DEPRECATED_5" 6 "DEPRECATED_6" 7 "DEPRECATED_7" 8 "DEPRECATED_8" 9 "DEPRECATED_9" 10 "BUILD_HWID_COMPONENTID" 11 "PCBAID_ASSYID_USAGEID" 13 "APP_CRC" 14 "BOOTLOADER_SVN" 15 "BOOTLOADER_CRC" 16 "SUBCOMPONENT1" 17 "APP_GITHASH" 18 "BOOTLOADER_GITHASH" 19 "VERSION_DEPRECATED" 20 "UDS_PROTOCOL_BOOTCRC" 23 "SUBCOMPONENT2" 24 "SUBCOMPONENT3" 31 "SUBCOMPONENT4" 32 "SUBCOMPONENT5" 33 "SUBCOMPONENT6" 34 "SUBCOMPONENT7" 35 "SUBCOMPONENT8" 36 "SUBCOMPONENT9" 37 "SUBCOMPONENT10" 38 "SUBCOMPONENT11" 39 "SUBCOMPONENT12" 40 "SUBCOMPONENT13" 41 "SUBCOMPONENT14" 255 "END" ;
-
-
-
+VAL_ 537 VCSEC_TPMSBatVoltage0 255 "SNA" ;
+VAL_ 537 VCSEC_TPMSBatVoltage1 255 "SNA" ;
+VAL_ 537 VCSEC_TPMSBatVoltage2 255 "SNA" ;
+VAL_ 537 VCSEC_TPMSBatVoltage3 255 "SNA" ;
+VAL_ 994 VCLEFT_dynamicBrakeLightStatus 3 "SNA" ;
+VAL_ 737 VCFRONT_hvacPerfTestCommand 3 "SNA" ;
+VAL_ 691 VCRIGHT_cabinTempFanCurrent -32 "SNA" ;
+CM_ SG_ 737 VCFRONT_tempCompTargetVoltage "Observed raw 0..1016 (bits 3-5 always 0, bits 8-12 uniform 0..31); layout likely differs from 3|10. Bounds widened to full 10-bit scale, layout unverified.";
+CM_ SG_ 691 VCRIGHT_logging1HzIndex "Mux pages 12-16 are sent but have no signals defined here.";

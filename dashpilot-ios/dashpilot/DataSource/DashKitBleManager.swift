@@ -149,8 +149,7 @@ final class DashKitBleManager: NSObject {
                 self.appInForeground = false
                 self.pingTask?.cancel()
                 self.pingTask = nil
-                // Stop the CAN stream: nothing reads it off screen, and the DashKit would otherwise keep sending to
-                // a suspended app until its 60 s keepalive timeout.
+                // Stop the CAN stream; nothing reads it off screen
                 self.setCanNotify(false)
             }
         }
@@ -163,8 +162,8 @@ final class DashKitBleManager: NSObject {
                 self.appInForeground = true
                 if self.state == .connected {
                     self.schedulePing()
-                    // Resubscribing runs the data source's setup again (role, CAN filter, compact packets).
-                    self.setCanNotify(true)
+                    // Resubscribing also resends the CAN filter; an OTA upload resumes CAN itself
+                    if !self.suppressPings { self.setCanNotify(true) }
                 }
             }
         }
@@ -232,13 +231,16 @@ final class DashKitBleManager: NSObject {
     /// or nil when the link is down or discovery hasn't finished. Callable
     /// from any thread except the manager's own BLE queue.
     func characteristic(service: CBUUID, characteristic: CBUUID) -> CBCharacteristic? {
-        queue.sync {
-            guard let p = peripheral, state == .connected else { return nil }
-            return p.services?
-                .first { $0.uuid == service }?
-                .characteristics?
-                .first { $0.uuid == characteristic }
-        }
+        queue.sync { lookup(service: service, characteristic: characteristic) }
+    }
+
+    // On `queue` only.
+    private func lookup(service: CBUUID, characteristic: CBUUID) -> CBCharacteristic? {
+        guard let p = peripheral, state == .connected else { return nil }
+        return p.services?
+            .first { $0.uuid == service }?
+            .characteristics?
+            .first { $0.uuid == characteristic }
     }
 
     // MARK: - Internals (all on `queue`)
@@ -282,9 +284,8 @@ final class DashKitBleManager: NSObject {
 
     /// Turns the CAN notifications on or off on the live link; does nothing before discovery or if already so.
     private func setCanNotify(_ on: Bool) {
-        guard state == .connected, let p = peripheral,
-              let c = p.services?.first(where: { $0.uuid == DashKitGatt.canService })?
-                  .characteristics?.first(where: { $0.uuid == DashKitGatt.canCharacteristic }),
+        guard let p = peripheral,
+              let c = lookup(service: DashKitGatt.canService, characteristic: DashKitGatt.canCharacteristic),
               c.isNotifying != on else { return }
         print("[DashKitBleManager] CAN notifications \(on ? "on (foreground)" : "off (background)")")
         p.setNotifyValue(on, for: c)
@@ -466,12 +467,7 @@ extension DashKitBleManager: CBCentralManagerDelegate {
             forEachListener { $0.onDisconnected() }
             return
         }
-        // Unexpected drop after a healthy connection (typically a DashKit
-        // reboot). The pairing survives the reboot, so connect to the same
-        // peripheral again: CoreBluetooth waits for it to advertise, with no
-        // scan of our own. It re-discovers services and the data source
-        // re-subscribes via onServicesReady. If that times out, retryOrFail
-        // falls back to the scan.
+        // Unexpected drop (e.g. DashKit reboot): reconnect to the same peripheral; retryOrFail falls back to a scan.
         print("[DashKitBleManager] link dropped after connect; auto-reconnecting")
         setState(.connecting)
         forEachListener { $0.onDisconnected() }
@@ -538,7 +534,10 @@ extension DashKitBleManager: CBPeripheralDelegate {
                     didUpdateNotificationStateFor characteristic: CBCharacteristic,
                     error: Error?) {
         forEachListener { $0.onNotificationStateUpdated(characteristic, error: error) }
-        // Subscribed while the app was going off screen (a connect that finished in the background): stop again.
-        if !appInForeground { setCanNotify(false) }
+        // A CAN subscribe that finished off screen: stop it again (once; a failed change is left alone)
+        if !appInForeground, error == nil, characteristic.uuid == DashKitGatt.canCharacteristic,
+           characteristic.isNotifying {
+            setCanNotify(false)
+        }
     }
 }

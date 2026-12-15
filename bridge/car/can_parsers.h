@@ -37,8 +37,7 @@ public:
             auto& cache = busSignalCache_[busIdx & 3];
             for (const auto& [addr, msg] : dbc->getMessages()) {
                 for (const auto* sig : msg.getSignals()) {
-                    std::string key = msg.name + "::" + sig->name;
-                    cache[key] = { msg.address, sig };
+                    cache[signalKey(msg.name, sig->name)] = { msg.address, sig };
                 }
             }
         }

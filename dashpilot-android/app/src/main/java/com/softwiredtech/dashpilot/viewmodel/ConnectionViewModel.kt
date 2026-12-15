@@ -98,6 +98,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -372,6 +373,7 @@ class ConnectionViewModel : ViewModel() {
             return
         }
 
+        val context = context.applicationContext
         viewModelScope.launch {
             val route = withTimeoutOrNull(STARTUP_SCAN_TIMEOUT_MS) {
                 scanForDashKit(context)
@@ -558,7 +560,7 @@ class ConnectionViewModel : ViewModel() {
 
             _dataSource.value = ds
             // One upstream for every reader below: each collection of incomingMessages runs its own throttle.
-            val messages = ds.incomingMessages.shareIn(this, SharingStarted.WhileSubscribed(), replay = 1)
+            val messages = ds.incomingMessages.conflate().shareIn(this, SharingStarted.WhileSubscribed(), replay = 1)
 
             launch {
                 messages

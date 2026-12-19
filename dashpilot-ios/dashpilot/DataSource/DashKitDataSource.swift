@@ -13,7 +13,7 @@ final class DashKitDataSource: IDataSource {
 
     private let manager: DashKitBleManager
     private let vehicleType: String
-    private let dbcResource: String
+    private let dbcResources: [String]
 
     private var continuation: AsyncStream<CarState>.Continuation?
     let incomingMessages: AsyncStream<CarState>
@@ -25,10 +25,12 @@ final class DashKitDataSource: IDataSource {
     private let decoderLock = NSLock()
     private var lastEmit: TimeInterval = 0
 
-    init(manager: DashKitBleManager, vehicleType: String = "dashkit", dbcResource: String = "bus_1_tesla_vehicle") {
+    /// `dbcResources`: the DBC for bus 0 (chassis) and bus 1 (vehicle).
+    init(manager: DashKitBleManager, vehicleType: String = "dashkit",
+         dbcResources: [String] = ["tesla_legacy_model_3y_chassis", "tesla_legacy_model_3y_vehicle"]) {
         self.manager = manager
         self.vehicleType = vehicleType
-        self.dbcResource = dbcResource
+        self.dbcResources = dbcResources
         var capturedContinuation: AsyncStream<CarState>.Continuation?
         incomingMessages = AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             capturedContinuation = continuation
@@ -38,11 +40,10 @@ final class DashKitDataSource: IDataSource {
 
     /// `address` is unused — DashKit is found by BLE scan, not by IP.
     func connect(address: String) {
-        // Both DashKit buses share one DBC (config_dashkit.json /
-        // config_juniper.json on Android); the mapper reads buses 0 and 1.
+        // One DBC per bus, as config_dashkit.json / config_juniper.json on Android.
         var dbcContents: [String] = []
         var busIndices: [CInt] = []
-        for bus in [0, 1] {
+        for (bus, dbcResource) in dbcResources.enumerated() {
             guard let url = Bundle.main.url(forResource: dbcResource, withExtension: "dbc"),
                   let content = try? String(contentsOf: url) else {
                 print("[DashKitDataSource] failed to load \(dbcResource).dbc")

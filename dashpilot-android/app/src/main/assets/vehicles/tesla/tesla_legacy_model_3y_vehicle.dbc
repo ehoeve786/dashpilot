@@ -533,7 +533,7 @@ BO_ 530 BMS_status: 8 VEH
  SG_ BMS_minPackTemperature : 56|8@1+ (0.5,-40) [0|0] "DegC"  X
  SG_ BMS_ecuLogUploadRequest : 54|2@1+ (1,0) [0|0] ""  X
  SG_ BMS_pcsPwmEnabled : 53|1@1+ (1,0) [0|0] ""  X
- SG_ BMS_chargeRetryCount : 49|4@1+ (1,0) [0|0] ""  X
+ SG_ BMS_chargeRetryCount : 51|2@1+ (1,0) [0|0] ""  X
  SG_ BMS_chgPowerAvailable : 39|12@1+ (0.125,0) [0|0] "kW"  X
  SG_ BMS_okToShipByLand : 37|1@1+ (1,0) [0|0] ""  X
  SG_ BMS_okToShipByAir : 36|1@1+ (1,0) [0|0] ""  X
@@ -935,7 +935,6 @@ BO_ 586 HVP_cpControl: 1 Vector__XXX
  SG_ HVP_cpDoorDriveEnable : 0|1@1+ (1,0) [0|0] "" Vector__XXX
 
 BO_ 594 BMS_powerAvailable: 8 VEH
- SG_ BMS_inverterTQF : 56|2@1+ (1,0) [0|3] ""  X
  SG_ BMS_hvacPowerBudget : 50|10@1+ (0.02,0) [0|0] "kW"  X
  SG_ BMS_powerLimitsState : 48|1@1+ (1,0) [0|0] ""  X
  SG_ BMS_maxStationaryHeatPower : 32|10@1+ (0.01,0) [0|0] "kW"  X
@@ -1736,10 +1735,9 @@ BO_ 691 VCRIGHT_logging1Hz: 8 VEH
  SG_ VCRIGHT_ptcHeaterHvacActNotReady m5 : 7|1@1+ (1,0) [0|1] ""  X
  SG_ VCRIGHT_ptcHeaterNoAirflow m5 : 6|1@1+ (1,0) [0|1] ""  X
  SG_ VCRIGHT_ptcHeaterTempDuctFault m5 : 5|1@1+ (1,0) [0|1] ""  X
- SG_ VCRIGHT_filterLifeBlowerTorque m9 : 4|10@1+ (0.006,-1.5) [-1.5|4.632] "Nm"  X
- SG_ VCRIGHT_pcbaTemperature m2 : 4|11@1+ (0.125,-40) [-40|150] "C"  X
- SG_ VCRIGHT_ptcHeaterTempDuctHigh m5 : 4|1@1+ (1,0) [0|1] ""  X
- SG_ VCRIGHT_tempDuctModeledLeft m10 : 4|9@1+ (0.3,-40) [-40|105] "C"  X
+ SG_ VCRIGHT_filterLifeBlowerTorque m9 : 5|9@1+ (0.006,-1.5) [-1.5|4.632] "Nm"  X
+ SG_ VCRIGHT_pcbaTemperature m2 : 5|10@1+ (0.125,-40) [-40|150] "C"  X
+ SG_ VCRIGHT_tempDuctModeledLeft m10 : 5|8@1+ (0.3,-40) [-40|105] "C"  X
  SG_ VCRIGHT_logging1HzIndex M : 0|5@1+ (1,0) [0|16] ""  X
 
 BO_ 692 PCS_dcdcRailStatus: 6 Vector__XXX
@@ -6880,7 +6878,7 @@ VAL_ 691 VCRIGHT_tempDuctModeledRight 511 "SNA" ;
 VAL_ 691 VCRIGHT_cabinTempGlassRoof 255 "SNA" ;
 VAL_ 691 VCRIGHT_convectionTargetLeft 255 "SNA" ;
 VAL_ 691 VCRIGHT_tempIncarCabinProbe 255 "SNA" ;
-VAL_ 691 VCRIGHT_tempDuctModeledLeft 511 "SNA" ;
+VAL_ 691 VCRIGHT_tempDuctModeledLeft 255 "SNA" ;
 VAL_ 691 VCRIGHT_logging1HzIndex 0 "HVAC_TEMP_SENSORS_AND_ESTIMATES_1" 1 "HVAC_TEMP_SENSORS_AND_ESTIMATES_2" 2 "HVAC_HUMIDITY_HEATER" 3 "HVAC_STATUS_AIRFLOW" 4 "HVAC_COMFORT_SOLAR" 5 "HEATER_AND_DUCT_TARGETS" 6 "HVAC_ACTUATOR_VOLTAGES" 7 "HVAC_ACTUATOR_ENDSTOP" 8 "HVAC_ACTUATOR_ZEROSTOP" 9 "HVAC_MISCELLANEOUS_1" 10 "HVAC_MISCELLANEOUS_2" 11 "END" ;
 VAL_ 694 DI_vehicleHoldTelltaleOn 0 "OFF" 1 "ON" ;
 VAL_ 694 DI_btcStateUI 0 "OFF" 1 "ON" ;

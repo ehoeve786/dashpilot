@@ -87,6 +87,7 @@ class DashKitBleManager(context: Context) {
 
         // Matches PAIRING_WINDOW_S in the firmware.
         private const val PAIRING_WINDOW_MS = 120_000L
+        private const val WIFI_MODE_DROP_WINDOW_MS = 10_000L
 
         // Keepalive interval; the firmware drops the link after 60 s without a
         // ping (KEEPALIVE_TIMEOUT_S), so this allows a few missed writes.
@@ -178,6 +179,14 @@ class DashKitBleManager(context: Context) {
     /** The enter-pairing command did not reach the DashKit: no drop is coming. */
     fun cancelPairingWindowDrop() {
         pairingWindowUntilMs = 0L
+    }
+
+    // DashKit is rebooting into WiFi mode with BLE off; a reconnect scan would only time out.
+    @Volatile
+    private var wifiModeDropUntilMs = 0L
+
+    fun expectWifiModeDrop() {
+        wifiModeDropUntilMs = android.os.SystemClock.elapsedRealtime() + WIFI_MODE_DROP_WINDOW_MS
     }
 
     // All timeout/retry scheduling (plus the post-bond discovery delay) runs on
@@ -493,6 +502,15 @@ class DashKitBleManager(context: Context) {
                         // once the window is over.
                         Log.d(TAG, "Dropped for pairing window; auto-reconnect paused")
                         crashlytics.log("BLE: dropped for pairing window; auto-reconnect paused")
+                        _connectionState.value = ConnectionStatus.Disconnected
+                        failPendingOps()
+                        forEachListener { it.onDisconnected() }
+                        return
+                    }
+                    if (android.os.SystemClock.elapsedRealtime() < wifiModeDropUntilMs) {
+                        Log.d(TAG, "Dropped for WiFi mode; auto-reconnect paused")
+                        crashlytics.log("BLE: dropped for WiFi mode; auto-reconnect paused")
+                        wifiModeDropUntilMs = 0L
                         _connectionState.value = ConnectionStatus.Disconnected
                         failPendingOps()
                         forEachListener { it.onDisconnected() }
@@ -955,6 +973,9 @@ class DashKitBleManager(context: Context) {
         enqueue(PendingOp(OpKind.READ, gatt, characteristic, null, null, logTag, "read", null))
         return true
     }
+
+    fun hasCharacteristic(serviceUuid: UUID, charUuid: UUID): Boolean =
+        gatt?.getService(serviceUuid)?.getCharacteristic(charUuid) != null
 
     /** Write-with-response to a characteristic on the current connection.
      * True if queued; false (no [onResult]) if there is no link or a firmware

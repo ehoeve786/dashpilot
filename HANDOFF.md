@@ -13,6 +13,11 @@ Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table
 - Merged 2026-12-10: blinker 2a/2b (`d8a0d82`), late GATT callback (`39301da`), clear error on headless reconnect (`dcb8ec8`), charge phase label (`a1e9491`), Home Assistant taps from a DashKit only (`8083342`). Those TODOs are now under "Done, moved from TODO".
 - Still open: 0b (on hold), 0f (not started), 1 (on-car blinker check, stale-ON follow-up), 2 (station-limited session, label seen in the car), 3 (0x27D: one live check left), 4–7.
 
+## Upstream main merged into daily (2026-12-22, owner)
+- `e71cc5c`: #317 (tab bar and DashKit connection header) and #318 (Scan My Tesla WiFi mode, Settings > DashKit). The data source menu moved from the home screen to Settings > Developer.
+- `DashKitBleManager.kt`: the WiFi-mode drop is handled before daily's background reconnect, and fails queued GATT writes like the pairing drop. After WiFi mode the app does not reconnect by itself; opening it or tapping the connection header does.
+- DashKit daily firmware now has Tesla BLE off (the owner does not use it), so Tesla key enrollment in the app does nothing there.
+
 ## Simplify status (authoritative, 2026-12-09 23:30Z)
 
 | Group / item | Repo | Status |

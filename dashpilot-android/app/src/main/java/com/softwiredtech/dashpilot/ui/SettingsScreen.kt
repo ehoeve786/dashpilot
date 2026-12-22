@@ -66,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -88,6 +89,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.core.content.edit
 import com.softwiredtech.dashpilot.datasource.ConnectionStatus
 import com.softwiredtech.dashpilot.datasource.DashKitBleManager
+import com.softwiredtech.dashpilot.datasource.GattListener
+import com.softwiredtech.dashpilot.ble.CanServerClient
+import com.softwiredtech.dashpilot.ble.TeslaClient
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCharacteristic
 import com.softwiredtech.dashpilot.ble.FirmwareUpdateManager
 import com.softwiredtech.dashpilot.ble.OtaState
 import com.softwiredtech.dashpilot.ble.TeslaLinkState
@@ -160,7 +166,11 @@ fun SettingsScreen(
     onReplayOnboarding: () -> Unit = {},
     onPreviewDashboard: (com.softwiredtech.dashpilot.datamodel.dash.DashboardConfig) -> Unit = {},
     carModel: CarModel = CarModel.TESLA_LEGACY,
-    onCarModelChanged: (CarModel) -> Unit = {}
+    onCarModelChanged: (CarModel) -> Unit = {},
+    connectionStatus: ConnectionStatus = ConnectionStatus.Disconnected,
+    activeSourceType: String? = null,
+    onConnect: (serverAddress: String, dataSourceType: String) -> Unit = { _, _ -> },
+    onDisconnect: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val sharedPrefs = remember { context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE) }
@@ -411,7 +421,10 @@ fun SettingsScreen(
             DeveloperSection(
                 selectedDashboardId = selectedDashboardId.value,
                 onDashboardSelected = { id -> selectedDashboardId.value = id },
-                bleManager = bleManager
+                connectionStatus = connectionStatus,
+                activeSourceType = activeSourceType,
+                onConnect = onConnect,
+                onDisconnect = onDisconnect
             )
 
             if (BuildConfig.DEBUG) {
@@ -493,7 +506,10 @@ fun SettingsScreen(
 private fun DeveloperSection(
     selectedDashboardId: String,
     onDashboardSelected: (String) -> Unit,
-    bleManager: DashKitBleManager?
+    connectionStatus: ConnectionStatus,
+    activeSourceType: String?,
+    onConnect: (serverAddress: String, dataSourceType: String) -> Unit,
+    onDisconnect: () -> Unit
 ) {
     val context = LocalContext.current
     var urlDraft by remember { mutableStateOf(getDevDashboardUrl(context)) }
@@ -540,6 +556,14 @@ private fun DeveloperSection(
 
     SectionHeader(stringResource(R.string.settings_section_developer))
     Spacer(modifier = Modifier.height(4.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = stringResource(R.string.data_source), color = Color.White, fontSize = 16.sp)
+        DebugDataSourceMenu(connectionStatus, activeSourceType, {}, onConnect, onDisconnect)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -836,7 +860,163 @@ private fun DashKitSettingsContent(
     )
     Spacer(modifier = Modifier.height(24.dp))
 
+    CanServerSection(bleManager, connected)
+    Spacer(modifier = Modifier.height(24.dp))
+
     DashKitMaintenanceSection(bleManager, connected)
+}
+
+private enum class CanServerState { Idle, Sending, Started, Unsupported, Failed }
+
+private const val PREF_CAN_SERVER_WIFI_PASSWORD = "can_server_wifi_password"
+
+@Composable
+private fun CanServerSection(bleManager: DashKitBleManager, connected: Boolean) {
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val prefs = remember { context.getSharedPreferences(DASH_PREFS_NAME, Context.MODE_PRIVATE) }
+    var password by remember { mutableStateOf(prefs.getString(PREF_CAN_SERVER_WIFI_PASSWORD, "").orEmpty()) }
+    var state by remember { mutableStateOf(CanServerState.Idle) }
+    var showDialog by remember { mutableStateOf(false) }
+    val passwordValid = CanServerClient.isValidPassword(password)
+    val passwordError = password.isNotEmpty() && !passwordValid
+
+    DisposableEffect(bleManager) {
+        val listener = object : GattListener {
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int
+            ) {
+                if (characteristic.uuid != TeslaClient.COMMAND_CHAR_UUID || state != CanServerState.Sending) return
+                state = when (status) {
+                    BluetoothGatt.GATT_SUCCESS -> CanServerState.Started
+                    BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED -> CanServerState.Unsupported
+                    else -> CanServerState.Failed
+                }
+            }
+
+            // DashKit reboots 200 ms after accepting the command, so the ack can be lost to the drop.
+            override fun onDisconnected() {
+                if (state == CanServerState.Sending) state = CanServerState.Started
+            }
+        }
+        bleManager.addGattListener(listener)
+        onDispose { bleManager.removeGattListener(listener) }
+    }
+    LaunchedEffect(connected) {
+        if (connected) state = CanServerState.Idle
+    }
+
+    SectionHeader(stringResource(R.string.settings_section_can_server))
+    Text(
+        text = stringResource(R.string.settings_can_server_caption),
+        color = DarkColors.TextMuted,
+        fontSize = 12.sp,
+    )
+    Spacer(modifier = Modifier.height(12.dp))
+    Text(text = stringResource(R.string.settings_can_server_password_label), color = Color.White, fontSize = 16.sp)
+    Spacer(modifier = Modifier.height(8.dp))
+    OutlinedTextField(
+        value = password,
+        onValueChange = {
+            password = it
+            prefs.edit { putString(PREF_CAN_SERVER_WIFI_PASSWORD, it) }
+        },
+        placeholder = {
+            Text(stringResource(R.string.settings_can_server_password_hint), color = DarkColors.TextSubtle)
+        },
+        singleLine = true,
+        isError = passwordError,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Ascii,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Done
+        ),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedTextColor = Color.White,
+            focusedTextColor = Color.White,
+            unfocusedBorderColor = DarkColors.Border,
+            focusedBorderColor = Color.White,
+            cursorColor = Color.White,
+        ),
+        modifier = Modifier.fillMaxWidth()
+    )
+    if (passwordError) {
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.settings_can_server_password_invalid),
+            color = DarkColors.Error,
+            fontSize = 13.sp
+        )
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+
+    Button(
+        onClick = {
+            focusManager.clearFocus()
+            showDialog = true
+        },
+        enabled = connected && passwordValid && state != CanServerState.Sending,
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = AccentColor,
+            contentColor = Color.White,
+            disabledContainerColor = DarkColors.Border,
+            disabledContentColor = DarkColors.TextMuted
+        )
+    ) {
+        Text(text = stringResource(R.string.settings_can_server_start), fontSize = 16.sp)
+    }
+
+    val statusRes = when (state) {
+        CanServerState.Started -> R.string.settings_can_server_started
+        CanServerState.Unsupported -> R.string.settings_can_server_unsupported
+        CanServerState.Failed -> R.string.settings_can_server_failed
+        else -> if (connected) null else R.string.settings_can_server_not_connected
+    }
+    if (statusRes != null) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(statusRes),
+            color = when (state) {
+                CanServerState.Started -> AccentColor
+                CanServerState.Unsupported, CanServerState.Failed -> DarkColors.Error
+                else -> DarkColors.TextMuted
+            },
+            fontSize = 13.sp
+        )
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(stringResource(R.string.settings_can_server_dialog_title)) },
+            text = { Text(stringResource(R.string.settings_can_server_dialog_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDialog = false
+                    state = CanServerState.Sending
+                    if (!CanServerClient.sendStart(bleManager, password)) {
+                        state = if (bleManager.hasCharacteristic(TeslaClient.SERVICE_UUID, TeslaClient.COMMAND_CHAR_UUID)) {
+                            CanServerState.Failed
+                        } else {
+                            CanServerState.Unsupported
+                        }
+                    }
+                }) {
+                    Text(stringResource(R.string.settings_can_server_dialog_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
 }
 
 @Composable

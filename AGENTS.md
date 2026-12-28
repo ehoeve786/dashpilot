@@ -309,6 +309,7 @@ HANDOFF.md TODO holds only open items; finished ones move to "Done, moved from T
 
 ## Known issues and gotchas
 
+- **Themed launcher icon** (2026-12-28): launchers use only the transparency of the `<monochrome>` layer, so it must not point at the opaque `ic_launcher_foreground` (blank tile in Nova). If the app icon changes, update `drawable/ic_launcher_monochrome.xml` too.
 - The uniform 44u pills are **smaller than the old per-label scale** for short words: `220/w` used to enlarge AUTOPILOT and shrink EXPERIMENTAL.
 - A phone-sized viewport defaults to **large drive**. Forgetting `sportSize=detail` will not show the detailed POWER / torque layout.
 - Detailed kW is **amps × volts / 1000**, not `powerLevel`. A demo of `powerLevel: 11` still shows "1 kW" if pack current is ~3 A at 359 V.

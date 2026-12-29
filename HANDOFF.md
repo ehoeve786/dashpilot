@@ -16,6 +16,22 @@ Read `AGENTS.md` first: it holds the step-by-step coding guide, the branch table
 ## Themed launcher icon (2026-12-28, branch `fix/android-themed-icon`)
 - The `<monochrome>` layer now has its own gauge vector. Check on the phone after installing a build: with a Nova theme that recolours icons, DashPilot shows a gauge, not a blank tile.
 
+## Battery preconditioning on CAN (2026-12-29, read-only log check; nothing built)
+Question: is the car screen's "Battery preconditioning in progress" bar on the bus? **No direct progress value found.** Checked on can1 + can3 of the 2026-12-28 recordings (preheat 14:18 to 15:01 log time, UTC-7), looking for any 6/7/8/10/12-bit field that climbs steadily, sampled every 30 s. Matches looked like temperatures and running counters, not all identified (`0x5F3` byte 0 is only the odometer). The bar is probably computed by the screen.
+- **Usable signals (bus 1, `tesla_legacy_model_y_vehicle.dbc`):**
+  - `VCFRONT_isActiveHeatingBattery` (0x2E1 m0): heating yes/no.
+  - `UI_batteryPreconditioningRequest` (0x3B3) and `UI_preconditionForCharging` (0x347 byte 5 bit 2): app / DashPilot request. Both dropped at 14:55 when heating went on for navigation; off in nav-only heating, so don't use them as "is heating".
+  - `BMS_minPackTemperature` / `BMS_maxPackTemperature` (0x312 m0): 18.6 / 19.7 to 38 / 44 degC over 42 min.
+  - `BMS_activeHeatCellTargetT` (0x312 m1): target, 43 falling to about 38 degC, 43 again while charging. **-7.5 = no heating target.**
+  - `VCFRONT_tempCoolantBatInlet` (0x321): 32 to 59 degC.
+- **Don't use:** `BMS_activeHeatingWorthwhile` stayed 0 while heating. `BMS_status` min temperature (0x212) read 9 or 58 on 2026-12-29 with the pack at 12-18 degC, so its layout is wrong here.
+- 0x347 byte 1 is 0x7F when idle and 0x2D to 0x50 while heating; byte 2 is 0xA9 to 0xAC. Meaning unknown. Not progress: byte 1 was already 0x50 with the pack at 18.6 degC.
+- **Idea, not approved:** own bar, (min temp - start) / (target - start), plus time left. The target moves, so the bar can jump.
+- **Open:** which temperature the car's bar follows and what it counts as empty and full. The owner is recording a preheat on 2026-12-29 (photo at 49 %: bar a bit under two thirds) and will upload it; match it by time with photos of the bar.
+
+## V2X2MAP (2026-12-22, looked at only)
+https://v2x2map.com: about $20 ESP32-C5 receiver plus app. The site lists Canada as supported (C-V2X, 5915 MHz, receiver firmware 2.2.2+, Android app 1.6.0+). No roadside units confirmed in Greater Vancouver, so build nothing until a real signal is recorded (the app saves `.pcap`). Alternative that needs no hardware: DriveBC's Open511 road events. Neither is approved.
+
 ## Upstream main merged into daily (2026-12-22, owner)
 - `e71cc5c`: #317 (tab bar and DashKit connection header) and #318 (Scan My Tesla WiFi mode, Settings > DashKit). The data source menu moved from the home screen to Settings > Developer.
 - `DashKitBleManager.kt`: the WiFi-mode drop is handled before daily's background reconnect, and fails queued GATT writes like the pairing drop. After WiFi mode the app does not reconnect by itself; opening it or tapping the connection header does.
